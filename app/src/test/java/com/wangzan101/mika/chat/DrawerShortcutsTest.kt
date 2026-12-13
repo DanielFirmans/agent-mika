@@ -38,7 +38,7 @@ class DrawerShortcutsTest {
         assertEquals(listOf(DrawerShortcutId.Browser, DrawerShortcutId.Reminders), added)
 
         val full = DrawerShortcutsCatalog.DEFAULT // 6 items
-        assertEquals(full, DrawerShortcutsCatalog.toggle(full, DrawerShortcutId.Reminders))
+        assertEquals(full, DrawerShortcutsCatalog.toggle(full, DrawerShortcutId.Memory))
     }
 
     @Test
