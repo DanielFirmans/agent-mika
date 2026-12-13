@@ -69,21 +69,11 @@ object WidgetThemeHelper {
         }
     }
 
-    fun refreshFinanceWidgets(context: Context) {
-        triggerUpdate(context, FinanceHomeWidgetProvider::class.java)
-    }
-
-    fun refreshFocusHabitWidgets(context: Context) {
-        triggerUpdate(context, FocusHabitWidgetProvider::class.java)
-    }
-
     fun refreshAgendaWidgets(context: Context) {
         triggerUpdate(context, AgendaHomeWidgetProvider::class.java)
     }
 
     fun refreshAllWidgets(context: Context) {
-        refreshFinanceWidgets(context)
-        refreshFocusHabitWidgets(context)
         refreshAgendaWidgets(context)
     }
 

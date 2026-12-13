@@ -102,8 +102,8 @@ class BackupEngine(
      * Paths are relative to [filesDir]; `*` matches one directory name. Replace-on-import also leaves these alone.
      */
     private val excludedDirs = listOf(
-        "sandbox", "library-attachments", "voice-models", "call-recordings", "runs/*/screens", "personal/replays",
-        "local-ai-models", "meetings/audio", "vault",
+        "sandbox", "library-attachments", "voice-models", "call-recordings", "runs/*/screens",
+        "local-ai-models",
     )
 
     private fun excluded(dir: File): Boolean {
@@ -145,7 +145,6 @@ class BackupEngine(
             "workflows-v1.bin" to "mika-workflows",
             "saved-checklists-v1.bin" to "mika-saved-checklists",
             "sms-login-consent.txt" to "mika-sms-login-profiles",
-            "toolkit/imap-account.bin" to "mika-email-imap",
         )
 
         /**

@@ -65,11 +65,7 @@ internal class ToolConfig(
     /** 不开浏览器把一页取成文字;为空时不提供 web_fetch,只能用浏览器读页面。 */
     val webFetch: com.wangzan101.mika.core.search.WebFetch? = null,
     val downloads: com.wangzan101.mika.core.general.DownloadPort? = null,
-    val finance: com.wangzan101.mika.core.general.FinancePort? = null,
-    val email: com.wangzan101.mika.core.general.EmailPort? = null,
-    val quickControl: com.wangzan101.mika.core.general.QuickControlPort? = null,
-    val habits: com.wangzan101.mika.core.general.HabitPort? = null,
-    val toolkit: com.wangzan101.mika.core.general.ToolkitPort? = null,
+    val obsidian: com.wangzan101.mika.core.general.ObsidianPort? = null,
 )
 
 /** 一个任务里按规矩不收的记忆写入,到这么多条为止不计入连续失败;再多就照常计(见 [ToolContext.noteMemoryRefusal])。 */

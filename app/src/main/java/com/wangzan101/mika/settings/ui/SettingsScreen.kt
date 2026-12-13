@@ -131,7 +131,6 @@ fun SettingsScreen(
     onOpenMemory: (() -> Unit)? = null,
     onOpenBrowser: () -> Unit = {},
     onOpenFiles: () -> Unit = {},
-    onOpenPersonal: () -> Unit = {},
     onOpenPlans: () -> Unit = {},
     /** 小应用列表页(设置「能力」里「小应用」一行)。 */
     onOpenMiniApps: () -> Unit = {},
@@ -158,19 +157,7 @@ fun SettingsScreen(
     onOpenModelRoute: ((SettingsModelRoute) -> Unit)? = null,
     onOpenLocalAi: () -> Unit = {},
     onOpenObsidian: () -> Unit = {},
-    onOpenMeeting: () -> Unit = {},
-    onOpenBriefing: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
-    onOpenScreenTranslate: () -> Unit = {},
-    onOpenFinance: () -> Unit = {},
-    onOpenToolkit: () -> Unit = {},
-    onOpenVault: () -> Unit = {},
-    onOpenDeepWork: () -> Unit = {},
-    onOpenPlaceTriggers: () -> Unit = {},
-    onOpenHabits: () -> Unit = {},
-    onOpenScamShield: () -> Unit = {},
-    onOpenFlashcards: () -> Unit = {},
-    onOpenShizukuTools: () -> Unit = {},
 ) {
     val configs by store.configs.collectAsState()
     val roles by store.roles.collectAsState()
@@ -230,7 +217,6 @@ fun SettingsScreen(
     val slack = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).slack }
     val mikaPaused by com.wangzan101.mika.settings.MikaPause.get(context).state.collectAsState()
     val flags = remember { FeatureFlags.get(context) }
-    var personalStart by remember { mutableStateOf(flags.personalStart()) }
     var splashSkip by remember { mutableStateOf(flags.splashSkip()) }
     var biometricLock by remember { mutableStateOf(flags.biometricLock()) }
     var parallelMax by remember { mutableIntStateOf(flags.parallelMax()) }
@@ -307,7 +293,6 @@ fun SettingsScreen(
         if (mcpServers != null) add(SettingsRequirement.McpServers)
         if (rootState.suPresent) add(SettingsRequirement.Root)
         if (showDeveloper) add(SettingsRequirement.Developer)
-        if (personalStart) add(SettingsRequirement.PersonalStart)
         if (onOpenPersonas != null) add(SettingsRequirement.Personas)
         if (onOpenMemory != null) add(SettingsRequirement.Memory)
         if (onOpenModelRoute != null) add(SettingsRequirement.ModelSubPages)
@@ -330,7 +315,6 @@ fun SettingsScreen(
             SettingsDestination.Plans -> onOpenPlans()
             SettingsDestination.Files -> onOpenFiles()
             SettingsDestination.MiniApps -> onOpenMiniApps()
-            SettingsDestination.Personal -> onOpenPersonal()
             SettingsDestination.Personas -> onOpenPersonas?.invoke()
             SettingsDestination.Memory -> onOpenMemory?.invoke()
             SettingsDestination.AutoArchive -> editingAutoArchive = true
@@ -340,19 +324,7 @@ fun SettingsScreen(
             SettingsDestination.About -> onOpenAbout()
             SettingsDestination.LocalAi -> onOpenLocalAi()
             SettingsDestination.Obsidian -> onOpenObsidian()
-            SettingsDestination.Meeting -> onOpenMeeting()
-            SettingsDestination.Briefing -> onOpenBriefing()
             SettingsDestination.Downloads -> onOpenDownloads()
-            SettingsDestination.ScreenTranslate -> onOpenScreenTranslate()
-            SettingsDestination.Finance -> onOpenFinance()
-            SettingsDestination.Toolkit -> onOpenToolkit()
-            SettingsDestination.Vault -> onOpenVault()
-            SettingsDestination.DeepWork -> onOpenDeepWork()
-            SettingsDestination.PlaceTriggers -> onOpenPlaceTriggers()
-            SettingsDestination.Habits -> onOpenHabits()
-            SettingsDestination.ScamShield -> onOpenScamShield()
-            SettingsDestination.Flashcards -> onOpenFlashcards()
-            SettingsDestination.ShizukuTools -> onOpenShizukuTools()
         }
     }
 
@@ -383,21 +355,13 @@ fun SettingsScreen(
             capsuleMode = capsuleMode, onOpenCapsule = { page = SettingsPage.Capsule },
             onOpenNotifications = { page = SettingsPage.Notifications },
             language = language, onOpenLanguage = { page = SettingsPage.Language },
-            personalStart = personalStart,
-            onPersonalStart = { flags.setPersonalStart(it); personalStart = it },
             splashSkip = splashSkip,
             onSplashSkip = { flags.setSplashSkip(it); splashSkip = it },
             biometricLock = biometricLock,
             onBiometricLock = { flags.setBiometricLock(it); biometricLock = it },
             onOpenLocalAi = onOpenLocalAi,
             onOpenObsidian = onOpenObsidian,
-            onOpenMeeting = onOpenMeeting,
-            onOpenBriefing = onOpenBriefing,
             onOpenDownloads = onOpenDownloads,
-            onOpenScreenTranslate = onOpenScreenTranslate,
-            onOpenFinance = onOpenFinance,
-            onOpenToolkit = onOpenToolkit,
-            onOpenVault = onOpenVault,
             autoArchiveDays = autoArchiveDays,
             onOpenAutoArchive = { editingAutoArchive = true },
             onOpenMemory = onOpenMemory,
@@ -409,7 +373,6 @@ fun SettingsScreen(
             onOpenAdvanced = { page = SettingsPage.Advanced },
             onOpenBrowser = onOpenBrowser,
             onOpenFiles = onOpenFiles,
-            onOpenPersonal = onOpenPersonal,
             onOpenPlans = onOpenPlans,
             onOpenMiniApps = onOpenMiniApps,
             versionName = BuildConfig.VERSION_NAME, updateVersion = updateVersion, onOpenAbout = onOpenAbout,
@@ -673,28 +636,19 @@ internal fun SettingsContent(
     onOpenAdvanced: () -> Unit = {},
     onOpenBrowser: () -> Unit = {},
     onOpenFiles: () -> Unit = {},
-    onOpenPersonal: () -> Unit = {},
     onOpenPlans: () -> Unit = {},
     /** 小应用列表页(设置「能力」里「小应用」一行)。 */
     onOpenMiniApps: () -> Unit = {},
     versionName: String = "",
     updateVersion: String? = null,
     onOpenAbout: () -> Unit = {},
-    personalStart: Boolean = false,
-    onPersonalStart: ((Boolean) -> Unit)? = null,
     splashSkip: Boolean = true,
     onSplashSkip: ((Boolean) -> Unit)? = null,
     biometricLock: Boolean = false,
     onBiometricLock: ((Boolean) -> Unit)? = null,
     onOpenLocalAi: () -> Unit = {},
     onOpenObsidian: () -> Unit = {},
-    onOpenMeeting: () -> Unit = {},
-    onOpenBriefing: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
-    onOpenScreenTranslate: () -> Unit = {},
-    onOpenFinance: () -> Unit = {},
-    onOpenToolkit: () -> Unit = {},
-    onOpenVault: () -> Unit = {},
     /** 自动归档:多久没有新消息的对话自动归档;0 表示关闭。 */
     autoArchiveDays: Int = 0,
     onOpenAutoArchive: () -> Unit = {},
@@ -736,40 +690,7 @@ internal fun SettingsContent(
                 PhoneOpsPill(status)
                 RowChevron()
             }
-            ListRow(MikaIcons.Mic, stringResource(R.string.meeting_title), stringResource(R.string.meeting_settings_sub), onClick = onOpenMeeting) { RowChevron() }
-            ListRow(MikaIcons.Clock, stringResource(R.string.briefing_title), stringResource(R.string.briefing_settings_sub), onClick = onOpenBriefing) { RowChevron() }
             ListRow(MikaIcons.Download, stringResource(R.string.downloads_title), stringResource(R.string.downloads_settings_sub), onClick = onOpenDownloads) { RowChevron() }
-            val mikaApp = LocalContext.current.applicationContext as? com.wangzan101.mika.MikaApp
-            val translateCfg = mikaApp?.let { it.translator.config.collectAsState().value }
-            val modeSubRes = when (translateCfg?.engineMode) {
-                com.wangzan101.mika.translator.TranslateEngineMode.MlKitOffline -> R.string.translate_mode_mlkit_short
-                com.wangzan101.mika.translator.TranslateEngineMode.LocalAi -> R.string.translate_mode_local_short
-                else -> R.string.translate_mode_cloud_short
-            }
-            val translateOfflineFast = translateCfg?.engineMode == com.wangzan101.mika.translator.TranslateEngineMode.MlKitOffline
-            ListRow(
-                MikaIcons.Globe,
-                stringResource(R.string.translate_title),
-                stringResource(modeSubRes),
-                onClick = onOpenScreenTranslate,
-            ) {
-                if (mikaApp != null && translateCfg != null) {
-                    com.wangzan101.mika.ui.components.MikaSwitch(
-                        checked = translateOfflineFast,
-                        onCheckedChange = { useMlKit ->
-                            mikaApp.translator.setMode(
-                                if (useMlKit) com.wangzan101.mika.translator.TranslateEngineMode.MlKitOffline
-                                else com.wangzan101.mika.translator.TranslateEngineMode.LocalAi
-                            )
-                        },
-                    )
-                } else {
-                    RowChevron()
-                }
-            }
-            ListRow(MikaIcons.Chart, stringResource(R.string.finance_title), stringResource(R.string.finance_settings_sub), onClick = onOpenFinance) { RowChevron() }
-            ListRow(MikaIcons.Apps, stringResource(R.string.tk_hub_title), stringResource(R.string.toolkit_settings_sub), onClick = onOpenToolkit) { RowChevron() }
-            ListRow(MikaIcons.Lock, stringResource(R.string.vault_title), stringResource(R.string.vault_settings_sub), onClick = onOpenVault) { RowChevron() }
             ListRow(MikaIcons.Clock, stringResource(R.string.drawer_plans), onClick = onOpenPlans) { RowChevron() }
             ListRow(MikaIcons.Paperclip, stringResource(R.string.file_library_title), onClick = onOpenFiles) { RowChevron() }
             ListRow(MikaIcons.Chats, stringResource(R.string.messaging_channels_title), onClick = onOpenMessagingChannels) {
@@ -781,9 +702,6 @@ internal fun SettingsContent(
             ListRow(MikaIcons.Apps, stringResource(R.string.miniapp_flag_title), onClick = onOpenMiniApps) { RowChevron() }
             // 小应用目录的仓库（设计稿 §12.3），默认空
             com.wangzan101.mika.miniapp.ui.MiniAppRepoRow()
-            if (personalStart) {
-                ListRow(MikaIcons.Message, stringResource(R.string.drawer_personal), onClick = onOpenPersonal) { RowChevron() }
-            }
         }
 
         GroupLabel(stringResource(R.string.settings_preferences))
@@ -809,12 +727,6 @@ internal fun SettingsContent(
             ListRow(MikaIcons.Bell, StatusCopy.NOTIFICATIONS, onClick = onOpenNotifications) {
                 RowValue(notifText, notifTone)
                 RowChevron()
-            }
-            onPersonalStart?.let { change ->
-                val label = stringResource(R.string.settings_personal_start)
-                ListRow(MikaIcons.Spark, label, modifier = Modifier.focusHighlightTarget(SettingsFocusKey.PERSONAL_START)) {
-                    MikaSwitch(personalStart, change, Modifier.semantics { contentDescription = label })
-                }
             }
             onSplashSkip?.let { change ->
                 val label = stringResource(R.string.settings_splash_skip)

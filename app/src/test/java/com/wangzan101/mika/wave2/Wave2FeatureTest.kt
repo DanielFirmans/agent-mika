@@ -4,8 +4,6 @@ import com.wangzan101.mika.downloads.DownloadCategory
 import com.wangzan101.mika.downloads.DownloadStatus
 import com.wangzan101.mika.downloads.DownloadStore
 import com.wangzan101.mika.downloads.UniversalMediaExtractor
-import com.wangzan101.mika.translator.TranslateEngineMode
-import com.wangzan101.mika.translator.TranslateStore
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -46,16 +44,5 @@ class Wave2FeatureTest {
         assertEquals(DownloadCategory.Document, UniversalMediaExtractor.categoryOf("report.pdf", "application/pdf"))
         assertEquals("invoice 2026.pdf", UniversalMediaExtractor.guessFileName("https://a.com/x", "attachment; filename=\"invoice 2026.pdf\"", "application/pdf"))
         assertEquals(5242880L, UniversalMediaExtractor.parseContentLength("bytes 0-0/5242880", "1"))
-    }
-
-    @Test fun translateStoreSwitchesModesAndLanguages() {
-        val dir = tmp.newFolder("tsettings")
-        val store = TranslateStore(dir)
-        assertEquals(TranslateEngineMode.CloudFast, store.current().engineMode)
-        store.setEngineMode(TranslateEngineMode.LocalAi)
-        store.setTargetLanguage("English")
-        val reloaded = TranslateStore(dir)
-        assertEquals(TranslateEngineMode.LocalAi, reloaded.current().engineMode)
-        assertEquals("English", reloaded.current().targetLanguage)
     }
 }

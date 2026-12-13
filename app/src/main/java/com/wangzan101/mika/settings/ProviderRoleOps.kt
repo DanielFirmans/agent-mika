@@ -281,6 +281,26 @@ fun ProviderStore.setModelVision(providerId: String, model: String, sees: Boolea
     }
 }
 
+/** 设置前台选模型面板里展示的模型子集；传 null 恢复默认（展示全部可用对话模型）。 */
+fun ProviderStore.setPickerModels(providerId: String, models: Set<String>?): Boolean {
+    return synchronized(this) {
+        val p = provider(providerId) ?: return false
+        val cleaned = models?.mapNotNull { it.trim().ifEmpty { null } }?.toSet()
+        return saveProviderSettings(p.copy(pickerSelectedModels = cleaned))
+    }
+}
+
+/** 为服务商下指定模型设置或清除自定义显示别名；alias 为空或 null 时清除。 */
+fun ProviderStore.setModelAlias(providerId: String, model: String, alias: String?): Boolean {
+    return synchronized(this) {
+        val p = provider(providerId) ?: return false
+        val id = model.trim().ifEmpty { return false }
+        val cleaned = Provider.cleanModelAlias(alias)
+        val updated = if (cleaned == null) p.modelAliases - id else p.modelAliases + (id to cleaned)
+        return saveProviderSettings(p.copy(modelAliases = updated))
+    }
+}
+
 internal fun ProviderStore.saveRoleSelection(
     providers: List<Provider>, configs: List<ProviderConfig>, roles: RoleChoices, groups: List<ModelGroup> = _groups.value,
 ): Boolean {

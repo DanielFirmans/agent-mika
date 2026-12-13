@@ -40,6 +40,7 @@ import com.wangzan101.mika.core.model.ModelRole
 import com.wangzan101.mika.core.model.OpenAiServiceTier
 import com.wangzan101.mika.core.net.LocalHosts
 import com.wangzan101.mika.settings.BaseUrlUpdate
+import com.wangzan101.mika.settings.ModelOptions
 import com.wangzan101.mika.settings.Provider
 import com.wangzan101.mika.settings.ProviderConfig
 import com.wangzan101.mika.settings.ProviderStore
@@ -81,6 +82,8 @@ class ProviderDetailActions(
     /** 用户说这家的一个模型能不能看图(「用作」面板里的开关)。 */
     val setVision: (String, Boolean) -> Unit = { _, _ -> },
     val setServiceTier: (String, OpenAiServiceTier?) -> Boolean = { _, _ -> false },
+    val setPickerModels: (Set<String>?) -> Boolean = { false },
+    val setModelAlias: (String, String?) -> Boolean = { _, _ -> false },
     val showAll: () -> Unit = {},
     /** 测试用户确认的模型。 */
     val retestModel: (String) -> Unit = {},
@@ -177,6 +180,7 @@ fun ProviderDetailContent(ui: ModelSetupUi, p: Provider, actions: ProviderDetail
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmRetest by remember(p.id) { mutableStateOf<String?>(null) }
     var editingBudget by remember { mutableStateOf(false) }
+    var customizingPicker by remember(p.id) { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var editingUrl by remember(p.id) { mutableStateOf(false) }
     var customBudget by remember { mutableStateOf("") }
@@ -253,6 +257,22 @@ fun ProviderDetailContent(ui: ModelSetupUi, p: Provider, actions: ProviderDetail
                     editingBudget = true
                 },
             )
+            val pickerEligibleCount = remember(list) { list.count { !ModelOptions.looksNonChat(it) } }
+            if (pickerEligibleCount > 0 || p.pickerSelectedModels != null) {
+                val summary = when (val sel = p.pickerSelectedModels) {
+                    null -> stringResource(R.string.models_picker_all_shown, pickerEligibleCount)
+                    else -> stringResource(R.string.models_picker_count_shown, sel.size, pickerEligibleCount)
+                }
+                ListRow(
+                    MikaIcons.ListChecks,
+                    stringResource(R.string.models_picker_customize),
+                    summary,
+                    onClick = { customizingPicker = true },
+                    modifier = Modifier.testTag("provider-customize-picker"),
+                ) {
+                    RowChevron()
+                }
+            }
         }
 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -261,7 +281,7 @@ fun ProviderDetailContent(ui: ModelSetupUi, p: Provider, actions: ProviderDetail
         }
         GroupCard(note = if (list.isNotEmpty()) ModelsCopy.MODELS_NOTE else null) {
             list.take(MODEL_PREVIEW).forEachIndexed { i, o ->
-                ModelListRow(o, ui.rolesOf(p.id, o.id), first = i == 0) { using = o.id }
+                ModelListRow(o, ui.rolesOf(p.id, o.id), first = i == 0, alias = p.modelAliases[o.id]) { using = o.id }
             }
             if (list.size > MODEL_PREVIEW) {
                 ListRow(null, ModelsCopy.viewAll(list.size), titleColor = c.accent, onClick = actions.showAll) { RowChevron() }
@@ -325,6 +345,9 @@ fun ProviderDetailContent(ui: ModelSetupUi, p: Provider, actions: ProviderDetail
         saveError = if (budgetSaveFailed) stringResource(R.string.models_daily_token_budget_save_failed) else null,
     )
     using?.let { model -> UseAsSheet(ui, p, model, actions, onDismiss = { using = null }) }
+    if (customizingPicker) {
+        PickerModelsCustomizationSheet(ui, p, actions, onDismiss = { customizingPicker = false })
+    }
     if (changingKey) {
         var key by remember { mutableStateOf("") }
         var notice by remember { mutableStateOf(ApiKeyText.Notice.None) }

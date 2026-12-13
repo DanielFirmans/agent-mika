@@ -6,7 +6,6 @@ package com.wangzan101.mika.settings.ui
  */
 object SettingsFocusKey {
     // 首页
-    const val PERSONAL_START = "personal_start"
     const val BIOMETRIC_LOCK = "biometric_lock"
 
     // 任务运行
@@ -77,7 +76,6 @@ object SettingsFocusKey {
 
     /** 全部页内定位标识,供单测核对索引没有漏标或拼错。 */
     val ALL: Set<String> = setOf(
-        PERSONAL_START,
         BIOMETRIC_LOCK,
         SCREEN_CONTROL_MODE,
         AUTONOMOUS,

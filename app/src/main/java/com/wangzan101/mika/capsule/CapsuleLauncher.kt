@@ -11,7 +11,7 @@ import com.wangzan101.mika.settings.TaskTemplate
  * 点开胶囊后扇形里能放进固定四格的入口;[Saved] 是某一条常用任务、[MiniApp] 是某一个小应用(编号都在 [LaunchSlot.taskId])。
  * 只往后加:存下的写法按名字认,旧的写法照旧读得回。
  */
-enum class LaunchEntry { AskScreen, Talk, Type, Favorites, NewChat, VoiceCall, Teach, OpenMika, Saved, MiniApp, GhostChat, MeetingNotes, QuickCapture, Briefing, Reminders, Downloads, ScreenTranslate, Finance, Toolkit, SnapAct, DeepWork, PlaceTriggers, Habits, Vault, ScamShield, Flashcards, ShizukuTools;
+enum class LaunchEntry { AskScreen, Talk, Type, Favorites, NewChat, VoiceCall, Teach, OpenMika, Saved, MiniApp, GhostChat, QuickCapture, Reminders, Downloads;
     /** 这一格要带编号([LaunchSlot.taskId]):常用任务、小应用。 */
     val hasId: Boolean get() = this == Saved || this == MiniApp
 }
@@ -215,22 +215,9 @@ object CapsuleLauncher {
         LaunchEntry.Teach,
         LaunchEntry.OpenMika,
         LaunchEntry.GhostChat,
-        LaunchEntry.MeetingNotes,
         LaunchEntry.QuickCapture,
-        LaunchEntry.Briefing,
         LaunchEntry.Reminders,
         LaunchEntry.Downloads,
-        LaunchEntry.ScreenTranslate,
-        LaunchEntry.Finance,
-        LaunchEntry.Toolkit,
-        LaunchEntry.SnapAct,
-        LaunchEntry.DeepWork,
-        LaunchEntry.PlaceTriggers,
-        LaunchEntry.Habits,
-        LaunchEntry.Vault,
-        LaunchEntry.ScamShield,
-        LaunchEntry.Flashcards,
-        LaunchEntry.ShizukuTools,
     ).map { LaunchSlot(it) }
 
     /**
@@ -290,21 +277,8 @@ object CapsuleLauncher {
         // 小应用那格用它的名字,见 [items];名字还没读到时用这个
         LaunchEntry.MiniApp -> tr(R.string.miniapp_flag_title)
         LaunchEntry.GhostChat -> tr(R.string.ghost_mode_short)
-        LaunchEntry.MeetingNotes -> tr(R.string.drawer_meeting)
         LaunchEntry.QuickCapture -> tr(R.string.drawer_quick_capture)
-        LaunchEntry.Briefing -> tr(R.string.drawer_briefing)
         LaunchEntry.Reminders -> tr(R.string.reminders_title)
         LaunchEntry.Downloads -> tr(R.string.downloads_short)
-        LaunchEntry.ScreenTranslate -> tr(R.string.translate_short)
-        LaunchEntry.Finance -> tr(R.string.finance_short)
-        LaunchEntry.Toolkit -> tr(R.string.toolkit_short)
-        LaunchEntry.SnapAct -> tr(R.string.snap_act_short)
-        LaunchEntry.DeepWork -> tr(R.string.dw_short)
-        LaunchEntry.PlaceTriggers -> tr(R.string.trig_short)
-        LaunchEntry.Habits -> tr(R.string.hb_short)
-        LaunchEntry.Vault -> tr(R.string.vault_short)
-        LaunchEntry.ScamShield -> tr(R.string.scam_short)
-        LaunchEntry.Flashcards -> tr(R.string.fc_short)
-        LaunchEntry.ShizukuTools -> tr(R.string.shizuku_short)
     }
 }

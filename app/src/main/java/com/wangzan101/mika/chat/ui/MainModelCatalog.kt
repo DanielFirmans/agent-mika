@@ -29,6 +29,7 @@ data class MainModelOption(
     val providerKind: ProviderConfig.Kind? = null,
     val modelId: String? = null,
     val capabilities: Capabilities? = null,
+    val alias: String? = null,
 )
 
 /** Composer model chip UI state. */
@@ -43,6 +44,9 @@ data class MainModelUi(
     val effort: String? = null,
     val globalEffort: String? = null,
     val efforts: List<String> = emptyList(),
+    val rawLabel: String? = null,
+    val globalRawLabel: String? = null,
+    val hasAlias: Boolean = false,
 )
 
 interface MainModelCatalog {
@@ -51,7 +55,9 @@ interface MainModelCatalog {
     fun usable(choice: ModelChoice?): ModelChoice?
     fun resolveOption(option: MainModelOption): ModelChoice? = option.choice
     fun label(choice: ModelChoice): String?
+    fun rawLabel(choice: ModelChoice): String? = label(choice)
     fun globalLabel(): String?
+    fun globalRawLabel(): String? = globalLabel()
     fun isGroup(choice: ModelChoice): Boolean
     fun reasoningLevels(choice: ModelChoice?): List<String> = emptyList()
     fun globalReasoningEffort(): String? = null
@@ -84,8 +90,10 @@ class ProviderMainModelCatalog(private val store: ProviderStore) : MainModelCata
 
         for (p in providers) {
             val providerLabel = providerDisplayName(p)
+            val allowedPicker = p.pickerSelectedModels
             val listed = ModelOptions.ofProvider(p, allConfigs, includeTts = false)
             for (opt in listed) {
+                if (allowedPicker != null && opt.id !in allowedPicker) continue
                 val cfg = configByProviderAndModel[p.id to opt.id]
                 if (cfg == null && existingByProviderAndModel.containsKey(p.id to opt.id)) continue
                 val allowChat = cfg != null || (
@@ -106,6 +114,7 @@ class ProviderMainModelCatalog(private val store: ProviderStore) : MainModelCata
                     providerKind = p.kind,
                     modelId = opt.id,
                     capabilities = opt.capabilities,
+                    alias = Provider.cleanModelAlias(p.modelAliases[opt.id]),
                 )
             }
         }
@@ -113,7 +122,10 @@ class ProviderMainModelCatalog(private val store: ProviderStore) : MainModelCata
         // Preserve any orphaned usable config not covered above (e.g., manual configs or tests).
         val providerOrder = providers.withIndex().associate { (i, p) -> p.id to i }
         val remaining = usableConfigs
-            .filter { seen.add(it.providerId to it.model) }
+            .filter { cfg ->
+                val allowedPicker = providerById[cfg.providerId]?.pickerSelectedModels
+                (allowedPicker == null || cfg.model in allowedPicker) && seen.add(cfg.providerId to cfg.model)
+            }
             .sortedWith(compareBy({ providerOrder[it.providerId] ?: Int.MAX_VALUE }, { it.model }))
             .map { cfg ->
                 val p = providerById[cfg.providerId]
@@ -125,6 +137,7 @@ class ProviderMainModelCatalog(private val store: ProviderStore) : MainModelCata
                     providerKind = cfg.kind,
                     modelId = cfg.model,
                     capabilities = cfg.capabilities,
+                    alias = p?.let { Provider.cleanModelAlias(it.modelAliases[cfg.model]) },
                 )
             }
 
@@ -144,11 +157,30 @@ class ProviderMainModelCatalog(private val store: ProviderStore) : MainModelCata
     }
 
     override fun label(choice: ModelChoice): String? = when (choice) {
+        is ModelChoice.Model -> {
+            val cfg = store.configs.value.firstOrNull { it.id == choice.configId }
+            cfg?.let { c -> Provider.cleanModelAlias(store.provider(c.providerId)?.modelAliases?.get(c.model)) ?: c.model }
+        }
+        is ModelChoice.Group -> store.groups.value.firstOrNull { it.id == choice.groupId }?.name
+    }
+
+    override fun rawLabel(choice: ModelChoice): String? = when (choice) {
         is ModelChoice.Model -> store.configs.value.firstOrNull { it.id == choice.configId }?.model
         is ModelChoice.Group -> store.groups.value.firstOrNull { it.id == choice.groupId }?.name
     }
 
     override fun globalLabel(): String? {
+        val roles = store.roles.value
+        roles.resolveGroup(ModelRole.Main)?.let { id ->
+            store.groups.value.firstOrNull { it.id == id }?.name?.let { return it }
+        }
+        return roles.resolveConfig(ModelRole.Main)?.let { id ->
+            val cfg = store.configs.value.firstOrNull { it.id == id }
+            cfg?.let { c -> Provider.cleanModelAlias(store.provider(c.providerId)?.modelAliases?.get(c.model)) ?: c.model }
+        }
+    }
+
+    override fun globalRawLabel(): String? {
         val roles = store.roles.value
         roles.resolveGroup(ModelRole.Main)?.let { id ->
             store.groups.value.firstOrNull { it.id == id }?.name?.let { return it }

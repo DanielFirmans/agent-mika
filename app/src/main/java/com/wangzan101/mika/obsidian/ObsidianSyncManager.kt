@@ -156,19 +156,19 @@ class ObsidianSyncManager(private val app: MikaApp) {
     }
 
     /** Zero-AI-quota local keyword search across vault Markdown files & local quick notes. */
-    fun searchVault(query: String, maxChars: Int = 1200): String? {
+    fun searchVault(query: String, maxChars: Int = 1200, forceVault: Boolean = false): String? {
         val terms = query.lowercase()
             .split(Regex("""\W+"""))
             .map { it.trim() }
-            .filter { it.length >= 3 }
+            .filter { it.length >= 2 }
             .distinct()
         if (terms.isEmpty()) return null
 
         val docs = ArrayList<Pair<String, String>>()
         val cfg = settings.current()
-        if (cfg.enabled && cfg.treeUri != null && cfg.searchInPrompts) {
+        if (cfg.treeUri != null && (forceVault || (cfg.enabled && cfg.searchInPrompts))) {
             val treeUri = Uri.parse(cfg.treeUri)
-            for (dir in listOf(MEMORY_DIR, DAILY_DIR, MEETINGS_DIR, CHATS_DIR, SKILLS_DIR)) {
+            for (dir in listOf(DAILY_DIR, MEMORY_DIR, CHATS_DIR, SKILLS_DIR)) {
                 if (docs.size >= MAX_SEARCH_FILES) break
                 val files = fs.listMarkdownFiles(treeUri, listOf(ROOT_DIR, dir))
                 for ((name, uri) in files.takeLast(8)) {
@@ -218,7 +218,7 @@ class ObsidianSyncManager(private val app: MikaApp) {
         val cfg = settings.current()
         if (cfg.treeUri != null) {
             val treeUri = Uri.parse(cfg.treeUri)
-            for (sub in listOf(DAILY_DIR, MEETINGS_DIR)) {
+            for (sub in listOf(DAILY_DIR)) {
                 for ((_, uri) in fs.listMarkdownFiles(treeUri, listOf(ROOT_DIR, sub)).takeLast(10)) {
                     val text = fs.readText(uri) ?: continue
                     collectTodos(text, out, limit)
@@ -258,7 +258,6 @@ class ObsidianSyncManager(private val app: MikaApp) {
         private const val MEMORY_DIR = "Memory"
         private const val SKILLS_DIR = "Skills"
         private const val DAILY_DIR = "Daily"
-        private const val MEETINGS_DIR = "Meetings"
         private const val MAX_SEARCH_FILES = 32
         private const val CONV_THROTTLE_MS = 10_000L
     }

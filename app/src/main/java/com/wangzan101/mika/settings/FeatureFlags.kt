@@ -40,6 +40,14 @@ enum class ScreenControlMode {
     }
 }
 
+/** Composer interaction mode: Task (full device & tool execution) vs Chat (pure Q&A without automation). */
+enum class ChatInteractionMode {
+    Task, Chat;
+    companion object {
+        fun parse(raw: String?): ChatInteractionMode = entries.firstOrNull { it.name == raw } ?: Task
+    }
+}
+
 /** 功能开关。提速开关存成 [SpeedFlags.describe] 的格式,评测跑器可用参数覆盖。 */
 class FeatureFlags(private val prefs: SharedPreferences) {
     fun scheduledQuietHours(): ScheduledQuietHours {
@@ -54,17 +62,11 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         prefs.edit().putString(SCHEDULED_QUIET_HOURS, "${hours.enabled},${hours.start},${hours.end}").apply()
     }
 
-    fun personalStart(): Boolean = prefs.getBoolean(PERSONAL_START, false)
-
     /** 用户自己打开 App 时自动点掉开屏广告(Mika 任务里打开的 App 一直会点)。默认开。 */
     fun splashSkip(): Boolean = prefs.getBoolean(SPLASH_SKIP, true)
 
     fun setSplashSkip(on: Boolean) {
         prefs.edit().putBoolean(SPLASH_SKIP, on).apply()
-    }
-
-    fun setPersonalStart(on: Boolean) {
-        prefs.edit().putBoolean(PERSONAL_START, on).apply()
     }
 
     /** 还没做过的默认值升级(见 [SPEED_UPGRADES])各做一次;升级之后用户手动关掉就保持关闭。 */
@@ -700,6 +702,22 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }.distinctUntilChanged()
 
+    /** Composer mode: Task (default, runs actions/tools) vs Chat (pure conversational Q&A). */
+    fun chatInteractionMode(): ChatInteractionMode = ChatInteractionMode.parse(prefs.getString(CHAT_INTERACTION_MODE, null))
+
+    fun setChatInteractionMode(mode: ChatInteractionMode) {
+        prefs.edit().putString(CHAT_INTERACTION_MODE, mode.name).commit()
+    }
+
+    fun chatInteractionModeChanges(): Flow<ChatInteractionMode> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == CHAT_INTERACTION_MODE) trySend(chatInteractionMode())
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        send(chatInteractionMode())
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.distinctUntilChanged()
+
     companion object {
         const val PREFS = "feature_flags"
         private const val SCHEDULED_QUIET_HOURS = "scheduled_quiet_hours"
@@ -756,7 +774,6 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         private const val PROACTIVE = "proactive"
         private const val PERSONA = "persona"
         private const val THEME_MODE = "theme_mode"
-        private const val PERSONAL_START = "personal_start"
         private const val SPLASH_SKIP = "splash_skip"
         private const val THEME_ACCENT = "theme_accent"
         private const val SKIN_VERSION = "skin_version"
@@ -794,6 +811,7 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         private const val DRAWER_SHORTCUTS = "drawer_shortcuts"
         private const val VOICE_INPUT_MODE = "voice_input_mode"
         private const val SCREEN_CONTROL_MODE = "screen_control_mode"
+        private const val CHAT_INTERACTION_MODE = "chat_interaction_mode"
 
         fun get(context: Context) = FeatureFlags(context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
     }

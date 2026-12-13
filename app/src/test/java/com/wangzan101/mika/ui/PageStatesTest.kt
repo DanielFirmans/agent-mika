@@ -22,7 +22,7 @@ class PageStatesTest {
     }
 
     @Test fun keptPagesSurviveReset() {
-        val gone = PageStates.stalePages(mapOf("Chat" to 1, "Personal" to 2, "Settings" to 3), "Chat", 1) { it == "Personal" }
+        val gone = PageStates.stalePages(mapOf("Chat" to 1, "Memory" to 2, "Settings" to 3), "Chat", 1) { it == "Memory" }
         assertEquals(listOf("Settings"), gone)
     }
 

@@ -1,3 +1,3 @@
-Download files, APKs, archives, torrents/magnets, or videos & MP3 audio from YouTube/TikTok/Instagram/social URLs using Mika's built-in Universal Download Manager (Prism multi-connection acceleration + user-selected folder).
+Download files, APKs, archives, torrents/magnets, or videos & MP3 audio from YouTube/TikTok/Instagram/social links (including short links like `vt.tiktok.com` and `vm.tiktok.com`) using Mika's built-in Prism Universal Download Manager.
 
-Always prefer manage_download over shell curl/wget or browser downloads whenever the user asks to download a file, APK, video, or social link. Set audio_only=true for MP3/audio extraction. Operations: enqueue (default), list, pause, resume, cancel, folder_info.
+ALWAYS use `manage_download` by default (instead of shell curl/wget or browser downloads) whenever the user asks to download any file, APK, video, social/short link, torrent, or MP3 audio — even when the user does not mention "Prism". Set `audio_only=true` for MP3/audio extraction. Operations: `enqueue` (default), `list`, `pause`, `resume`, `cancel`, `folder_info`.

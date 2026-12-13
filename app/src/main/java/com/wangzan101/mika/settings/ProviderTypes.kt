@@ -105,18 +105,30 @@ data class Provider(
      * 不进 [key]、不进 id,也不参与找同一家服务商:改备注不会新建服务商,也碰不到 Key。没起为 null;存之前经 [cleanNickname]。
      */
     val nickname: String? = null,
+    /**
+     * 前台模型切换面板中要展示的模型集合；null 表示未自定义（显示该服务商全部可用对话模型），
+     * 非 null 时只展示集合内的模型（空集合表示暂时隐藏该服务商的模型）。
+     */
+    val pickerSelectedModels: Set<String>? = null,
+    /** 按原始模型名保存的自定义显示名，仅用于 UI 展示，不改变发往服务商的模型 ID。 */
+    val modelAliases: Map<String, String> = emptyMap(),
 ) {
     val key: String get() = ProviderConnection.keyOf(kind, baseUrl, name)
 
     companion object {
         /** 备注最多几个字(按码点算)。 */
         const val MAX_NICKNAME = 32
+        const val MAX_MODEL_ALIAS = 48
 
         /** 备注统一这样整理:去掉控制字符和首尾空白,截到 [MAX_NICKNAME] 个字;空的算没起(null)。 */
-        fun cleanNickname(raw: String?): String? {
+        fun cleanNickname(raw: String?): String? = cleanLabel(raw, MAX_NICKNAME)
+
+        fun cleanModelAlias(raw: String?): String? = cleanLabel(raw, MAX_MODEL_ALIAS)
+
+        private fun cleanLabel(raw: String?, maxCodePoints: Int): String? {
             val text = raw?.filterNot { it.isISOControl() }?.trim()?.ifEmpty { null } ?: return null
             val n = text.codePointCount(0, text.length)
-            return if (n <= MAX_NICKNAME) text else text.substring(0, text.offsetByCodePoints(0, MAX_NICKNAME)).trimEnd()
+            return if (n <= maxCodePoints) text else text.substring(0, text.offsetByCodePoints(0, maxCodePoints)).trimEnd()
         }
 
         /** 整理用户填的服务商接口地址:去掉首尾空白与结尾多余斜杠,校验为带主机名且不含查询参数或片段的 http/https 地址;非法返回 null。 */

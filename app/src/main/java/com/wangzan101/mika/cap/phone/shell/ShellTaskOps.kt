@@ -2,6 +2,8 @@ package com.wangzan101.mika.cap.phone.shell
 
 import android.annotation.SuppressLint
 import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
 import android.os.Build
@@ -22,13 +24,38 @@ import com.wangzan101.mika.cap.phone.shell.ShellService.Companion.resolveTargetU
 import com.wangzan101.mika.cap.phone.shell.ShellService.Companion.sameCopy
 
 // 助手服务:任务栈查询、挪屏、留在后台与收尾关闭
-/** 该包在主屏有可见任务,或者就是主屏最上面的任务。[userId] 不为空时只看那份用户里的(见 [sameCopy])。 */
-internal fun ShellService.inUseOnMainScreen(packageName: String, userId: Int? = null): Boolean {
+/** Resolves installed Home/Launcher packages dynamically so background apps behind Home/Recents are not treated as in use. */
+internal fun ShellService.homePackages(): Set<String> = runCatching {
+    val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+    context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+        .mapNotNull { it.activityInfo?.packageName }
+        .toSet()
+}.getOrDefault(emptySet())
+
+internal fun ShellService.mainTaskSnapshots(rows: List<Any> = tasksOn(Display.DEFAULT_DISPLAY)): List<MainTaskSnapshot> {
+    val idField = TASK_INFO.getField("taskId")
+    val userField = runCatching { TASK_INFO.getField("userId") }.getOrNull()
     val visibleField = runCatching { TASK_INFO.getField("isVisible") }.getOrNull()
-    return tasksOn(Display.DEFAULT_DISPLAY).withIndex().any { (index, task) ->
-        isCopy(task, packageName, userId) && (visibleField?.getBoolean(task) ?: (index == 0))
+    val typeField = runCatching { TASK_INFO.getField("topActivityType") }.getOrNull()
+    return rows.mapNotNull { row ->
+        runCatching {
+            MainTaskSnapshot(
+                taskId = idField.getInt(row),
+                packages = packagesOf(row).toSet(),
+                userId = userField?.getInt(row) ?: myUser,
+                visible = visibleField?.getBoolean(row),
+                topActivityType = typeField?.getInt(row),
+            )
+        }.getOrNull()
     }
 }
+
+internal fun ShellService.activeMainTasks(): List<MainTaskSnapshot> =
+    MainTaskFilter.activeMainTasks(mainTaskSnapshots(), context.packageName, homePackages())
+
+/** True only if [packageName] is genuinely active on the foreground of the main screen (not behind Launcher/Recents/Mika). */
+internal fun ShellService.inUseOnMainScreen(packageName: String, userId: Int? = null): Boolean =
+    activeMainTasks().any { t -> sameCopy(t.packages.toList(), t.userId.takeIf { it >= 0 }, packageName, userId) }
 
 /**
  * IActivityTaskManager.getTasks:按最近使用排序,shell 持有 REAL_GET_TASKS,能看到所有 App 的任务。
@@ -324,18 +351,39 @@ internal fun ShellService.keptOnMain(packageName: String, userId: Int): List<Any
     }
 }
 
-/** 把留在主屏后面的那个任务挪回 Mika 的屏;没有、或挪不了返回 false(调用方照常启动)。 */
-internal fun ShellService.resumeKept(displayId: Int, packageName: String, userId: Int): Boolean {
-    val row = runCatching { keptOnMain(packageName, userId).firstOrNull() }.getOrNull() ?: return false
+private fun ShellService.bringTaskToDisplay(row: Any, displayId: Int): Boolean {
     val id = TASK_INFO.getField("taskId").getInt(row)
     if (!moveRoot(id, displayId)) return false
-    // 收尾时没来得及取消隐藏的,挪回来补一次。
+    // Clear hidden state if a previous finishDisplay left the task hidden on main display.
     val token = runCatching { TASK_INFO.getField("token").get(row) }.getOrNull()
     if (token != null && !transact { wct -> wctCall(wct, "setHidden", token, false) }) {
         Log.w(TAG, "task $id is still hidden after moving it back to display $displayId")
     }
+    return true
+}
+
+/** 把留在主屏后面的那个任务挪回 Mika 的屏;没有、或挪不了返回 false(调用方照常启动)。 */
+internal fun ShellService.resumeKept(displayId: Int, packageName: String, userId: Int): Boolean {
+    val row = runCatching { keptOnMain(packageName, userId).firstOrNull() }.getOrNull() ?: return false
+    if (!bringTaskToDisplay(row, displayId)) return false
+    val id = TASK_INFO.getField("taskId").getInt(row)
     synchronized(kept) { kept.remove(id) }
     return true
+}
+
+/**
+ * If an app sits idle in Recent Apps on the main display (not actively visible on foreground), relocate
+ * its task directly onto Mika's virtual display so singleTask launches do not snap back to display 0.
+ */
+internal fun ShellService.moveRecentFromMain(displayId: Int, packageName: String, userId: Int): Boolean {
+    val rows = runCatching { tasksOn(Display.DEFAULT_DISPLAY) }.getOrNull().orEmpty()
+    if (rows.isEmpty()) return false
+    val snapshots = mainTaskSnapshots(rows)
+    val activeIds = MainTaskFilter.activeMainTasks(snapshots, context.packageName, homePackages()).mapTo(HashSet()) { it.taskId }
+    val recentId = MainTaskFilter.recentBackgroundTaskId(snapshots, activeIds, packageName, userId) ?: return false
+    val idField = TASK_INFO.getField("taskId")
+    val row = rows.firstOrNull { runCatching { idField.getInt(it) == recentId }.getOrDefault(false) } ?: return false
+    return bringTaskToDisplay(row, displayId)
 }
 
 /** 冷启动前关掉上次任务留在主屏后面的那份(Mika 自己留下的,不是用户的状态)。 */

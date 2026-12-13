@@ -139,10 +139,6 @@ fun ObsidianSettingsScreen(onBack: () -> Unit, onOpenBackup: (() -> Unit)? = nul
                             onClick = { obsidian.settings.setSyncSkills(!cfg.syncSkills) }) {
                             MikaSwitch(checked = cfg.syncSkills, onCheckedChange = { obsidian.settings.setSyncSkills(it) })
                         }
-                        ListRow(MikaIcons.Mic, stringResource(R.string.obsidian_sync_meetings),
-                            onClick = { obsidian.settings.setSyncMeetings(!cfg.syncMeetings) }) {
-                            MikaSwitch(checked = cfg.syncMeetings, onCheckedChange = { obsidian.settings.setSyncMeetings(it) })
-                        }
                     }
 
                     GroupLabel(stringResource(R.string.obsidian_privacy_group), Modifier.padding(top = 12.dp))

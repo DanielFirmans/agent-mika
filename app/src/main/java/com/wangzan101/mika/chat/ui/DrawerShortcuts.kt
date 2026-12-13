@@ -60,27 +60,14 @@ internal fun DrawerShortcuts(
     onBrowser: () -> Unit,
     onTeach: () -> Unit,
     onCalls: () -> Unit,
-    onMeeting: () -> Unit,
     onQuickCapture: () -> Unit,
-    onBriefing: () -> Unit,
     onReminders: () -> Unit,
     onGhostMemory: () -> Unit,
     onGhostPure: () -> Unit,
     onPlans: () -> Unit,
     onMemory: () -> Unit,
-    onPersonal: () -> Unit,
     onScreens: () -> Unit,
     onDownloads: () -> Unit,
-    onScreenTranslate: () -> Unit,
-    onFinance: () -> Unit = {},
-    onToolkit: () -> Unit = {},
-    onDeepWork: () -> Unit = {},
-    onPlaceTriggers: () -> Unit = {},
-    onHabits: () -> Unit = {},
-    onVault: () -> Unit = {},
-    onScamShield: () -> Unit = {},
-    onFlashcards: () -> Unit = {},
-    onShizukuTools: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val c = MikaTheme.colors
@@ -93,27 +80,14 @@ internal fun DrawerShortcuts(
         DrawerShortcutId.Browser -> onBrowser()
         DrawerShortcutId.Teach -> onTeach()
         DrawerShortcutId.Calls -> onCalls()
-        DrawerShortcutId.Meeting -> onMeeting()
         DrawerShortcutId.QuickCapture -> onQuickCapture()
-        DrawerShortcutId.Briefing -> onBriefing()
         DrawerShortcutId.Reminders -> onReminders()
         DrawerShortcutId.GhostMemory -> onGhostMemory()
         DrawerShortcutId.GhostPure -> onGhostPure()
         DrawerShortcutId.Plans -> onPlans()
         DrawerShortcutId.Memory -> onMemory()
-        DrawerShortcutId.Personal -> onPersonal()
         DrawerShortcutId.Screens -> onScreens()
         DrawerShortcutId.Downloads -> onDownloads()
-        DrawerShortcutId.ScreenTranslate -> onScreenTranslate()
-        DrawerShortcutId.Finance -> onFinance()
-        DrawerShortcutId.Toolkit -> onToolkit()
-        DrawerShortcutId.DeepWork -> onDeepWork()
-        DrawerShortcutId.PlaceTriggers -> onPlaceTriggers()
-        DrawerShortcutId.Habits -> onHabits()
-        DrawerShortcutId.Vault -> onVault()
-        DrawerShortcutId.ScamShield -> onScamShield()
-        DrawerShortcutId.Flashcards -> onFlashcards()
-        DrawerShortcutId.ShizukuTools -> onShizukuTools()
     }
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -174,27 +148,14 @@ private fun shortcutIcon(id: DrawerShortcutId): ImageVector = when (id) {
     DrawerShortcutId.Browser -> MikaIcons.Globe
     DrawerShortcutId.Teach -> MikaIcons.Hand
     DrawerShortcutId.Calls -> MikaIcons.Handset
-    DrawerShortcutId.Meeting -> MikaIcons.Mic
     DrawerShortcutId.QuickCapture -> MikaIcons.New
-    DrawerShortcutId.Briefing -> MikaIcons.Clock
     DrawerShortcutId.Reminders -> MikaIcons.Bell
     DrawerShortcutId.GhostMemory -> MikaIcons.Eye
     DrawerShortcutId.GhostPure -> MikaIcons.EyeOff
     DrawerShortcutId.Plans -> MikaIcons.Calendar
     DrawerShortcutId.Memory -> MikaIcons.Book
-    DrawerShortcutId.Personal -> MikaIcons.Spark
     DrawerShortcutId.Screens -> MikaIcons.Phone
     DrawerShortcutId.Downloads -> MikaIcons.Download
-    DrawerShortcutId.ScreenTranslate -> MikaIcons.Globe
-    DrawerShortcutId.Finance -> MikaIcons.Chart
-    DrawerShortcutId.Toolkit -> MikaIcons.Apps
-    DrawerShortcutId.DeepWork -> MikaIcons.Clock
-    DrawerShortcutId.PlaceTriggers -> MikaIcons.Route
-    DrawerShortcutId.Habits -> MikaIcons.ListChecks
-    DrawerShortcutId.Vault -> MikaIcons.Lock
-    DrawerShortcutId.ScamShield -> MikaIcons.Shield
-    DrawerShortcutId.Flashcards -> MikaIcons.Book
-    DrawerShortcutId.ShizukuTools -> MikaIcons.Terminal
 }
 
 @Composable
@@ -202,27 +163,14 @@ private fun shortcutLabel(id: DrawerShortcutId, assistantNickname: String): Stri
     DrawerShortcutId.Browser -> stringResource(R.string.drawer_browser)
     DrawerShortcutId.Teach -> stringResource(R.string.teach_title_named, assistantNickname)
     DrawerShortcutId.Calls -> stringResource(R.string.drawer_calls)
-    DrawerShortcutId.Meeting -> stringResource(R.string.drawer_meeting)
     DrawerShortcutId.QuickCapture -> stringResource(R.string.drawer_quick_capture)
-    DrawerShortcutId.Briefing -> stringResource(R.string.drawer_briefing)
     DrawerShortcutId.Reminders -> stringResource(R.string.reminders_title)
     DrawerShortcutId.GhostMemory -> stringResource(R.string.ghost_mode_short)
     DrawerShortcutId.GhostPure -> stringResource(R.string.ghost_pure_short)
     DrawerShortcutId.Plans -> stringResource(R.string.drawer_plans)
     DrawerShortcutId.Memory -> stringResource(R.string.memory_and_skills)
-    DrawerShortcutId.Personal -> assistantNickname
     DrawerShortcutId.Screens -> stringResource(R.string.screens_title)
     DrawerShortcutId.Downloads -> stringResource(R.string.downloads_short)
-    DrawerShortcutId.ScreenTranslate -> stringResource(R.string.translate_short)
-    DrawerShortcutId.Finance -> stringResource(R.string.finance_short)
-    DrawerShortcutId.Toolkit -> stringResource(R.string.toolkit_short)
-    DrawerShortcutId.DeepWork -> stringResource(R.string.dw_short)
-    DrawerShortcutId.PlaceTriggers -> stringResource(R.string.trig_short)
-    DrawerShortcutId.Habits -> stringResource(R.string.hb_short)
-    DrawerShortcutId.Vault -> stringResource(R.string.vault_short)
-    DrawerShortcutId.ScamShield -> stringResource(R.string.scam_short)
-    DrawerShortcutId.Flashcards -> stringResource(R.string.fc_short)
-    DrawerShortcutId.ShizukuTools -> stringResource(R.string.shizuku_short)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

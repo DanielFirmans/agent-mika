@@ -282,11 +282,14 @@ class ChatViewModel(
             else -> null
         }
         val global = catalog.globalLabel()
+        val globalRaw = catalog.globalRawLabel()
+        val displayLabel = if (saved != null && usable != null) catalog.label(usable) else global
+        val rawLabel = if (saved != null && usable != null) catalog.rawLabel(usable) else globalRaw
         val options = catalog.options()
         val model = MainModelUi(
             available = global != null || options.isNotEmpty() || usable != null,
             override = saved,
-            label = if (saved != null && usable != null) catalog.label(usable) else global,
+            label = displayLabel,
             group = usable?.let(catalog::isGroup) == true,
             fallback = saved != null && usable == null,
             globalLabel = global,
@@ -294,6 +297,9 @@ class ChatViewModel(
             effort = effort,
             globalEffort = catalog.globalReasoningEffort(),
             efforts = catalog.reasoningLevels(usable),
+            rawLabel = rawLabel,
+            globalRawLabel = globalRaw,
+            hasAlias = displayLabel != null && rawLabel != null && displayLabel != rawLabel,
         )
         _ui.update { it.copy(mainModel = model) }
     }
@@ -362,7 +368,8 @@ class ChatViewModel(
             ConversationSummary(id,
                 ChatCopy.plainTitle(draft.input).takeIf { it.isNotBlank() }
                     ?: draft.attachments.firstOrNull()?.name ?: tr(R.string.chat_new), 0L,
-                projectId = session.projectFor(id) ?: draft.projectId)
+                projectId = session.projectFor(id) ?: draft.projectId,
+                focusProfileId = store.focusProfileId(id) ?: store.currentActiveFocusId())
         }
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
@@ -481,6 +488,17 @@ class ChatViewModel(
     fun deleteConversations(ids: Collection<String>) = chats.deleteConversations(ids)
     fun renameConversation(id: String, title: String) = chats.renameConversation(id, title)
     fun setPinned(id: String, pinned: Boolean) = chats.setPinned(id, pinned)
+    fun conversationFocusProfile(id: String): String? = store.focusProfileId(id)
+    fun setConversationFocusProfile(id: String, targetProfileId: String): Boolean {
+        if (id in _deleted.value) return false
+        val ok = runCatching { store.setFocusProfile(id, targetProfileId) }.getOrDefault(false)
+        if (ok && _ui.value.conversationId == id && !session.busy()) {
+            if (!com.wangzan101.mika.chat.matchesFocusProfile(targetProfileId, store.currentActiveFocusId())) {
+                newConversation()
+            }
+        }
+        return ok
+    }
     fun archiveConversation(id: String): Boolean = chats.archiveConversation(id)
     fun unarchiveConversation(id: String) = chats.unarchiveConversation(id)
     fun unarchiveConversations(ids: Collection<String>) = chats.unarchiveConversations(ids)

@@ -44,7 +44,16 @@ internal fun allCapabilitiesDispatcher() = toolDispatcher(FakeScreen(), web = Fa
         }, mediaImporter = com.wangzan101.mika.core.cap.phonedata.MediaImporter { _, _ -> error("read call reached media import") }, channelOwner = object : com.wangzan101.mika.core.cap.channel.ChannelOwnerPort {
             override fun channels() = emptyList<String>()
             override suspend fun send(text: String, channel: String?) = com.wangzan101.mika.core.cap.channel.ChannelOwnerResult(com.wangzan101.mika.core.cap.channel.ChannelOwnerResult.Status.Unavailable)
-        }, miniapps = NoMiniApps)
+        }, miniapps = NoMiniApps, obsidian = NoObsidianPort)
+
+private object NoObsidianPort : com.wangzan101.mika.core.general.ObsidianPort {
+        override suspend fun addTodo(text: String, tag: String) = error("read call reached obsidian")
+        override suspend fun quickCapture(text: String, tag: String) = error("read call reached obsidian")
+        override fun listTodos(limit: Int): List<String> = error("read call reached obsidian")
+        override fun search(query: String, maxChars: Int): String? = error("read call reached obsidian")
+        override suspend fun sync() = error("read call reached obsidian")
+        override fun status() = com.wangzan101.mika.core.general.ObsidianVaultStatus(false)
+    }
 
 private object NoVideoPort : com.wangzan101.mika.core.cap.video.VideoPort {
         override suspend fun info(path: String) = com.wangzan101.mika.core.cap.video.VideoInfo(path, null, 0, 0, "video/mp4", 0, false)

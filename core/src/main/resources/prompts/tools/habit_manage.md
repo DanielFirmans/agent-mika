@@ -1,1 +1,0 @@
-Manages Mika's built-in daily personal habits, check-ins, streak tracking, and nightly reflection journal summaries (prefer over phone notes apps).

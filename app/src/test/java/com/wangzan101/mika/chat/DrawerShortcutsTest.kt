@@ -13,7 +13,7 @@ class DrawerShortcutsTest {
 
     @Test
     fun parsePreservesCustomOrderAndDeduplicatesUpToSix() {
-        val raw = "Reminders,GhostMemory,Browser,Teach,Browser,Calls,Briefing,Memory"
+        val raw = "Reminders,GhostMemory,Browser,Teach,Browser,Calls,Memory,Downloads"
         val parsed = DrawerShortcutsCatalog.parse(raw)
         assertEquals(
             listOf(
@@ -22,11 +22,11 @@ class DrawerShortcutsTest {
                 DrawerShortcutId.Browser,
                 DrawerShortcutId.Teach,
                 DrawerShortcutId.Calls,
-                DrawerShortcutId.Briefing,
+                DrawerShortcutId.Memory,
             ),
             parsed,
         )
-        assertEquals("Reminders,GhostMemory,Browser,Teach,Calls,Briefing", DrawerShortcutsCatalog.format(parsed))
+        assertEquals("Reminders,GhostMemory,Browser,Teach,Calls,Memory", DrawerShortcutsCatalog.format(parsed))
     }
 
     @Test
