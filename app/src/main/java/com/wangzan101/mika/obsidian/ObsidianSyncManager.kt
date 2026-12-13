@@ -120,14 +120,6 @@ class ObsidianSyncManager(private val app: MikaApp) {
         }
     }
 
-    suspend fun syncMeeting(input: MeetingNoteInput): Boolean = withContext(Dispatchers.IO) {
-        val cfg = settings.current()
-        val treeStr = cfg.treeUri ?: return@withContext false
-        if (!cfg.enabled || !cfg.syncMeetings) return@withContext false
-        val (name, md) = ObsidianMarkdown.formatMeeting(input, cfg.redactSensitive)
-        fs.writeMarkdown(Uri.parse(treeStr), listOf(ROOT_DIR, MEETINGS_DIR), name, md)
-    }
-
     /** Appends a quick note/task directly to today's Daily Note with ZERO AI quota cost. */
     suspend fun quickCapture(text: String, tag: String = "Note"): Result<String> = withContext(Dispatchers.IO) {
         val clean = text.trim()
