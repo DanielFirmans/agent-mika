@@ -72,9 +72,9 @@ internal inline fun ShellService.inUseCode(packages: Collection<String>, display
     START_ERROR
 }
 
-/** 能接链接或系统动作的这些包里,有一个在主屏有任务(规则见 [ShellLinks.inUse])。 */
+/** True when any candidate handler package is actively foregrounded on the main screen (ignoring Recent Apps behind Mika/Home). */
 internal fun ShellService.linkInUseOnMain(packages: List<String>): Boolean =
-    ShellLinks.inUse(packages, tasksOn(Display.DEFAULT_DISPLAY).flatMap(::packagesOf).toSet())
+    ShellLinks.inUse(packages, activeMainTasks().flatMapTo(HashSet()) { it.packages })
 
 /**
  * 在 [userId] 那份用户里启动 [packageName](见 [startApp]);占用只看这一份(包名 + 用户)。
@@ -86,6 +86,8 @@ internal fun ShellService.start(displayId: Int, packageName: String, userId: Int
     inUseCode(listOf(packageName), displayId, userId) { inUseOnMainScreen(packageName, userId) }?.let { return it }
     // 上次任务留下的那个任务还在主屏后面:整个挪回来,接着那一页做,不另开一个从头来
     if (resumeKept(displayId, packageName, userId)) return START_OK
+    // Non-active app in Recent Apps behind Mika/Home: move it cleanly onto Mika's virtual display.
+    if (moveRecentFromMain(displayId, packageName, userId)) return START_OK
     val intent = launchIntent(packageName, userId) ?: return START_NOT_FOUND
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     val options = launchOptions(displayId).toBundle()

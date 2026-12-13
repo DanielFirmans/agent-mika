@@ -271,83 +271,14 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
         com.wangzan101.mika.obsidian.ObsidianSyncManager(this)
     }
 
-    /** Personal Secretary: meeting recorder, morning/evening briefings, and audio TTS player. */
-    val audioBriefing: com.wangzan101.mika.secretary.AudioBriefingPlayer by lazy {
-        com.wangzan101.mika.secretary.AudioBriefingPlayer(this)
-    }
-    val meetings: com.wangzan101.mika.secretary.MeetingManager by lazy {
-        com.wangzan101.mika.secretary.MeetingManager(this)
-    }
-    val briefings: com.wangzan101.mika.secretary.BriefingManager by lazy {
-        com.wangzan101.mika.secretary.BriefingManager(this)
-    }
-
     /** Push notifications + full-screen ("bandel") alarms at zero AI quota. */
     val reminders: com.wangzan101.mika.reminders.ReminderManager by lazy {
         com.wangzan101.mika.reminders.ReminderManager(this)
     }
 
-    /** Wave 2: Prism universal download manager and live screen translation. */
+    /** Prism universal download manager. */
     val downloads: com.wangzan101.mika.downloads.UniversalDownloadManager by lazy {
         com.wangzan101.mika.downloads.UniversalDownloadManager(this)
-    }
-    val translator: com.wangzan101.mika.translator.ScreenTranslateManager by lazy {
-        com.wangzan101.mika.translator.ScreenTranslateManager(this)
-    }
-
-    /** Wave 3: Smart Finance / Wallet / Portfolio PnL + Assistant Productivity Toolkit. */
-    val finance: com.wangzan101.mika.finance.FinanceManager by lazy {
-        com.wangzan101.mika.finance.FinanceManager(this)
-    }
-    val notifDigest: com.wangzan101.mika.toolkit.NotificationDigestManager by lazy {
-        com.wangzan101.mika.toolkit.NotificationDigestManager(this)
-    }
-    val email: com.wangzan101.mika.toolkit.EmailConnectorManager by lazy {
-        com.wangzan101.mika.toolkit.EmailConnectorManager(this)
-    }
-    val deviceControl: com.wangzan101.mika.toolkit.DeviceControlManager by lazy {
-        com.wangzan101.mika.toolkit.DeviceControlManager(this)
-    }
-    val snapAct: com.wangzan101.mika.toolkit.SnapActEngine by lazy {
-        com.wangzan101.mika.toolkit.SnapActEngine(this)
-    }
-    val clipboard: com.wangzan101.mika.toolkit.ClipboardGuardianManager by lazy {
-        com.wangzan101.mika.toolkit.ClipboardGuardianManager(this)
-    }
-    val routines: com.wangzan101.mika.toolkit.SmartRoutinesManager by lazy {
-        com.wangzan101.mika.toolkit.SmartRoutinesManager(this)
-    }
-    val screenTime: com.wangzan101.mika.toolkit.ScreenTimeManager by lazy {
-        com.wangzan101.mika.toolkit.ScreenTimeManager(this)
-    }
-    val contactDrafter: com.wangzan101.mika.toolkit.ContactDrafterManager by lazy {
-        com.wangzan101.mika.toolkit.ContactDrafterManager(this)
-    }
-    val scanner: com.wangzan101.mika.toolkit.DocumentScannerManager by lazy {
-        com.wangzan101.mika.toolkit.DocumentScannerManager(this)
-    }
-
-    /** Wave 4 + Wave 5: Deep Work, Place Triggers, Habits, Private Vault (0% AI), Anti-Scam Shield, Flashcards, Shizuku Utilities. */
-    val deepWork: com.wangzan101.mika.deepwork.DeepWorkManager by lazy {
-        com.wangzan101.mika.deepwork.DeepWorkManager(this)
-    }
-    val placeTriggers: com.wangzan101.mika.triggers.PlaceTriggerManager by lazy {
-        com.wangzan101.mika.triggers.PlaceTriggerManager(this)
-    }
-    val habits: com.wangzan101.mika.habits.HabitManager by lazy {
-        com.wangzan101.mika.habits.HabitManager(this)
-    }
-    val vault: com.wangzan101.mika.vault.BiometricVaultManager by lazy {
-        com.wangzan101.mika.vault.BiometricVaultManager(java.io.File(filesDir, "vault"))
-    }
-    val scamShield: com.wangzan101.mika.security.ScamShieldManager by lazy {
-        com.wangzan101.mika.security.ScamShieldManager(this)
-    }
-    val flashcards: com.wangzan101.mika.study.FlashcardManager by lazy {
-        com.wangzan101.mika.study.FlashcardManager(this)
-    }
-    val shizukuTools: com.wangzan101.mika.shizuku.ShizukuToolsManager by lazy {
-        com.wangzan101.mika.shizuku.ShizukuToolsManager(this)
     }
 
     /** 模型配置与 Key;建出的模型都套上计量,记到 [usage]。 */
@@ -439,7 +370,9 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
     override val sandboxState: SandboxState by lazy { SandboxState(this) }
 
     /** 对话记录:整个进程一份,任务服务、聊天界面、结果卡片的按钮共用。 */
-    val conversations: ConversationStore by lazy { ConversationStore(this) }
+    val conversations: ConversationStore by lazy {
+        ConversationStore(this).apply { bindActiveFocusProvider { focusProfiles.activeId.value } }
+    }
 
     /**
      * 电话里还没回的请示:问题写进所属会话,主人在会话里或通知里回,先到的算数。
@@ -584,9 +517,6 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
     val taskState: TaskCenterState by lazy {
         TaskCenterState(getSystemService(android.app.ActivityManager::class.java).isLowRamDevice)
     }
-
-    /** 长期个人主会话与其独立任务，由进程持有。 */
-    val personal by lazy { com.wangzan101.mika.personal.PersonalRuntime(this) }
 
     /** Mika 自己的界面此刻看不看得见。 */
     val foreground = AppForeground()
@@ -834,12 +764,18 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
                         com.wangzan101.mika.core.model.ModelSession.of(id), mainOverride,
                         conversations.runReasoningEffort(id))?.let { model ->
                         val pureGhost = conversations.ghostMode(id) == com.wangzan101.mika.chat.GhostMode.Pure
-                        val systemPrompt = com.wangzan101.mika.core.frontdesk.DeskPrompt.user(
-                            spoken = false,
-                            persona = if (pureGhost) com.wangzan101.mika.core.frontdesk.DeskPersona() else com.wangzan101.mika.frontdesk.deskPersona(app),
-                            toolIndex = com.wangzan101.mika.core.assembly.DeskToolIndex.text,
-                        )
-                        val toolSpecs = com.wangzan101.mika.core.frontdesk.DeskTools.specs(com.wangzan101.mika.core.frontdesk.DeskToolSet.User)
+                        val persona = if (pureGhost) com.wangzan101.mika.core.frontdesk.DeskPersona() else com.wangzan101.mika.frontdesk.deskPersona(app)
+                        val chatOnly = FeatureFlags.get(app).chatInteractionMode() == com.wangzan101.mika.settings.ChatInteractionMode.Chat
+                        val systemPrompt = if (chatOnly) {
+                            com.wangzan101.mika.core.frontdesk.DeskPrompt.chatOnly(persona = persona)
+                        } else {
+                            com.wangzan101.mika.core.frontdesk.DeskPrompt.user(
+                                spoken = false,
+                                persona = persona,
+                                toolIndex = com.wangzan101.mika.core.assembly.DeskToolIndex.text,
+                            )
+                        }
+                        val toolSpecs = if (chatOnly) emptyList() else com.wangzan101.mika.core.frontdesk.DeskTools.specs(com.wangzan101.mika.core.frontdesk.DeskToolSet.User)
                             .map(com.wangzan101.mika.core.frontdesk.LlmBrain::toolSpec)
                         val rawModel = model.unwrap()
                         if (rawModel is AgyAgentModel) {
@@ -990,7 +926,6 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
                 TriggerRuntime.rearm(this@MikaApp)
                 reminders.rescheduleAll()
             }
-            runCatching { placeTriggers.startMonitoring() }
         }
         scope.launch {
             flags.themeModeChanges().collect {

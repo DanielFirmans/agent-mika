@@ -17,7 +17,6 @@ data class ObsidianConfig(
     val syncMemory: Boolean = true,
     val syncProfile: Boolean = true,
     val syncSkills: Boolean = true,
-    val syncMeetings: Boolean = true,
     val redactSensitive: Boolean = true,
     val searchInPrompts: Boolean = true,
     val lastSyncedAtMs: Long = 0L,
@@ -56,7 +55,6 @@ class ObsidianSettings(
     fun setSyncMemory(v: Boolean) = update { it.copy(syncMemory = v) }
     fun setSyncProfile(v: Boolean) = update { it.copy(syncProfile = v) }
     fun setSyncSkills(v: Boolean) = update { it.copy(syncSkills = v) }
-    fun setSyncMeetings(v: Boolean) = update { it.copy(syncMeetings = v) }
     fun setRedactSensitive(v: Boolean) = update { it.copy(redactSensitive = v) }
     fun setSearchInPrompts(v: Boolean) = update { it.copy(searchInPrompts = v) }
     fun markSynced() = update { it.copy(lastSyncedAtMs = clock()) }

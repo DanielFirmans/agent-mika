@@ -8,27 +8,14 @@ enum class DrawerShortcutId(val tag: String) {
     Browser("drawer-browser"),
     Teach("drawer-teach"),
     Calls("drawer-calls"),
-    Meeting("drawer-meeting"),
     QuickCapture("drawer-capture"),
-    Briefing("drawer-briefing"),
     Reminders("drawer-reminders"),
     GhostMemory("drawer-ghost-memory"),
     GhostPure("drawer-ghost-pure"),
     Plans("drawer-plans"),
     Memory("drawer-memory"),
-    Personal("drawer-personal"),
     Screens("drawer-screens"),
     Downloads("drawer-downloads"),
-    ScreenTranslate("drawer-translate"),
-    Finance("drawer-finance"),
-    Toolkit("drawer-toolkit"),
-    DeepWork("drawer-deepwork"),
-    PlaceTriggers("drawer-triggers"),
-    Habits("drawer-habits"),
-    Vault("drawer-vault"),
-    ScamShield("drawer-scam-shield"),
-    Flashcards("drawer-flashcards"),
-    ShizukuTools("drawer-shizuku-tools"),
 }
 
 object DrawerShortcutsCatalog {
@@ -39,9 +26,9 @@ object DrawerShortcutsCatalog {
         DrawerShortcutId.Browser,
         DrawerShortcutId.Teach,
         DrawerShortcutId.Calls,
-        DrawerShortcutId.Meeting,
-        DrawerShortcutId.QuickCapture,
-        DrawerShortcutId.Briefing,
+        DrawerShortcutId.Reminders,
+        DrawerShortcutId.Downloads,
+        DrawerShortcutId.Plans,
     )
 
     fun parse(raw: String?): List<DrawerShortcutId> {

@@ -1,9 +1,23 @@
 package com.wangzan101.mika.chat.ui
 
 import android.graphics.Bitmap
+import android.widget.Toast
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.rememberSaveable
+import com.wangzan101.mika.settings.FocusProfile
+import com.wangzan101.mika.settings.FocusProfileStore
+import com.wangzan101.mika.ui.components.MikaDialog
+import com.wangzan101.mika.ui.components.RadioRow
+import com.wangzan101.mika.ui.theme.MikaType
 
 import com.wangzan101.mika.R
 import com.wangzan101.mika.export.ExportConversationDialog
@@ -91,28 +105,15 @@ fun ChatWithDrawer(
     conversationTitle: (String) -> String? = { null },
     /** 侧栏搜索用的索引;没有时侧栏不显示搜索框。 */
     search: ConversationSearch? = null,
-    onPersonal: () -> Unit = {},
     onPlans: () -> Unit = {},
     onMemory: () -> Unit = {},
     onBrowser: () -> Unit = {},
     onTeach: () -> Unit = {},
     onCalls: () -> Unit = {},
-    onMeeting: () -> Unit = {},
     onQuickCapture: () -> Unit = {},
-    onBriefing: () -> Unit = {},
     onReminders: () -> Unit = {},
     onScreens: () -> Unit = {},
     onDownloads: () -> Unit = {},
-    onScreenTranslate: () -> Unit = {},
-    onFinance: () -> Unit = {},
-    onToolkit: () -> Unit = {},
-    onDeepWork: () -> Unit = {},
-    onPlaceTriggers: () -> Unit = {},
-    onHabits: () -> Unit = {},
-    onVault: () -> Unit = {},
-    onScamShield: () -> Unit = {},
-    onFlashcards: () -> Unit = {},
-    onShizukuTools: () -> Unit = {},
     onSettings: () -> Unit,
     onAbout: () -> Unit = {},
     /** 有新版本:侧栏「关于 Mika」带小红点。 */
@@ -268,6 +269,25 @@ fun ChatWithDrawer(
     }
     var revision by remember { mutableIntStateOf(0) }
     LaunchedEffect(conversationChanges) { conversationChanges.collect { revision++ } }
+    val focusStore = remember(context) { (context.applicationContext as? com.wangzan101.mika.MikaApp)?.focusProfiles }
+    val focusProfilesList by (focusStore?.profiles ?: remember { MutableStateFlow(emptyList()) }).collectAsState()
+    val activeFocusId by (focusStore?.activeId ?: remember { MutableStateFlow(FocusProfileStore.DEFAULT_WORK_ID) }).collectAsState()
+    val defaultFocusId = focusProfilesList.firstOrNull()?.id ?: FocusProfileStore.DEFAULT_WORK_ID
+    var lastActiveFocusId by remember { mutableStateOf(activeFocusId) }
+    val readHistoryRef by rememberUpdatedState(conversations)
+    LaunchedEffect(activeFocusId) {
+        if (activeFocusId != lastActiveFocusId) {
+            lastActiveFocusId = activeFocusId
+            revision++
+            val openId = ui.conversationId
+            if (openId != null && !vm.busy()) {
+                val openSummary = withContext(Dispatchers.IO) { readHistoryRef().firstOrNull { it.id == openId } }
+                if (openSummary != null && !com.wangzan101.mika.chat.matchesFocusProfile(openSummary.focusProfileId, activeFocusId, defaultFocusId)) {
+                    vm.newConversation()
+                }
+            }
+        }
+    }
     val deleted by vm.deleted.collectAsState()
     /** 长按了的那条和它在窗口里的位置;菜单开着(收起的动画放完才清掉)。 */
     var acting by remember { mutableStateOf<Pair<DrawerConversation, Rect>?>(null) }
@@ -299,6 +319,7 @@ fun ChatWithDrawer(
     }
     /** 正在改名的那条。 */
     var renaming by remember { mutableStateOf<DrawerConversation?>(null) }
+    var movingFocus by remember { mutableStateOf<DrawerConversation?>(null) }
     var exporting by remember { mutableStateOf<DrawerConversation?>(null) }
     /** 要删的那条和删它会连带什么;确认弹窗开着。 */
     var confirming by remember { mutableStateOf<Pair<DrawerConversation, DeleteImpact>?>(null) }
@@ -312,6 +333,7 @@ fun ChatWithDrawer(
             renamingProject = null
             confirmingProject = null
             renaming = null
+            movingFocus = null
             confirming = null
             selecting = false
             selected = emptySet()
@@ -354,7 +376,11 @@ fun ChatWithDrawer(
                     // 草稿元数据也在后台合并;输入草稿时只合并快照,不为每个字重新遍历会话目录。
                     value = withContext(Dispatchers.IO) { vm.withDrafts(history) }
                 }
-                val all = remember(open, cached) { if (open) cached else emptyList() }
+                val all = remember(open, cached, activeFocusId, defaultFocusId) {
+                    if (open) cached.filter {
+                        com.wangzan101.mika.chat.matchesFocusProfile(it.focusProfileId, activeFocusId, defaultFocusId)
+                    } else emptyList()
+                }
                 val readTitle by rememberUpdatedState(conversationTitle)
                 val stored by produceState<String?>(null, open, revision, ui.conversationId) {
                     val id = ui.conversationId
@@ -450,15 +476,12 @@ fun ChatWithDrawer(
                     permanent = permanent,
                     open = open,
                     onShowScreen = if (screenAvailable) ({ preferConversations = false; vm.expandPip() }) else null,
-                    onPersonal = { leave(onPersonal) },
                     onPlans = { leave(onPlans) },
                     onMemory = { leave(onMemory) },
                     onBrowser = { leave(onBrowser) },
                     onTeach = { leave(onTeach) },
                     onCalls = { leave(onCalls) },
-                    onMeeting = { leave(onMeeting) },
                     onQuickCapture = { close(onQuickCapture) },
-                    onBriefing = { leave(onBriefing) },
                     onReminders = { leave(onReminders) },
                     onGhostMemory = { close { vm.openGhostConversation(com.wangzan101.mika.chat.GhostMode.WithMemory); onRegularChat() } },
                     onGhostPure = { close { vm.openGhostConversation(com.wangzan101.mika.chat.GhostMode.Pure); onRegularChat() } },
@@ -472,16 +495,6 @@ fun ChatWithDrawer(
                     onSettings = { leave(onSettings) },
                     onScreens = { leave(onScreens) },
                     onDownloads = { leave(onDownloads) },
-                    onScreenTranslate = { leave(onScreenTranslate) },
-                    onFinance = { leave(onFinance) },
-                    onToolkit = { leave(onToolkit) },
-                    onDeepWork = { leave(onDeepWork) },
-                    onPlaceTriggers = { leave(onPlaceTriggers) },
-                    onHabits = { leave(onHabits) },
-                    onVault = { leave(onVault) },
-                    onScamShield = { leave(onScamShield) },
-                    onFlashcards = { leave(onFlashcards) },
-                    onShizukuTools = { leave(onShizukuTools) },
                     onAbout = { leave(onAbout) },
                     aboutDot = updateAvailable,
                     onActions = { item, bounds -> if (item.id != null) acting = item to bounds },
@@ -640,6 +653,7 @@ fun ChatWithDrawer(
                 onArchive = { closeMenu { archiveWithUndo(id, item.title) } },
                 onUnarchive = { closeMenu { vm.unarchiveConversation(id) } },
                 onRename = { closeMenu { renaming = item } },
+                onMoveFocus = if (focusProfilesList.size > 1 && item.saved) ({ closeMenu { movingFocus = item } }) else null,
                 onTerminal = { closeMenu { activity?.let { a -> com.wangzan101.mika.ui.terminal.TerminalLauncher.open(a, id, item.title) } } },
                 onExport = { closeMenu { exporting = item } },
                 onDelete = { closeMenu { confirming = item to vm.deleteImpact(id) } },
@@ -747,5 +761,62 @@ fun ChatWithDrawer(
     exporting?.let { item ->
         item.id?.let { id -> ExportConversationDialog(id, item.title, onDismiss = { exporting = null }) }
     }
+    movingFocus?.let { item ->
+        item.id?.let { id ->
+            MoveFocusProfileDialog(
+                title = item.title,
+                profiles = focusProfilesList,
+                currentProfileId = activeFocusId,
+                onPick = { target ->
+                    movingFocus = null
+                    if (vm.setConversationFocusProfile(id, target.id)) {
+                        revision++
+                        Toast.makeText(context, context.getString(R.string.drawer_move_focus_moved, target.name), Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onDismiss = { movingFocus = null },
+            )
+        }
+    }
 }
+}
+
+@Composable
+private fun MoveFocusProfileDialog(
+    title: String,
+    profiles: List<FocusProfile>,
+    currentProfileId: String,
+    onPick: (FocusProfile) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    MikaDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.drawer_move_focus_title)) },
+        text = {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                Text(
+                    text = title,
+                    style = MikaType.Caption,
+                    color = MikaTheme.colors.ink3,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                profiles.forEachIndexed { index, profile ->
+                    val isCurrent = profile.id == currentProfileId
+                    RadioRow(
+                        title = profile.name,
+                        selected = isCurrent,
+                        first = index == 0,
+                        subtitle = if (isCurrent) stringResource(R.string.drawer_move_focus_current) else null,
+                        modifier = Modifier.testTag("move-focus-option-${profile.id}"),
+                        onClick = {
+                            if (isCurrent) onDismiss() else onPick(profile)
+                        },
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
 }

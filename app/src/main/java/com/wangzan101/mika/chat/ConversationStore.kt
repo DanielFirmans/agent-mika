@@ -7,6 +7,7 @@ import com.wangzan101.mika.core.model.usage.ConversationMeter
 import com.wangzan101.mika.core.model.usage.ConversationUsage
 import com.wangzan101.mika.core.agent.Turn
 import com.wangzan101.mika.core.workspace.AtomicFiles
+import com.wangzan101.mika.settings.FocusProfileStore
 import com.wangzan101.mika.settings.ModelChoice
 import com.wangzan101.mika.settings.PersonaStore
 import com.wangzan101.mika.core.agent.GeneratedAudio
@@ -52,6 +53,17 @@ class ConversationStore(
 ) {
     constructor(context: Context) : this(File(context.filesDir, "conversations"))
 
+    @Volatile
+    private var activeFocusProvider: (() -> String)? = null
+
+    /** Binds the active Focus Profile provider used to stamp newly saved conversations. */
+    fun bindActiveFocusProvider(provider: () -> String) {
+        activeFocusProvider = provider
+    }
+
+    fun currentActiveFocusId(): String =
+        activeFocusProvider?.invoke()?.trim()?.takeIf { it.isNotEmpty() } ?: FocusProfileStore.DEFAULT_WORK_ID
+
     fun newConversation(): String = UUID.randomUUID().toString()
 
     // Separate invalidation: model requests must not reload the transcript, reorder chats or reset auto-archive.
@@ -72,6 +84,7 @@ class ConversationStore(
     private val ghostDeskParents = mutableMapOf<String, String>()
     private val ghostCalls = mutableMapOf<String, List<ConversationCall>>()
     private val ghostUsages = mutableMapOf<String, ConversationUsage>()
+    private val ghostFocusProfiles = mutableMapOf<String, String>()
 
     /** Opens an ephemeral RAM-only conversation that leaves zero persistent files or history. */
     @Synchronized
@@ -122,7 +135,7 @@ class ConversationStore(
         val key = safe(conversationId)
         val existed = key in ghostModes || key in ghostTurns || key in ghostTitles ||
             key in ghostSettings || key in ghostProjects || key in ghostDeskParents ||
-            key in ghostCalls || key in ghostUsages
+            key in ghostCalls || key in ghostUsages || key in ghostFocusProfiles
         ghostModes.remove(key)
         ghostTurns.remove(key)
         ghostTitles.remove(key)
@@ -131,6 +144,7 @@ class ConversationStore(
         ghostDeskParents.remove(key)
         ghostCalls.remove(key)
         ghostUsages.remove(key)
+        ghostFocusProfiles.remove(key)
         liveDeskParents.remove(key)
         pendingSettings.remove(key)
         if (existed) {
@@ -283,7 +297,7 @@ class ConversationStore(
                     // 前台派活开的子对话在前台对话里看,不单独列(前台对话没了就单独列,见 hiddenDeskChild)
                     if (hiddenIn(idx, id)) return@mapNotNull null
                     if (!includeArchived && m.archivedAt != null) return@mapNotNull null
-                    ConversationSummary(id, m.title ?: m.first!!, m.updatedAt, m.pinnedAt, m.page, m.branch, m.archivedAt, m.restoredAt, m.projectId)
+                    ConversationSummary(id, m.title ?: m.first!!, m.updatedAt, m.pinnedAt, m.page, m.branch, m.archivedAt, m.restoredAt, m.projectId, focusProfileId = m.focusProfileId)
                 }
             return (unsaved + saved).drop(offset).take(limit).toList()
         }
@@ -316,6 +330,7 @@ class ConversationStore(
         val projectId: String? = null,
         val deskParent: String? = null,
         val mainConfigId: String? = null,
+        val focusProfileId: String? = null,
     )
 
     /** 摘要表;null 表示还没加载。只在本类的锁内读写。 */
@@ -353,7 +368,7 @@ class ConversationStore(
         return base.copy(
             title = title(id), pinnedAt = pinnedAt(id), page = pageOrigin(id), branch = branchOrigin(id),
             archivedAt = archivedAt(id), restoredAt = restoredAt(id), projectId = projectId(id),
-            deskParent = deskParent(id), mainConfigId = mainConfigId(id),
+            deskParent = deskParent(id), mainConfigId = mainConfigId(id), focusProfileId = focusProfileId(id),
         )
     }
 
@@ -460,6 +475,7 @@ class ConversationStore(
             pageFile(conversationId).name, branchFile(conversationId).name, branchFile(conversationId).name + ".tmp", archiveFile(conversationId).name,
             restoreFile(conversationId).name, personaFile(conversationId).name, personaFile(conversationId).name + ".tmp",
             projectFile(conversationId).name, projectFile(conversationId).name + ".tmp", deskParentFile(conversationId).name,
+            focusFile(conversationId).name, focusFile(conversationId).name + ".tmp",
             settingsFile(conversationId).name, settingsFile(conversationId).name + ".tmp")
         val files = dir.listFiles { f -> f.name == main || f.name.startsWith("$main.") || f.name in metadata }
             ?: if (Files.notExists(dir.toPath())) emptyArray() else throw IOException("Cannot list conversation files")
@@ -792,6 +808,55 @@ class ConversationStore(
         return ok
     }
 
+    /** Returns the Focus Profile ID owning [conversationId], or null for legacy unstamped conversations. */
+    @Synchronized
+    fun focusProfileId(conversationId: String): String? {
+        if (isGhost(conversationId)) return ghostFocusProfiles[safe(conversationId)]
+        return runCatching { focusFile(conversationId).takeIf { it.isFile }?.readText()?.trim() }
+            .getOrNull()?.takeIf { it.isNotEmpty() }
+    }
+
+    /** Assigns [conversationId] to [profileId] (or clears when null) without duplicating conversation history. */
+    @Synchronized
+    fun setFocusProfile(conversationId: String, profileId: String?): Boolean {
+        if (safe(conversationId) in deleted) return false
+        val clean = profileId?.trim()?.takeIf { it.isNotEmpty() }
+        if (isGhost(conversationId)) {
+            val key = safe(conversationId)
+            if (clean == null) ghostFocusProfiles.remove(key) else ghostFocusProfiles[key] = clean
+            _changes.tryEmit(conversationId)
+            return true
+        }
+        val f = focusFile(conversationId)
+        if (clean == null) {
+            val existed = f.exists()
+            val ok = !existed || f.delete()
+            touch(conversationId) { it.copy(focusProfileId = null) }
+            if (existed && ok) _changes.tryEmit(conversationId)
+            return ok
+        }
+        dir.mkdirs()
+        val ok = runCatching {
+            AtomicFiles.write(f, clean, durable = false, move = AtomicFiles.Move.AtomicThenRename, fallback = AtomicFiles.Fallback.WriteDirect)
+        }.isSuccess
+        touch(conversationId) { it.copy(focusProfileId = if (ok) clean else it.focusProfileId) }
+        if (ok) _changes.tryEmit(conversationId)
+        return ok
+    }
+
+    /** Moves all saved conversations owned by [fromProfileId] into [toProfileId] (e.g. after deleting a profile). */
+    @Synchronized
+    fun reassignFocusProfile(fromProfileId: String, toProfileId: String): Int {
+        val from = fromProfileId.trim()
+        val to = toProfileId.trim()
+        if (from.isEmpty() || to.isEmpty() || from == to) return 0
+        ensureIndex()
+        val targets = metas!!.entries.filter { it.value.focusProfileId == from }.map { it.key }
+        var count = 0
+        targets.forEach { id -> if (setFocusProfile(id, to)) count++ }
+        return count
+    }
+
     /**
      * 未物化对话的主模型选择；进程内保存，null 键表示尚未编号的新对话。
      * 与旁文件同属这个进程级存储，界面重建不会丢掉，也不会把 ViewModel 生命周期带进模型设置。
@@ -1105,6 +1170,17 @@ class ConversationStore(
             turn.copy(editHistory = pendingEdit.second.takeLast(MAX_EDIT_HISTORY))
         } else turn
         val stored = if (withEdit.atMs == null) withEdit.copy(atMs = clock()) else withEdit
+        if (focusProfileId(conversationId) == null) {
+            val activeFocus = activeFocusProvider?.invoke()?.trim()?.takeIf { it.isNotEmpty() }
+            if (activeFocus != null) {
+                dir.mkdirs()
+                val stamped = runCatching {
+                    AtomicFiles.write(focusFile(conversationId), activeFocus, durable = false,
+                        move = AtomicFiles.Move.AtomicThenRename, fallback = AtomicFiles.Fallback.WriteDirect)
+                }.isSuccess
+                if (stamped) touch(conversationId) { it.copy(focusProfileId = activeFocus) }
+            }
+        }
         write(conversationId, insertByTime(prior.orEmpty(), stored to files))
     }
 
@@ -1264,6 +1340,7 @@ class ConversationStore(
     private fun restoreFile(id: String) = File(dir, "${safe(id)}.restored")
     private fun personaFile(id: String) = File(dir, "${safe(id)}.persona")
     private fun projectFile(id: String) = File(dir, "${safe(id)}.project")
+    private fun focusFile(id: String) = File(dir, "${safe(id)}.focus")
     private fun deskParentFile(id: String) = File(dir, "${safe(id)}$DESK_PARENT_SUFFIX")
     private fun settingsFile(id: String) = File(dir, "${safe(id)}$SETTINGS_SUFFIX")
 
@@ -1286,7 +1363,16 @@ data class ConversationSummary(
     val projectId: String? = null,
     /** 这个对话已有的轮数;只读控制台查询时填,普通列表为 0。 */
     val turnCount: Int = 0,
+    /** 所属 Focus Profile 编号;旧版本尚未打标的对话为 null（默认归入主/Work 空间）。 */
+    val focusProfileId: String? = null,
 )
+
+/** Returns true when a conversation with [conversationFocusId] belongs to [activeFocusId] (null defaults to [defaultFocusId]). */
+fun matchesFocusProfile(
+    conversationFocusId: String?,
+    activeFocusId: String,
+    defaultFocusId: String = FocusProfileStore.DEFAULT_WORK_ID,
+): Boolean = (conversationFocusId?.trim()?.takeIf { it.isNotEmpty() } ?: defaultFocusId) == activeFocusId
 
 /** 对话用的人格和切换记录;人格本身在 PersonaStore 里,这里只存 id。 */
 data class PersonaBinding(val personaId: String, val history: List<PersonaSwitch> = emptyList())

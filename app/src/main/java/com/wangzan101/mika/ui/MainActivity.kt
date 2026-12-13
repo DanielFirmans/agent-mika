@@ -135,9 +135,6 @@ import com.wangzan101.mika.memory.ui.MemoryViewModel
 import com.wangzan101.mika.memory.ui.Segment
 import com.wangzan101.mika.obsidian.ui.ObsidianSettingsScreen
 import com.wangzan101.mika.obsidian.ui.QuickCaptureDialog
-import com.wangzan101.mika.personal.ui.PersonalAgentScreen
-import com.wangzan101.mika.secretary.ui.BriefingScreen
-import com.wangzan101.mika.secretary.ui.MeetingScreen
 import com.wangzan101.mika.security.AppLockManager
 import com.wangzan101.mika.settings.ui.Fix
 import com.wangzan101.mika.settings.ui.LanguagePromptDialog
@@ -178,24 +175,11 @@ class MainActivity : ComponentActivity() {
     private var voiceCallSignal by mutableIntStateOf(0)
     private var requestedCallStandby by mutableStateOf(false)
     private var openTeach by mutableStateOf(false)
-    private var requestedOpenMeeting by mutableStateOf(false)
-    private var requestedOpenBriefing by mutableStateOf(false)
     private var requestedQuickCapture by mutableStateOf(false)
     private var requestedQuickAsk by mutableStateOf(false)
     private var requestedOpenGhost by mutableStateOf(false)
     private var requestedOpenReminders by mutableStateOf(false)
     private var requestedOpenDownloads by mutableStateOf(false)
-    private var requestedOpenTranslate by mutableStateOf(false)
-    private var requestedOpenFinance by mutableStateOf(false)
-    private var requestedOpenToolkit by mutableStateOf(false)
-    private var requestedOpenSnapAct by mutableStateOf(false)
-    private var requestedOpenDeepWork by mutableStateOf(false)
-    private var requestedOpenPlaceTriggers by mutableStateOf(false)
-    private var requestedOpenHabits by mutableStateOf(false)
-    private var requestedOpenVault by mutableStateOf(false)
-    private var requestedOpenScamShield by mutableStateOf(false)
-    private var requestedOpenFlashcards by mutableStateOf(false)
-    private var requestedOpenShizukuTools by mutableStateOf(false)
     private var appLocked by mutableStateOf(false)
     private var backgroundedAtMs: Long = 0L
     private var requestedSharedDraft by mutableStateOf<SharedDraftRequest?>(null)
@@ -270,10 +254,6 @@ class MainActivity : ComponentActivity() {
                         onTeachOpened = { openTeach = false },
                         requestedCallStandby = requestedCallStandby,
                         onCallStandbyOpened = { requestedCallStandby = false },
-                        openMeeting = requestedOpenMeeting,
-                        onMeetingOpened = { requestedOpenMeeting = false },
-                        openBriefing = requestedOpenBriefing,
-                        onBriefingOpened = { requestedOpenBriefing = false },
                         openQuickCapture = requestedQuickCapture,
                         onQuickCaptureOpened = { requestedQuickCapture = false },
                         openQuickAsk = requestedQuickAsk,
@@ -284,28 +264,6 @@ class MainActivity : ComponentActivity() {
                         onRemindersOpened = { requestedOpenReminders = false },
                         openDownloads = requestedOpenDownloads,
                         onDownloadsOpened = { requestedOpenDownloads = false },
-                        openTranslate = requestedOpenTranslate,
-                        onTranslateOpened = { requestedOpenTranslate = false },
-                        openFinance = requestedOpenFinance,
-                        onFinanceOpened = { requestedOpenFinance = false },
-                        openToolkit = requestedOpenToolkit,
-                        onToolkitOpened = { requestedOpenToolkit = false },
-                        openSnapAct = requestedOpenSnapAct,
-                        onSnapActOpened = { requestedOpenSnapAct = false },
-                        openDeepWork = requestedOpenDeepWork,
-                        onDeepWorkOpened = { requestedOpenDeepWork = false },
-                        openPlaceTriggers = requestedOpenPlaceTriggers,
-                        onPlaceTriggersOpened = { requestedOpenPlaceTriggers = false },
-                        openHabits = requestedOpenHabits,
-                        onHabitsOpened = { requestedOpenHabits = false },
-                        openVault = requestedOpenVault,
-                        onVaultOpened = { requestedOpenVault = false },
-                        openScamShield = requestedOpenScamShield,
-                        onScamShieldOpened = { requestedOpenScamShield = false },
-                        openFlashcards = requestedOpenFlashcards,
-                        onFlashcardsOpened = { requestedOpenFlashcards = false },
-                        openShizukuTools = requestedOpenShizukuTools,
-                        onShizukuToolsOpened = { requestedOpenShizukuTools = false },
                     )
                     if (appLocked) {
                         BiometricLockGate(
@@ -551,14 +509,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun takeSecretaryExtras(intent: Intent) {
-        if (intent.getBooleanExtra(EXTRA_OPEN_MEETING, false)) {
-            requestedOpenMeeting = true
-            intent.removeExtra(EXTRA_OPEN_MEETING)
-        }
-        if (intent.getBooleanExtra(EXTRA_OPEN_BRIEFING, false)) {
-            requestedOpenBriefing = true
-            intent.removeExtra(EXTRA_OPEN_BRIEFING)
-        }
         if (intent.getBooleanExtra(EXTRA_QUICK_CAPTURE, false)) {
             requestedQuickCapture = true
             intent.removeExtra(EXTRA_QUICK_CAPTURE)
@@ -579,50 +529,6 @@ class MainActivity : ComponentActivity() {
             requestedOpenDownloads = true
             intent.removeExtra(EXTRA_OPEN_DOWNLOADS)
         }
-        if (intent.getBooleanExtra(EXTRA_OPEN_TRANSLATE, false)) {
-            requestedOpenTranslate = true
-            intent.removeExtra(EXTRA_OPEN_TRANSLATE)
-        }
-        if (intent.getBooleanExtra(EXTRA_OPEN_FINANCE, false)) {
-            requestedOpenFinance = true
-            intent.removeExtra(EXTRA_OPEN_FINANCE)
-        }
-        if (intent.getBooleanExtra(EXTRA_OPEN_TOOLKIT, false)) {
-            requestedOpenToolkit = true
-            intent.removeExtra(EXTRA_OPEN_TOOLKIT)
-        }
-        if (intent.getBooleanExtra(EXTRA_OPEN_SNAP_ACT, false)) {
-            requestedOpenSnapAct = true
-            intent.removeExtra(EXTRA_OPEN_SNAP_ACT)
-        }
-        if (intent.getBooleanExtra(EXTRA_OPEN_DEEP_WORK, false)) {
-            requestedOpenDeepWork = true
-            intent.removeExtra(EXTRA_OPEN_DEEP_WORK)
-        }
-        if (intent.getBooleanExtra(EXTRA_OPEN_PLACE_TRIGGERS, false)) {
-            requestedOpenPlaceTriggers = true
-            intent.removeExtra(EXTRA_OPEN_PLACE_TRIGGERS)
-        }
-        if (intent.getBooleanExtra(EXTRA_OPEN_HABITS, false)) {
-            requestedOpenHabits = true
-            intent.removeExtra(EXTRA_OPEN_HABITS)
-        }
-        if (intent.getBooleanExtra(EXTRA_OPEN_VAULT, false)) {
-            requestedOpenVault = true
-            intent.removeExtra(EXTRA_OPEN_VAULT)
-        }
-        if (intent.getBooleanExtra(EXTRA_OPEN_SCAM_SHIELD, false)) {
-            requestedOpenScamShield = true
-            intent.removeExtra(EXTRA_OPEN_SCAM_SHIELD)
-        }
-        if (intent.getBooleanExtra(EXTRA_OPEN_FLASHCARDS, false)) {
-            requestedOpenFlashcards = true
-            intent.removeExtra(EXTRA_OPEN_FLASHCARDS)
-        }
-        if (intent.getBooleanExtra(EXTRA_OPEN_SHIZUKU_TOOLS, false)) {
-            requestedOpenShizukuTools = true
-            intent.removeExtra(EXTRA_OPEN_SHIZUKU_TOOLS)
-        }
     }
 
     companion object {
@@ -637,22 +543,9 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN_VOICE_CALL = "open_voice_call"
         const val EXTRA_QUICK_ASK = "quick_ask"
         const val EXTRA_QUICK_CAPTURE = "quick_capture"
-        const val EXTRA_OPEN_MEETING = "open_meeting"
-        const val EXTRA_OPEN_BRIEFING = "open_briefing"
         const val EXTRA_OPEN_GHOST = "open_ghost"
         const val EXTRA_OPEN_REMINDERS = "open_reminders"
         const val EXTRA_OPEN_DOWNLOADS = "open_downloads"
-        const val EXTRA_OPEN_TRANSLATE = "open_translate"
-        const val EXTRA_OPEN_FINANCE = "open_finance"
-        const val EXTRA_OPEN_TOOLKIT = "open_toolkit"
-        const val EXTRA_OPEN_SNAP_ACT = "open_snap_act"
-        const val EXTRA_OPEN_DEEP_WORK = "open_deep_work"
-        const val EXTRA_OPEN_PLACE_TRIGGERS = "open_place_triggers"
-        const val EXTRA_OPEN_HABITS = "open_habits"
-        const val EXTRA_OPEN_VAULT = "open_vault"
-        const val EXTRA_OPEN_SCAM_SHIELD = "open_scam_shield"
-        const val EXTRA_OPEN_FLASHCARDS = "open_flashcards"
-        const val EXTRA_OPEN_SHIZUKU_TOOLS = "open_shizuku_tools"
         private const val STATE_SHARE_IN_CURRENT = "share_in_current"
         private const val STATE_SHARE_HANDLED = "share_handled"
         private const val STATE_VERIFIED_SHARE_URIS = "verified_share_uris"
@@ -719,10 +612,6 @@ private fun MikaRoot(
     onTeachOpened: () -> Unit,
     requestedCallStandby: Boolean = false,
     onCallStandbyOpened: () -> Unit = {},
-    openMeeting: Boolean = false,
-    onMeetingOpened: () -> Unit = {},
-    openBriefing: Boolean = false,
-    onBriefingOpened: () -> Unit = {},
     openQuickCapture: Boolean = false,
     onQuickCaptureOpened: () -> Unit = {},
     openQuickAsk: Boolean = false,
@@ -733,33 +622,10 @@ private fun MikaRoot(
     onRemindersOpened: () -> Unit = {},
     openDownloads: Boolean = false,
     onDownloadsOpened: () -> Unit = {},
-    openTranslate: Boolean = false,
-    onTranslateOpened: () -> Unit = {},
-    openFinance: Boolean = false,
-    onFinanceOpened: () -> Unit = {},
-    openToolkit: Boolean = false,
-    onToolkitOpened: () -> Unit = {},
-    openSnapAct: Boolean = false,
-    onSnapActOpened: () -> Unit = {},
-    openDeepWork: Boolean = false,
-    onDeepWorkOpened: () -> Unit = {},
-    openPlaceTriggers: Boolean = false,
-    onPlaceTriggersOpened: () -> Unit = {},
-    openHabits: Boolean = false,
-    onHabitsOpened: () -> Unit = {},
-    openVault: Boolean = false,
-    onVaultOpened: () -> Unit = {},
-    openScamShield: Boolean = false,
-    onScamShieldOpened: () -> Unit = {},
-    openFlashcards: Boolean = false,
-    onFlashcardsOpened: () -> Unit = {},
-    openShizukuTools: Boolean = false,
-    onShizukuToolsOpened: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var focusedCallHistoryId by remember { mutableStateOf<String?>(null) }
-    val personalStart = remember { FeatureFlags.get(context).personalStart() }
-    val nav = rememberNavStack(if (personalStart && requestedConversation == null) Route.Personal else Route.Chat)
+    val nav = rememberNavStack(Route.Chat)
     var filesFromDrawer by rememberSaveable { mutableStateOf(false) }
     var filesConversation by rememberSaveable { mutableStateOf<String?>(null) }
     // 从设置页「重新配对」进来时先回到配对一步
@@ -854,11 +720,8 @@ private fun MikaRoot(
     val mirrorScope = rememberCoroutineScope()
     LaunchedEffect(requestedConversation) {
         if (requestedConversation != null) {
-            if (requestedConversation == "personal-main") nav.show(Route.Personal)
-            else {
-                app.chat.openConversation(requestedConversation)
-                nav.reset()
-            }
+            app.chat.openConversation(requestedConversation)
+            nav.reset()
             onConversationOpened()
         }
     }
@@ -937,18 +800,6 @@ private fun MikaRoot(
         }
     }
     var showQuickCaptureDialog by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(openMeeting) {
-        if (openMeeting) {
-            nav.push(Route.Meeting)
-            onMeetingOpened()
-        }
-    }
-    LaunchedEffect(openBriefing) {
-        if (openBriefing) {
-            nav.push(Route.Briefing)
-            onBriefingOpened()
-        }
-    }
     LaunchedEffect(openQuickCapture) {
         if (openQuickCapture) {
             showQuickCaptureDialog = true
@@ -981,72 +832,6 @@ private fun MikaRoot(
             onDownloadsOpened()
         }
     }
-    LaunchedEffect(openTranslate) {
-        if (openTranslate) {
-            nav.push(Route.ScreenTranslate)
-            onTranslateOpened()
-        }
-    }
-    LaunchedEffect(openFinance) {
-        if (openFinance) {
-            nav.push(Route.Finance)
-            onFinanceOpened()
-        }
-    }
-    LaunchedEffect(openToolkit) {
-        if (openToolkit) {
-            nav.push(Route.Toolkit)
-            onToolkitOpened()
-        }
-    }
-    LaunchedEffect(openSnapAct) {
-        if (openSnapAct) {
-            nav.push(Route.SnapAct)
-            onSnapActOpened()
-        }
-    }
-    LaunchedEffect(openDeepWork) {
-        if (openDeepWork) {
-            nav.push(Route.DeepWork)
-            onDeepWorkOpened()
-        }
-    }
-    LaunchedEffect(openPlaceTriggers) {
-        if (openPlaceTriggers) {
-            nav.push(Route.PlaceTriggers)
-            onPlaceTriggersOpened()
-        }
-    }
-    LaunchedEffect(openHabits) {
-        if (openHabits) {
-            nav.push(Route.Habits)
-            onHabitsOpened()
-        }
-    }
-    LaunchedEffect(openVault) {
-        if (openVault) {
-            nav.push(Route.Vault)
-            onVaultOpened()
-        }
-    }
-    LaunchedEffect(openScamShield) {
-        if (openScamShield) {
-            nav.push(Route.ScamShield)
-            onScamShieldOpened()
-        }
-    }
-    LaunchedEffect(openFlashcards) {
-        if (openFlashcards) {
-            nav.push(Route.Flashcards)
-            onFlashcardsOpened()
-        }
-    }
-    LaunchedEffect(openShizukuTools) {
-        if (openShizukuTools) {
-            nav.push(Route.ShizukuTools)
-            onShizukuToolsOpened()
-        }
-    }
     // 第一次打开:欢迎 → 配置模型 → 手机操作;配过模型的跳过前两步,手机操作已就绪或看过引导的跳过最后一步
     val onboardingState = remember { OnboardingState(context) }
     fun onboardingInputs() = Onboarding.Inputs(
@@ -1066,7 +851,7 @@ private fun MikaRoot(
         }
     }
     LaunchedEffect(Unit) {
-        if (onboarding == null && requestedConversation == null && nav.current != Route.Personal) {
+        if (onboarding == null && requestedConversation == null) {
             Onboarding.start(onboardingInputs())?.let(::goOnboarding)
         }
     }
@@ -1075,9 +860,9 @@ private fun MikaRoot(
     BackHandler(enabled = nav.canGoBack) { nav.back() }
     val back: () -> Unit = { nav.back() }
     // 各页离开组合树时保留列表位置和输入内容:还在返回栈里的页按返回原样恢复,出栈的页丢掉、下次进来从头开始;
-    // 对话页和个人助理是来回切的根页面,一直留着
-    val screenStates = rememberPageStates(keep = { it == Route.Chat.name || it == Route.Personal.name })
-    val sidebarPage = nav.current in setOf(Route.Chat, Route.Personal, Route.Plans, Route.Memory, Route.Browser)
+    // 对话页是根页面,一直留着
+    val screenStates = rememberPageStates(keep = { it == Route.Chat.name })
+    val sidebarPage = nav.current in setOf(Route.Chat, Route.Plans, Route.Memory, Route.Browser)
     // 通话页不在最上面时,顶上一条「通话中 · 回到通话」;下面的页面从它下面开始
     val liveCall = voiceCall.liveCall()
     val callBar = liveCall != null && nav.current != Route.VoiceCall
@@ -1122,7 +907,7 @@ private fun MikaRoot(
                 onSkip = if (inOnboarding) skipOnboarding else null,
             )
         }
-        Route.Chat, Route.Personal -> {
+        Route.Chat -> {
             // 对话页重新看得见(回到前台、从别的页面回来):补上别处存进来的轮次,接上别处开始的任务
             LifecycleStartEffect(Unit) {
                 app.chat.refresh()
@@ -1130,23 +915,14 @@ private fun MikaRoot(
             }
             // 聊天页看得见时,前台的汇报说在对话里;离开或退到后台就交回兜底(通知)
             LifecycleStartEffect(route) {
-                app.chat.pageShown(route == Route.Chat)
+                app.chat.pageShown(true)
                 onStopOrDispose { app.chat.pageShown(false) }
             }
             Box(Modifier.fillMaxSize()) {
                     val readyRelease: com.wangzan101.mika.about.ReleaseInfo? = null
                     val updateBackdrop = if (readyRelease != null) rememberGlassBackdrop() else null
                     Box(Modifier.fillMaxSize().glassSource(updateBackdrop)) {
-                        if (route == Route.Personal) PersonalAgentScreen(
-                            runtime = app.personal,
-                            voice = app.voice,
-                            onOpenDrawer = openDrawer,
-                            onOpenTask = { id -> app.chat.openPersonalTask(id); nav.reset() },
-                            memoryRuntime = memoryRuntime,
-                            onModels = { nav.push(Route.Models) },
-                            onPickSpeech = { nav.push(Route.SpeechModel) },
-                            onOpenVoicePacks = { nav.push(Route.VoicePacks) },
-                        ) else ChatScreen(
+                        ChatScreen(
                             vm = app.chat,
                             check = check,
                             frames = app.taskState.frames,
@@ -1212,7 +988,6 @@ private fun MikaRoot(
                 onOpenModels = { nav.push(Route.Models) },
                 onOpenBrowser = { nav.push(Route.Browser) },
                 onOpenFiles = { filesFromDrawer = false; filesConversation = app.chat.ui.value.conversationId; nav.push(Route.Files) },
-                onOpenPersonal = { nav.show(Route.Personal) },
                 onOpenPlans = { nav.push(Route.Plans) },
                 onOpenMiniApps = { nav.push(Route.MiniApps) },
                 onOpenPersonas = if (personasOn) ({ nav.push(Route.Persona) }) else null,
@@ -1224,19 +999,7 @@ private fun MikaRoot(
                 openPause = openPause, onPauseOpened = { openPause = false },
                 onOpenLocalAi = { nav.push(Route.LocalAi) },
                 onOpenObsidian = { nav.push(Route.Obsidian) },
-                onOpenMeeting = { nav.push(Route.Meeting) },
-                onOpenBriefing = { nav.push(Route.Briefing) },
                 onOpenDownloads = { nav.push(Route.Downloads) },
-                onOpenScreenTranslate = { nav.push(Route.ScreenTranslate) },
-                onOpenFinance = { nav.push(Route.Finance) },
-                onOpenToolkit = { nav.push(Route.Toolkit) },
-                onOpenVault = { nav.push(Route.Vault) },
-                onOpenDeepWork = { nav.push(Route.DeepWork) },
-                onOpenPlaceTriggers = { nav.push(Route.PlaceTriggers) },
-                onOpenHabits = { nav.push(Route.Habits) },
-                onOpenScamShield = { nav.push(Route.ScamShield) },
-                onOpenFlashcards = { nav.push(Route.Flashcards) },
-                onOpenShizukuTools = { nav.push(Route.ShizukuTools) },
                 onOpenModelRoute = { route ->
                     nav.push(when (route) {
                         SettingsModelRoute.Usage -> Route.Usage
@@ -1253,102 +1016,8 @@ private fun MikaRoot(
         Route.Models -> com.wangzan101.mika.ui.components.PlainListTheme { ModelsScreen(store, onBack = back, onOpenSpeech = { nav.push(Route.SpeechModel) }, onOpenVoice = { nav.push(Route.VoiceModel) }, onOpenImage = { nav.push(Route.ImageModel) }, onOpenVideo = { nav.push(Route.VideoModel) }, onOpenUsage = { nav.push(Route.Usage) }, onOpenVoiceCatalog = { nav.push(Route.VoiceServices) }, onOpenCallMode = { nav.push(Route.CallMode) }, onOpenLocalAi = { nav.push(Route.LocalAi) }) }
         Route.LocalAi -> com.wangzan101.mika.ui.components.PlainListTheme { LocalAiScreen(onBack = back) }
         Route.Obsidian -> com.wangzan101.mika.ui.components.PlainListTheme { ObsidianSettingsScreen(onBack = back) }
-        Route.Meeting -> com.wangzan101.mika.ui.components.PlainListTheme { MeetingScreen(onBack = back, onOpenVoicePacks = { nav.push(Route.VoicePacks) }) }
-        Route.Briefing -> com.wangzan101.mika.ui.components.PlainListTheme { BriefingScreen(onBack = back) }
         Route.Reminders -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.reminders.ui.RemindersScreen(onBack = back) }
         Route.Downloads -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.downloads.ui.DownloadsScreen(onBack = back) }
-        Route.ScreenTranslate -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.translator.ui.ScreenTranslateScreen(onBack = back) }
-        Route.Finance -> com.wangzan101.mika.ui.components.PlainListTheme {
-            com.wangzan101.mika.finance.ui.FinanceScreen(
-                onBack = back,
-                onOpenChatWithDraft = { prompt ->
-                    if (app.chat.openSharedDraft(SharedDraft("", prompt), inCurrentConversation = false)) nav.reset()
-                },
-            )
-        }
-        Route.Toolkit -> com.wangzan101.mika.ui.components.PlainListTheme {
-            com.wangzan101.mika.toolkit.ui.ToolkitHubScreen(
-                onBack = back,
-                onOpenEmail = { nav.push(Route.Email) },
-                onOpenSnapAct = { nav.push(Route.SnapAct) },
-                onOpenScanner = { nav.push(Route.Scanner) },
-                onOpenContacts = { nav.push(Route.ContactDrafter) },
-                onOpenScreenTime = { nav.push(Route.ScreenTime) },
-                onOpenDigest = { nav.push(Route.NotifDigest) },
-                onOpenBriefing = { nav.push(Route.Briefing) },
-                onOpenFinance = { nav.push(Route.Finance) },
-                onOpenDeepWork = { nav.push(Route.DeepWork) },
-                onOpenPlaceTriggers = { nav.push(Route.PlaceTriggers) },
-                onOpenHabits = { nav.push(Route.Habits) },
-                onOpenFlashcards = { nav.push(Route.Flashcards) },
-                onOpenScamShield = { nav.push(Route.ScamShield) },
-                onOpenShizukuTools = { nav.push(Route.ShizukuTools) },
-            )
-        }
-        Route.Email -> com.wangzan101.mika.ui.components.PlainListTheme {
-            com.wangzan101.mika.toolkit.ui.EmailScreen(
-                onBack = back,
-                onAskMika = { prompt ->
-                    if (app.chat.openSharedDraft(SharedDraft("", prompt), inCurrentConversation = false)) nav.reset()
-                },
-            )
-        }
-        Route.SnapAct -> com.wangzan101.mika.ui.components.PlainListTheme {
-            com.wangzan101.mika.toolkit.ui.SnapActAndClipboardScreen(
-                onBack = back,
-                initialTab = 0,
-                onOpenFinance = { nav.push(Route.Finance) },
-                onOpenReminders = { nav.push(Route.Reminders) },
-                onOpenDownloads = { nav.push(Route.Downloads) },
-                onOpenEmail = { nav.push(Route.Email) },
-                onAskMika = { prompt ->
-                    if (app.chat.openSharedDraft(SharedDraft("", prompt), inCurrentConversation = false)) nav.reset()
-                },
-            )
-        }
-        Route.Scanner -> com.wangzan101.mika.ui.components.PlainListTheme {
-            com.wangzan101.mika.toolkit.ui.ScannerAndContactsScreen(
-                onBack = back,
-                initialTab = 0,
-                onAskMika = { prompt ->
-                    if (app.chat.openSharedDraft(SharedDraft("", prompt), inCurrentConversation = false)) nav.reset()
-                },
-            )
-        }
-        Route.ContactDrafter -> com.wangzan101.mika.ui.components.PlainListTheme {
-            com.wangzan101.mika.toolkit.ui.ScannerAndContactsScreen(
-                onBack = back,
-                initialTab = 1,
-                onAskMika = { prompt ->
-                    if (app.chat.openSharedDraft(SharedDraft("", prompt), inCurrentConversation = false)) nav.reset()
-                },
-            )
-        }
-        Route.ScreenTime -> com.wangzan101.mika.ui.components.PlainListTheme {
-            com.wangzan101.mika.toolkit.ui.ScreenTimeAndDigestScreen(
-                onBack = back,
-                initialTab = 0,
-                onAskMika = { prompt ->
-                    if (app.chat.openSharedDraft(SharedDraft("", prompt), inCurrentConversation = false)) nav.reset()
-                },
-            )
-        }
-        Route.NotifDigest -> com.wangzan101.mika.ui.components.PlainListTheme {
-            com.wangzan101.mika.toolkit.ui.ScreenTimeAndDigestScreen(
-                onBack = back,
-                initialTab = 1,
-                onAskMika = { prompt ->
-                    if (app.chat.openSharedDraft(SharedDraft("", prompt), inCurrentConversation = false)) nav.reset()
-                },
-            )
-        }
-        Route.DeepWork -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.deepwork.ui.DeepWorkScreen(onBack = back) }
-        Route.PlaceTriggers -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.triggers.ui.PlaceTriggersScreen(onBack = back) }
-        Route.Habits -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.habits.ui.HabitsScreen(onBack = back) }
-        Route.Vault -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.vault.ui.BiometricVaultScreen(onBack = back) }
-        Route.ScamShield -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.security.ui.ScamShieldScreen(onBack = back) }
-        Route.Flashcards -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.study.ui.FlashcardScreen(onBack = back) }
-        Route.ShizukuTools -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.shizuku.ui.ShizukuToolsScreen(onBack = back) }
         Route.VoiceModel -> com.wangzan101.mika.ui.components.PlainListTheme { VoiceModelScreen(store, onBack = back, onOpenServices = { nav.push(Route.VoiceServices) }) }
         Route.VoiceCall -> VoiceCallScreen(voiceCall, onGone = { nav.leave(Route.VoiceCall) })
         Route.CallMode -> com.wangzan101.mika.ui.components.PlainListTheme { CallModeScreen(onBack = back, onOpenStt = { nav.push(Route.SpeechModel) }, onOpenThink = { nav.push(Route.CallThink) }, onOpenTts = { nav.push(Route.VoiceModel) }, onOpenRealtime = { nav.push(Route.RealtimeVoice) }) }
@@ -1527,9 +1196,9 @@ private fun MikaRoot(
     }
         }
         val permanent = LocalAdaptiveLayout.current.hasNavigation
-        if (nav.current == Route.Chat || nav.current == Route.Personal || (permanent && sidebarPage)) {
+        if (nav.current == Route.Chat || (permanent && sidebarPage)) {
             fun openFromSidebar(route: Route) {
-                if (permanent && nav.current != Route.Chat && nav.current != Route.Personal) nav.reset()
+                if (permanent && nav.current != Route.Chat) nav.reset()
                 nav.pushFromDrawer(route)
             }
             ChatWithDrawer(
@@ -1548,30 +1217,17 @@ private fun MikaRoot(
                 onReopened = nav::drawerReopened,
                 onRegularChat = nav::reset,
                 resetKey = nav.resetSerial,
-                onPersonal = { nav.show(Route.Personal) },
                 onPlans = { openFromSidebar(Route.Plans) },
                 onMemory = { openFromSidebar(Route.Memory) },
                 onBrowser = { openFromSidebar(Route.Browser) },
                 onTeach = { app.teach.prefill(""); openFromSidebar(Route.Teach) },
                 onCalls = { openFromSidebar(Route.Calls) },
-                onMeeting = { openFromSidebar(Route.Meeting) },
                 onQuickCapture = { showQuickCaptureDialog = true },
-                onBriefing = { openFromSidebar(Route.Briefing) },
                 onReminders = { openFromSidebar(Route.Reminders) },
                 onDownloads = { openFromSidebar(Route.Downloads) },
-                onScreenTranslate = { openFromSidebar(Route.ScreenTranslate) },
-                onFinance = { openFromSidebar(Route.Finance) },
-                onToolkit = { openFromSidebar(Route.Toolkit) },
-                onDeepWork = { openFromSidebar(Route.DeepWork) },
-                onPlaceTriggers = { openFromSidebar(Route.PlaceTriggers) },
-                onHabits = { openFromSidebar(Route.Habits) },
-                onVault = { openFromSidebar(Route.Vault) },
-                onScamShield = { openFromSidebar(Route.ScamShield) },
-                onFlashcards = { openFromSidebar(Route.Flashcards) },
-                onShizukuTools = { openFromSidebar(Route.ShizukuTools) },
                 frames = if (nav.current == Route.Chat) app.taskState.frames else null,
                 operationRun = app.taskState::run,
-                chatActive = nav.current == Route.Chat || nav.current == Route.Personal,
+                chatActive = nav.current == Route.Chat,
                 content = { openDrawer ->
                     openDrawerAction[0] = openDrawer
                     movablePage(page)
@@ -1662,26 +1318,8 @@ private fun com.wangzan101.mika.core.self.SelfScreen.route(): Route = when (this
     com.wangzan101.mika.core.self.SelfScreen.Usage -> Route.Usage
     com.wangzan101.mika.core.self.SelfScreen.Screens -> Route.Screens
     com.wangzan101.mika.core.self.SelfScreen.About -> Route.About
-    com.wangzan101.mika.core.self.SelfScreen.Finance -> Route.Finance
     com.wangzan101.mika.core.self.SelfScreen.Downloads -> Route.Downloads
     com.wangzan101.mika.core.self.SelfScreen.Reminders -> Route.Reminders
-    com.wangzan101.mika.core.self.SelfScreen.ScreenTranslate -> Route.ScreenTranslate
-    com.wangzan101.mika.core.self.SelfScreen.Toolkit -> Route.Toolkit
-    com.wangzan101.mika.core.self.SelfScreen.Email -> Route.Email
-    com.wangzan101.mika.core.self.SelfScreen.SnapAct -> Route.SnapAct
-    com.wangzan101.mika.core.self.SelfScreen.Scanner -> Route.Scanner
-    com.wangzan101.mika.core.self.SelfScreen.ContactDrafter -> Route.ContactDrafter
-    com.wangzan101.mika.core.self.SelfScreen.ScreenTime -> Route.ScreenTime
-    com.wangzan101.mika.core.self.SelfScreen.NotifDigest -> Route.NotifDigest
-    com.wangzan101.mika.core.self.SelfScreen.DeepWork -> Route.DeepWork
-    com.wangzan101.mika.core.self.SelfScreen.PlaceTriggers -> Route.PlaceTriggers
-    com.wangzan101.mika.core.self.SelfScreen.Habits -> Route.Habits
-    com.wangzan101.mika.core.self.SelfScreen.Vault -> Route.Vault
-    com.wangzan101.mika.core.self.SelfScreen.ScamShield -> Route.ScamShield
-    com.wangzan101.mika.core.self.SelfScreen.Flashcards -> Route.Flashcards
     com.wangzan101.mika.core.self.SelfScreen.Obsidian -> Route.Obsidian
-    com.wangzan101.mika.core.self.SelfScreen.Meeting -> Route.Meeting
-    com.wangzan101.mika.core.self.SelfScreen.Briefing -> Route.Briefing
     com.wangzan101.mika.core.self.SelfScreen.LocalAi -> Route.LocalAi
-    com.wangzan101.mika.core.self.SelfScreen.ShizukuTools -> Route.ShizukuTools
 }

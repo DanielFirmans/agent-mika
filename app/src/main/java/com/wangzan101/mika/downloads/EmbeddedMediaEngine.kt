@@ -105,10 +105,18 @@ object EmbeddedMediaEngine {
             File(workDir, "%(title).90s.%(ext)s").absolutePath
         }
 
-        val req = YoutubeDLRequest(rawUrl.trim()).apply {
+        val cleanUrl = rawUrl.trim()
+        val req = YoutubeDLRequest(cleanUrl).apply {
             addOption("-o", template)
             addOption("--no-playlist")
             addOption("--no-mtime")
+            addOption(
+                "--user-agent",
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            )
+            if (cleanUrl.contains("tiktok.com", ignoreCase = true)) {
+                addOption("--add-header", "Referer:https://www.tiktok.com/")
+            }
             if (audioOnly) {
                 addOption("-x")
                 addOption("--audio-format", "mp3")

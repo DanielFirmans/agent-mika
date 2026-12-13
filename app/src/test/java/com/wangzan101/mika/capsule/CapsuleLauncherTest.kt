@@ -81,7 +81,7 @@ class CapsuleLauncherTest {
         assertEquals(five, CapsuleLauncher.parse(CapsuleLauncher.format(five)))
         assertEquals(five, CapsuleLauncher.add(CapsuleLauncher.DEFAULT, LaunchSlot(LaunchEntry.GhostChat)))
         // Already at MAX_SLOTS (5): adding a 6th is a no-op
-        assertEquals(five, CapsuleLauncher.add(five, LaunchSlot(LaunchEntry.Briefing)))
+        assertEquals(five, CapsuleLauncher.add(five, LaunchSlot(LaunchEntry.Reminders)))
         // Duplicate add is a no-op
         assertEquals(CapsuleLauncher.DEFAULT, CapsuleLauncher.add(CapsuleLauncher.DEFAULT, LaunchSlot(LaunchEntry.Talk)))
         // Removing works down to MIN_SLOTS (1)

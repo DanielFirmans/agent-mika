@@ -36,6 +36,21 @@ object DeskPrompt {
         return if (spoken) LlmBrain.SPOKEN_STYLE + "\n\n" + body else body
     }
 
+    /** Pure conversational mode prompt: answers questions directly without device automation or task tools. */
+    fun chatOnly(persona: DeskPersona = DeskPersona()): String {
+        val name = PersonaPrompt.nickname(persona.assistant)
+        val guide = "You are $name, a helpful personal AI assistant currently in Chat-only mode.\n" +
+            "Answer the user's questions directly, clearly, and conversationally.\n" +
+            "Device actions and automated workflows are turned off in Chat-only mode. " +
+            "If the user asks you to operate the screen, open apps, download files, or run automated actions on their phone, " +
+            "let them know briefly to switch the toggle below from Chat to Task."
+        return listOfNotNull(
+            guide,
+            if (name == PersonaPrompt.DEFAULT_NICKNAME) null else Prompts.fill(Prompts.read("persona/renamed.md"), mapOf("assistant" to name)),
+            persona.layer,
+        ).joinToString("\n\n")
+    }
+
     /** 电话里的前台提示词:[brief] 是这通电话的任务简报,[policy] 是通话规则,都逐字填入。 */
     fun phone(brief: String, policy: String): String =
         LlmBrain.SPOKEN_STYLE + "\n\n" +

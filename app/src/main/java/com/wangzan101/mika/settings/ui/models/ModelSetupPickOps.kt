@@ -26,9 +26,11 @@ import com.wangzan101.mika.settings.moveFallback
 import com.wangzan101.mika.settings.saveGroup
 import com.wangzan101.mika.settings.setDailyTokenBudget
 import com.wangzan101.mika.settings.setFallback
+import com.wangzan101.mika.settings.setModelAlias
 import com.wangzan101.mika.settings.setModelContext
 import com.wangzan101.mika.settings.setModelServiceTier
 import com.wangzan101.mika.settings.setModelVision
+import com.wangzan101.mika.settings.setPickerModels
 import com.wangzan101.mika.settings.setReasoningEffort
 import com.wangzan101.mika.voice.SpeechChoice
 import com.wangzan101.mika.voice.TranscribeMethod
@@ -74,6 +76,18 @@ fun ModelSetupViewModel.setModelVision(providerId: String, model: String, sees: 
 
 fun ModelSetupViewModel.setModelServiceTier(providerId: String, model: String, tier: OpenAiServiceTier?): Boolean {
     val saved = store.setModelServiceTier(providerId, model, tier)
+    sync()
+    return saved
+}
+
+fun ModelSetupViewModel.setPickerModels(providerId: String, models: Set<String>?): Boolean {
+    val saved = store.setPickerModels(providerId, models)
+    sync()
+    return saved
+}
+
+fun ModelSetupViewModel.setModelAlias(providerId: String, model: String, alias: String?): Boolean {
+    val saved = store.setModelAlias(providerId, model, alias)
     sync()
     return saved
 }

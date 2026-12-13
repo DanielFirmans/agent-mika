@@ -195,6 +195,14 @@ internal fun ProviderStore.providerOf(o: JsonObject) = Provider(
     }.toSet(),
     // 旧版本存下的没有这一项:没起备注
     nickname = Provider.cleanNickname((o["nickname"] as? JsonPrimitive)?.takeIf { it.isString }?.content),
+    pickerSelectedModels = (o["pickerModels"] as? JsonArray)?.mapNotNull {
+        (it as? JsonPrimitive)?.takeIf { value -> value.isString }?.content?.trim()?.takeIf(String::isNotEmpty)
+    }?.toSet(),
+    modelAliases = (o["modelAliases"] as? JsonObject).orEmpty().mapNotNull { (model, raw) ->
+        val key = model.trim()
+        val alias = Provider.cleanModelAlias((raw as? JsonPrimitive)?.takeIf { it.isString }?.content)
+        if (key.isEmpty() || alias == null) null else key to alias
+    }.toMap(),
     // 旧版本存下的没有这一项:那时每一家都走过「测试并保存」,按测过算
     savedUntested = o["untested"]?.jsonPrimitive?.booleanOrNull ?: false,
     models = o["models"]?.jsonArray?.map { e ->
@@ -332,6 +340,12 @@ internal fun ProviderStore.configJson(
                     }
                     if (p.typedModels.isNotEmpty()) putJsonArray("typedModels") { p.typedModels.forEach { add(it) } }
                     if (p.ttsModels.isNotEmpty()) putJsonArray("ttsModels") { p.ttsModels.forEach { add(it) } }
+                    p.pickerSelectedModels?.let { selected ->
+                        putJsonArray("pickerModels") { selected.sorted().forEach { add(it) } }
+                    }
+                    if (p.modelAliases.isNotEmpty()) putJsonObject("modelAliases") {
+                        for ((model, alias) in p.modelAliases) put(model, alias)
+                    }
                     p.models?.let { models ->
                         putJsonArray("models") {
                             models.forEach { m ->

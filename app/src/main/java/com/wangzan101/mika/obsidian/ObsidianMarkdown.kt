@@ -10,16 +10,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-data class MeetingNoteInput(
-    val id: String,
-    val title: String,
-    val startedAtMs: Long,
-    val durationMs: Long,
-    val bookmarks: List<String>,
-    val transcript: String,
-    val minutesMarkdown: String,
-)
-
 /** Pure JVM Markdown formatters for Mika -> Obsidian vault export. */
 object ObsidianMarkdown {
     private val NON_SLUG = Regex("""[^a-z0-9]+""")
@@ -118,37 +108,6 @@ object ObsidianMarkdown {
             append("status: ").append(skill.status.name).append('\n')
             append("---\n\n")
             append(ObsidianRedactor.redact(skill.markdown, redact)).append('\n')
-        }
-        return fileName to body
-    }
-
-    fun formatMeeting(input: MeetingNoteInput, redact: Boolean): Pair<String, String> {
-        val date = formatDate(input.startedAtMs)
-        val slug = slugify(input.title, input.id.take(8))
-        val fileName = "${date}_${slug}.md"
-        val mins = (input.durationMs / 60_000L).coerceAtLeast(0L)
-        val body = buildString {
-            append("---\n")
-            append("type: meeting\n")
-            append("id: ").append(yamlScalar(input.id)).append('\n')
-            append("date: ").append(date).append('\n')
-            append("duration_min: ").append(mins).append('\n')
-            append("---\n\n")
-            append("# ").append(ObsidianRedactor.redact(input.title, redact)).append("\n\n")
-            if (input.minutesMarkdown.isNotBlank()) {
-                append(ObsidianRedactor.redact(input.minutesMarkdown, redact)).append("\n\n")
-            }
-            if (input.bookmarks.isNotEmpty()) {
-                append("## Highlighted Points\n")
-                input.bookmarks.forEach { b ->
-                    append("- ").append(ObsidianRedactor.redact(b, redact)).append('\n')
-                }
-                append('\n')
-            }
-            if (input.transcript.isNotBlank()) {
-                append("## Transcript\n\n")
-                append(ObsidianRedactor.redact(input.transcript, redact)).append('\n')
-            }
         }
         return fileName to body
     }

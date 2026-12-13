@@ -207,11 +207,7 @@ fun toolDispatcher(
     /** 下载别人分享的技能;给了才提供 skill_import。 */
     skillFetch: com.wangzan101.mika.core.learn.skills.SkillFetch? = null,
     downloads: com.wangzan101.mika.core.general.DownloadPort? = null,
-    finance: com.wangzan101.mika.core.general.FinancePort? = null,
-    email: com.wangzan101.mika.core.general.EmailPort? = null,
-    quickControl: com.wangzan101.mika.core.general.QuickControlPort? = null,
-    habits: com.wangzan101.mika.core.general.HabitPort? = null,
-    toolkit: com.wangzan101.mika.core.general.ToolkitPort? = null,
+    obsidian: com.wangzan101.mika.core.general.ObsidianPort? = null,
 ): ToolDispatcher {
     val attendedUi = runSpec.provenance.origin == RunOrigin.Ui && runSpec.provenance.attendance != Attendance.Unattended
     val helper = deviceFiles?.takeIf { attendedUi && (runSpec.capabilities == null || DEVICE_FILES in runSpec.capabilities) }
@@ -222,7 +218,7 @@ fun toolDispatcher(
     }?.let { com.wangzan101.mika.core.cap.sandbox.WorkspaceScreenshots(it, workspace) }
     val config = ToolConfig(visionEnabled, skills, recordFrames, vision, inlineScreen, adaptiveVision, memory, profile, utterances, memoryReadOnly, conversationId,
         imageOps, scheduleTrigger, scheduleAdmin, reminders, runSpec, childHost, userScreens, personalSkills, selfConfig, runRecords, webSearch, self, selfOperate,
-        screenshotStore?.let { store -> { path, png -> store.save(path, png) } }, taskMemory = taskMemory, notices = notices, skillFetch = skillFetch, webFetch = webFetch, downloads = downloads, finance = finance, email = email, quickControl = quickControl, habits = habits, toolkit = toolkit)
+        screenshotStore?.let { store -> { path, png -> store.save(path, png) } }, taskMemory = taskMemory, notices = notices, skillFetch = skillFetch, webFetch = webFetch, downloads = downloads, obsidian = obsidian)
     val providers: List<CapabilityProvider> = listOf(
         object : CapabilityProvider {
             override val id = PHONE

@@ -22,6 +22,7 @@ import java.util.Locale
 object UniversalMediaExtractor {
     private val json = Json { ignoreUnknownKeys = true }
     private val tiktokHosts = setOf("tiktok.com", "www.tiktok.com", "vm.tiktok.com", "vt.tiktok.com", "m.tiktok.com")
+    private val shortRedirectHosts = setOf("vt.tiktok.com", "vm.tiktok.com", "b23.tv", "youtu.be", "t.co", "fb.watch")
 
     suspend fun resolve(
         client: OkHttpClient,
@@ -30,17 +31,27 @@ object UniversalMediaExtractor {
         extractSocialVideo: Boolean = true,
     ): ResolvedMediaSource = withContext(Dispatchers.IO) {
         val cleanUrl = rawUrl.trim()
-        val httpUrl = cleanUrl.toHttpUrlOrNull()
+        val initialHttp = cleanUrl.toHttpUrlOrNull()
             ?: throw IllegalArgumentException("Invalid HTTP/HTTPS URL")
-        require(httpUrl.scheme == "http" || httpUrl.scheme == "https") {
+        require(initialHttp.scheme == "http" || initialHttp.scheme == "https") {
             "Only http:// and https:// URLs are supported"
         }
 
-        if (extractSocialVideo && isTikTokUrl(httpUrl)) {
-            resolveTikTok(client, cleanUrl, preferredName)?.let { return@withContext it }
+        val expandedUrl = if (extractSocialVideo && isShortRedirectUrl(initialHttp)) {
+            expandRedirectUrl(client, cleanUrl)
+        } else {
+            cleanUrl
+        }
+        val httpUrl = expandedUrl.toHttpUrlOrNull() ?: initialHttp
+
+        if (extractSocialVideo && (isTikTokUrl(httpUrl) || isTikTokUrl(initialHttp))) {
+            resolveTikTok(client, expandedUrl, preferredName)?.let { return@withContext it }
+            if (expandedUrl != cleanUrl) {
+                resolveTikTok(client, cleanUrl, preferredName)?.let { return@withContext it }
+            }
         }
 
-        val probe = probeDirectUrl(client, cleanUrl)
+        val probe = probeDirectUrl(client, expandedUrl)
         val lowerMime = probe.mimeType.lowercase(Locale.ROOT)
         val shouldInspectHtml = extractSocialVideo &&
             (lowerMime.startsWith("text/html") || lowerMime.startsWith("application/xhtml")) &&
@@ -54,6 +65,46 @@ object UniversalMediaExtractor {
 
         val finalName = sanitizeFileName(preferredName ?: probe.fileName)
         probe.copy(fileName = finalName)
+    }
+
+    internal fun isShortRedirectUrl(url: HttpUrl): Boolean {
+        val host = url.host.lowercase(Locale.ROOT)
+        if (host in shortRedirectHosts) return true
+        return host.endsWith("tiktok.com") && url.encodedPath.startsWith("/t/")
+    }
+
+    internal fun expandRedirectUrl(client: OkHttpClient, rawUrl: String): String {
+        val req = Request.Builder()
+            .url(rawUrl)
+            .header("User-Agent", MOBILE_UA)
+            .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+            .get()
+            .build()
+        return runCatching {
+            client.newCall(req).execute().use { resp ->
+                val landed = resp.request.url.toString()
+                if (landed != rawUrl && landed.startsWith("http")) return@use landed
+                val contentType = resp.header("Content-Type").orEmpty().lowercase(Locale.ROOT)
+                if (contentType.contains("html")) {
+                    val snippet = resp.body?.charStream()?.use { reader ->
+                        val buf = CharArray(32 * 1024)
+                        val n = reader.read(buf)
+                        if (n > 0) String(buf, 0, n) else ""
+                    }.orEmpty()
+                    val canonical = Regex(
+                        """<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']""",
+                        RegexOption.IGNORE_CASE,
+                    ).find(snippet)?.groupValues?.getOrNull(1)
+                    if (!canonical.isNullOrBlank() && canonical.startsWith("http")) return@use canonical
+                    val refresh = Regex(
+                        """<meta[^>]+http-equiv=["']refresh["'][^>]+content=["'][^"']*url=([^"';\s]+)["']""",
+                        RegexOption.IGNORE_CASE,
+                    ).find(snippet)?.groupValues?.getOrNull(1)
+                    if (!refresh.isNullOrBlank() && refresh.startsWith("http")) return@use refresh
+                }
+                landed.ifBlank { rawUrl }
+            }
+        }.getOrDefault(rawUrl)
     }
 
     internal fun isTikTokUrl(url: HttpUrl): Boolean {
@@ -131,10 +182,13 @@ object UniversalMediaExtractor {
             Regex("""<meta[^>]+name=["']twitter:player:stream["'][^>]+content=["']([^"']+)["']""", RegexOption.IGNORE_CASE),
             Regex("""<video[^>]+src=["']([^"']+)["']""", RegexOption.IGNORE_CASE),
             Regex("""<source[^>]+src=["']([^"']+)["']""", RegexOption.IGNORE_CASE),
+            Regex(""""(?:playAddr|downloadAddr)"\s*:\s*"(https?:[^"]+)"""")
         )
         val rawCandidate = patterns.firstNotNullOfOrNull { rx ->
             rx.find(html)?.groupValues?.getOrNull(1)?.trim()
                 ?.replace("&amp;", "&")
+                ?.replace("\\u002F", "/")
+                ?.replace("\\/", "/")
                 ?.takeIf { it.isNotBlank() && !it.startsWith("blob:") }
         } ?: return null
 

@@ -14,7 +14,6 @@ internal sealed interface SettingsDestination {
     data object Plans : SettingsDestination
     data object Files : SettingsDestination
     data object MiniApps : SettingsDestination
-    data object Personal : SettingsDestination
     data object Personas : SettingsDestination
     data object Memory : SettingsDestination
     data object AutoArchive : SettingsDestination
@@ -24,19 +23,7 @@ internal sealed interface SettingsDestination {
     data object About : SettingsDestination
     data object LocalAi : SettingsDestination
     data object Obsidian : SettingsDestination
-    data object Meeting : SettingsDestination
-    data object Briefing : SettingsDestination
     data object Downloads : SettingsDestination
-    data object ScreenTranslate : SettingsDestination
-    data object Finance : SettingsDestination
-    data object Toolkit : SettingsDestination
-    data object Vault : SettingsDestination
-    data object DeepWork : SettingsDestination
-    data object PlaceTriggers : SettingsDestination
-    data object Habits : SettingsDestination
-    data object ScamShield : SettingsDestination
-    data object Flashcards : SettingsDestination
-    data object ShizukuTools : SettingsDestination
 }
 
 /** 只在某种能力或开关在时才出现的入口;和设置里对应那一行的显示条件一一对应。 */
@@ -51,8 +38,6 @@ internal enum class SettingsRequirement {
     Root,
     /** 调试版与性能测试版才有的开发者选项。 */
     Developer,
-    /** 「个人助手设为首屏」打开着。 */
-    PersonalStart,
     Personas,
     Memory,
     /** 接入了模型下的子页路由。 */

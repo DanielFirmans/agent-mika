@@ -1,5 +1,8 @@
 package com.wangzan101.mika.chat.ui
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -93,6 +96,7 @@ internal fun DrawerIdentitySwitcher(
         profiles.firstOrNull { it.id == activeId } ?: profiles.firstOrNull()
     }
 
+    val scope = rememberCoroutineScope()
     var menuExpanded by remember { mutableStateOf(false) }
     var editingNameFor by remember { mutableStateOf<FocusProfile?>(null) }
     var editingStyleFor by remember { mutableStateOf<FocusProfile?>(null) }
@@ -231,7 +235,12 @@ internal fun DrawerIdentitySwitcher(
                                     if (profiles.size <= 1) {
                                         Toast.makeText(context, R.string.focus_delete_last_error, Toast.LENGTH_SHORT).show()
                                     } else {
-                                        store.delete(profile.id)
+                                        if (store.delete(profile.id)) {
+                                            val fallback = store.activeId.value
+                                            scope.launch(Dispatchers.IO) {
+                                                app?.conversations?.reassignFocusProfile(profile.id, fallback)
+                                            }
+                                        }
                                     }
                                 },
                             )

@@ -26,22 +26,6 @@
             android:textColor="#FFA4A5AD"
             android:textSize="12sp"
             android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/w_ag_habit_badge"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/widget_pill_dark"
-            android:clickable="true"
-            android:focusable="true"
-            android:paddingStart="10dp"
-            android:paddingTop="4dp"
-            android:paddingEnd="10dp"
-            android:paddingBottom="4dp"
-            android:text="0/0 Habits"
-            android:textColor="#FF1F9D55"
-            android:textSize="11sp"
-            android:textStyle="bold" />
     </LinearLayout>
 
     <LinearLayout

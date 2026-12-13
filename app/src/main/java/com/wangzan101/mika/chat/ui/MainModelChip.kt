@@ -1,5 +1,6 @@
 package com.wangzan101.mika.chat.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -9,6 +10,10 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,6 +50,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -117,10 +124,11 @@ private val GEMINI_STARFIELD: List<StarParticle> = List(22) { idx ->
 fun MainModelChip(ui: MainModelUi, onClick: () -> Unit, onReset: () -> Unit, modifier: Modifier = Modifier) {
     if (!ui.available) return
     val rawLabel = ui.label ?: ui.globalLabel ?: return
+    val iconRawId = ui.rawLabel ?: ui.globalRawLabel ?: rawLabel
     val c = MikaTheme.colors
     val customOverride = ui.override != null || ui.fallback
-    val (formattedName, builtInBadge) = remember(rawLabel, ui.group) {
-        if (ui.group) rawLabel to null else formatCompactModelLabel(rawLabel)
+    val (formattedName, builtInBadge) = remember(rawLabel, ui.group, ui.hasAlias) {
+        if (ui.group || ui.hasAlias) rawLabel to null else formatCompactModelLabel(rawLabel)
     }
     val activeEffort = (ui.effort ?: ui.globalEffort)?.takeIf { ui.efforts.isNotEmpty() }
     val effortText = remember(activeEffort, builtInBadge) {
@@ -148,7 +156,7 @@ fun MainModelChip(ui: MainModelUi, onClick: () -> Unit, onReset: () -> Unit, mod
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        ModelFamilyIcon(modelId = rawLabel, isGroup = ui.group, size = 15.dp)
+        ModelFamilyIcon(modelId = iconRawId, isGroup = ui.group, size = 15.dp)
         Row(
             Modifier.widthIn(max = 260.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -207,7 +215,7 @@ fun MainModelSheet(
         else onPick(opt?.choice)
     }
 
-    val activeModelId = ui.label ?: ui.globalLabel
+    val activeModelId = ui.rawLabel ?: ui.globalRawLabel ?: ui.label ?: ui.globalLabel
     val activeBaseKey = activeModelId?.let(::modelEffortBaseKey)
     val activeEffortBadge = activeModelId?.let { formatModelDisplay(it).second }
     val groupedRows = remember(ui.options, ui.override, activeEffortBadge, ui.effort, ui.globalEffort) {
@@ -217,6 +225,17 @@ fun MainModelSheet(
             preferredEffort = ui.effort ?: ui.globalEffort ?: activeEffortBadge,
         )
     }
+    val groupRows = remember(groupedRows) { groupedRows.filter { it.representative.group } }
+    val providerBuckets = remember(groupedRows) {
+        val map = LinkedHashMap<String, MutableList<GroupedModelOption>>()
+        for (item in groupedRows) {
+            if (item.representative.group) continue
+            val key = item.representative.providerId ?: item.representative.subtitle ?: "other"
+            map.getOrPut(key) { ArrayList() }.add(item)
+        }
+        map.entries.map { (k, v) -> k to v.toList() }
+    }
+    val expandedProviders = remember { mutableStateMapOf<String, Boolean>() }
     val siblingEffortOptions = remember(ui.options, ui.override, activeModelId, activeBaseKey) {
         if (ui.efforts.isNotEmpty() || activeBaseKey == null) emptyList()
         else {
@@ -279,47 +298,55 @@ fun MainModelSheet(
             LazyColumn(
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 360.dp)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                    .heightIn(max = 380.dp)
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item(key = "follow") {
                     val isDefaultSelected = ui.override == null
+                    val followDisplay = ui.globalLabel?.let { lbl ->
+                        if (ui.globalRawLabel != null && lbl != ui.globalRawLabel) lbl
+                        else formatCompactModelLabel(lbl).first
+                    }
                     AntigravityModelRow(
                         title = stringResource(R.string.chat_model_chip_follow),
                         effortBadge = null,
-                        subtitle = ui.globalLabel?.let { stringResource(R.string.chat_model_follow_note, formatCompactModelLabel(it).first) }
+                        subtitle = followDisplay?.let { stringResource(R.string.chat_model_follow_note, it) }
                             ?: stringResource(R.string.chat_model_follow_none),
                         selected = isDefaultSelected,
-                        modelId = ui.globalLabel,
+                        modelId = ui.globalRawLabel ?: ui.globalLabel,
                         isGroup = ui.group && ui.override == null,
                         providerKind = null,
                         onClick = { selectOption(null); onDismiss() },
                     )
                 }
                 items(
-                    items = groupedRows,
-                    key = { g ->
-                        val o = g.representative
-                        if (o.group) o.choice?.toString() ?: o.title
-                        else "g:${o.providerId}:${modelEffortBaseKey(o.modelId ?: o.title)}"
-                    },
+                    items = groupRows,
+                    key = { g -> g.representative.choice?.toString() ?: g.representative.title },
                 ) { grouped ->
                     val option = grouped.representative
-                    val rawName = option.modelId ?: option.title
-                    val formattedName = remember(rawName, option.group) {
-                        if (option.group) option.title else formatCompactModelLabel(rawName).first
-                    }
-                    val sub = if (option.group) stringResource(R.string.chat_model_group_members, option.memberCount) else option.subtitle
                     AntigravityModelRow(
-                        title = formattedName,
-                        effortBadge = grouped.badge?.let(::formatEffortLabel),
-                        subtitle = sub,
+                        title = option.title,
+                        effortBadge = null,
+                        subtitle = stringResource(R.string.chat_model_group_members, option.memberCount),
                         selected = grouped.selected,
-                        modelId = rawName,
-                        isGroup = option.group,
+                        modelId = option.title,
+                        isGroup = true,
                         providerKind = option.providerKind,
                         onClick = { selectOption(option); onDismiss() },
+                    )
+                }
+                items(
+                    items = providerBuckets,
+                    key = { (providerKey, _) -> "provider:$providerKey" },
+                ) { (providerKey, bucketRows) ->
+                    val expanded = expandedProviders[providerKey] == true
+                    ProviderModelDropdownCard(
+                        providerKey = providerKey,
+                        providerRows = bucketRows,
+                        expanded = expanded,
+                        onToggleExpand = { expandedProviders[providerKey] = !expanded },
+                        onSelect = { opt -> selectOption(opt); onDismiss() },
                     )
                 }
                 item(key = "more") {
@@ -399,6 +426,136 @@ fun MainModelSheet(
 
     if (usageSheetOpen) {
         UsageQuotaSheet(onDismiss = { usageSheetOpen = false })
+    }
+}
+
+@Composable
+private fun ProviderModelDropdownCard(
+    providerKey: String,
+    providerRows: List<GroupedModelOption>,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
+    onSelect: (MainModelOption) -> Unit,
+) {
+    val c = MikaTheme.colors
+    val context = LocalContext.current
+    val reduceMotion = remember(context) { animationsOff(context) }
+    val firstRep = providerRows.first().representative
+    val providerName = firstRep.subtitle?.takeIf { it.isNotBlank() } ?: stringResource(R.string.model_provider_other)
+    val selectedRow = providerRows.firstOrNull { it.selected }
+    val hasSelection = selectedRow != null
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) -90f else 90f,
+        animationSpec = if (reduceMotion) snap() else tween(durationMillis = 180),
+        label = "provider-chevron-$providerKey",
+    )
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (hasSelection) c.accentSoft.copy(alpha = 0.45f) else c.fill)
+            .border(
+                width = 1.dp,
+                color = if (hasSelection) c.accent.copy(alpha = 0.45f) else c.edge,
+                shape = RoundedCornerShape(14.dp),
+            )
+            .testTag("provider-dropdown-$providerKey"),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onToggleExpand)
+                .padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(c.surface),
+                contentAlignment = Alignment.Center,
+            ) {
+                ModelFamilyIcon(
+                    modelId = firstRep.modelId ?: providerName,
+                    isGroup = false,
+                    providerKind = firstRep.providerKind,
+                    size = 16.dp,
+                )
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = providerName,
+                    style = MikaType.Body.copy(fontWeight = FontWeight.SemiBold),
+                    color = c.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val activeSub = selectedRow?.let { sel ->
+                    val raw = sel.representative.modelId ?: sel.representative.title
+                    sel.representative.alias ?: formatCompactModelLabel(raw).first
+                }
+                Text(
+                    text = activeSub ?: stringResource(R.string.model_picker_provider_count, providerRows.size),
+                    style = MikaType.Caption,
+                    color = if (activeSub != null) c.accent else c.ink3,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Box(
+                Modifier
+                    .clip(MikaShapes.Pill)
+                    .background(c.surface)
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    text = providerRows.size.toString(),
+                    style = MikaType.Micro.copy(fontWeight = FontWeight.Medium),
+                    color = if (hasSelection) c.accent else c.ink3,
+                )
+            }
+            Icon(
+                imageVector = MikaIcons.Chevron,
+                contentDescription = null,
+                modifier = Modifier.size(15.dp).rotate(chevronRotation),
+                tint = c.ink3,
+            )
+        }
+
+        AnimatedVisibility(
+            visible = expanded,
+            enter = if (reduceMotion) fadeIn(snap()) else expandVertically(tween(200)) + fadeIn(tween(150)),
+            exit = if (reduceMotion) fadeOut(snap()) else shrinkVertically(tween(170)) + fadeOut(tween(120)),
+        ) {
+            Column(Modifier.fillMaxWidth()) {
+                HorizontalDivider(color = c.hair, thickness = 0.75.dp, modifier = Modifier.padding(horizontal = 12.dp))
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    providerRows.forEach { grouped ->
+                        val option = grouped.representative
+                        val rawName = option.modelId ?: option.title
+                        val displayName = option.alias ?: formatCompactModelLabel(rawName).first
+                        val sub = rawName.takeIf { option.alias != null || displayName != rawName }
+                        AntigravityModelRow(
+                            title = displayName,
+                            effortBadge = grouped.badge?.let(::formatEffortLabel),
+                            subtitle = sub,
+                            selected = grouped.selected,
+                            modelId = rawName,
+                            isGroup = false,
+                            providerKind = option.providerKind,
+                            onClick = { onSelect(option) },
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -727,7 +884,7 @@ private fun UsageQuotaSheet(onDismiss: () -> Unit) {
                         todayTotals.forEach { (name, tokens) ->
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(name, Modifier.weight(1f), style = MikaType.Caption, color = c.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("${formatCompactTokens(tokens)} tok", style = MikaType.Caption.copy(fontWeight = FontWeight.Medium), color = c.ink)
+                                Text("${formatCompactTokens(tokens)} Token", style = MikaType.Caption.copy(fontWeight = FontWeight.Medium), color = c.ink)
                             }
                         }
                     }

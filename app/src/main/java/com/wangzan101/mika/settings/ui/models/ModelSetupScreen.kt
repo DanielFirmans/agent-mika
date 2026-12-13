@@ -234,6 +234,8 @@ fun ModelSetupScreen(
                         clearPick = vm::clearManualPick,
                         setVision = { model, sees -> vm.setModelVision(p.id, model, sees) },
                         setServiceTier = { model, tier -> vm.setModelServiceTier(p.id, model, tier) },
+                        setPickerModels = { models -> vm.setPickerModels(p.id, models) },
+                        setModelAlias = { model, alias -> vm.setModelAlias(p.id, model, alias) },
                         showAll = { allModels = true },
                         retestModel = { model -> vm.retestModel(p.id, model) },
                         voiceUsage = vm::providerVoiceUsage,

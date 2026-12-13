@@ -170,9 +170,15 @@ class UniversalDownloadManager(private val app: MikaApp) {
                         store.updateItem(id) {
                             it.copy(sourceKind = "yt-dlp+FFmpeg", status = DownloadStatus.Downloading, totalBytes = 100L, downloadedBytes = 0L)
                         }
+                        val targetUrl = seed.originalUrl.trim().let { raw ->
+                            val parsed = runCatching { okhttp3.HttpUrl.Companion.run { raw.toHttpUrlOrNull() } }.getOrNull()
+                            if (parsed != null && UniversalMediaExtractor.isShortRedirectUrl(parsed)) {
+                                UniversalMediaExtractor.expandRedirectUrl(client, raw)
+                            } else raw
+                        }
                         EmbeddedMediaEngine.downloadWithYoutubeDl(
                             context = app,
-                            rawUrl = seed.originalUrl,
+                            rawUrl = targetUrl,
                             preferredName = preferredName,
                             audioOnly = audioOnly,
                             processId = id,

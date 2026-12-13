@@ -6,6 +6,9 @@ import com.wangzan101.mika.core.agent.QuoteMessage
 import com.wangzan101.mika.ui.components.keepsKeyboard
 import com.wangzan101.mika.ui.components.pageBackground
 import android.widget.Toast
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -54,11 +58,13 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.R
+import com.wangzan101.mika.settings.ChatInteractionMode
 import com.wangzan101.mika.settings.FeatureFlags
 import com.wangzan101.mika.settings.VoiceInputMode
 import com.wangzan101.mika.ui.components.GlassBackdrop
@@ -171,7 +177,9 @@ internal fun Composer(
     val ime = WindowInsets.ime
     val nav = WindowInsets.navigationBars
     // 「松开 发送」和发送键一样直接发出
-    val voiceInputMode by remember(context) { FeatureFlags.get(context).voiceInputModeChanges() }.collectAsState(FeatureFlags.get(context).voiceInputMode())
+    val flags = remember(context) { FeatureFlags.get(context) }
+    val voiceInputMode by remember(flags) { flags.voiceInputModeChanges() }.collectAsState(flags.voiceInputMode())
+    val chatMode by remember(flags) { flags.chatInteractionModeChanges() }.collectAsState(flags.chatInteractionMode())
     val tapToTalk = voiceInputMode == VoiceInputMode.Tap
     val vh = androidx.compose.runtime.key(draftKey) { rememberVoiceHold(voice, onVoiceText, onVoiceSend?.let { send -> { text -> send(text) } }) }
     val vState = voiceState(vh)
@@ -209,7 +217,6 @@ internal fun Composer(
             .padding(start = ComposerInset, end = ComposerInset, top = 10.dp, bottom = 6.dp),
     ) {
         Column(Modifier.fillMaxWidth()) {
-            QuickActionChips(text, onText)
             DeskTray(deskTasks, reduceMotion, backdrop, onStopTask, onTaskDetail, onTaskJump)
             FollowUpTray(
                 queued, active = mode != ComposerMode.Idle,
@@ -284,7 +291,12 @@ internal fun Composer(
                         val converting = vState is HoldToTalk.State.Converting
                         if (text.isEmpty() && !converting) {
                             if (vh != null && !tapToTalk) VoicePlaceholder(mode)
-                            else Text(ChatCopy.placeholder(mode, hasHistory), style = MikaType.Body, color = c.ink3, maxLines = 1)
+                            else {
+                                val hint = if (chatMode == ChatInteractionMode.Chat && mode == ComposerMode.Idle && !hasHistory) {
+                                    stringResource(R.string.chat_mode_placeholder)
+                                } else ChatCopy.placeholder(mode, hasHistory)
+                                Text(hint, style = MikaType.Body, color = c.ink3, maxLines = 1)
+                            }
                         }
                         BasicTextField(
                             shownValue,
@@ -336,11 +348,21 @@ internal fun Composer(
                                 Icon(MikaIcons.Plus, label, Modifier.size(18.dp), tint = c.ink)
                             }
                         }
-                        Box(
+                        Row(
                             Modifier.weight(1f),
-                            contentAlignment = Alignment.CenterStart,
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            MainModelChip(mainModel, onClick = onMainModel, onReset = onResetMainModel)
+                            Box(Modifier.weight(1f, fill = false), contentAlignment = Alignment.CenterStart) {
+                                MainModelChip(mainModel, onClick = onMainModel, onReset = onResetMainModel)
+                            }
+                            ChatTaskModeSwitch(
+                                mode = chatMode,
+                                reduceMotion = reduceMotion,
+                                onSelect = { selected ->
+                                    if (chatMode != selected) flags.setChatInteractionMode(selected)
+                                },
+                            )
                         }
                         // 话筒常驻:按住才听(或Tap模式单击),键盘出来以后长按输入框留给系统选字
                         if (vh != null) {
@@ -402,3 +424,86 @@ internal fun Composer(
 
 /** 键盘高度报 0 之后要持续这么久才当作用户真的收起了键盘。 */
 private const val IME_HIDE_SETTLE_MS = 450L
+
+@Composable
+private fun ChatTaskModeSwitch(
+    mode: ChatInteractionMode,
+    reduceMotion: Boolean,
+    onSelect: (ChatInteractionMode) -> Unit,
+) {
+    val c = MikaTheme.colors
+    Row(
+        Modifier
+            .height(34.dp)
+            .clip(CircleShape)
+            .background(c.fill)
+            .border(1.dp, c.edge, CircleShape)
+            .padding(3.dp)
+            .testTag("composer-interaction-mode"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        ModeSegment(
+            label = stringResource(R.string.chat_mode_chat),
+            selected = mode == ChatInteractionMode.Chat,
+            accentStyle = false,
+            reduceMotion = reduceMotion,
+            tag = "composer-mode-chat",
+            onClick = { onSelect(ChatInteractionMode.Chat) },
+        )
+        ModeSegment(
+            label = stringResource(R.string.chat_mode_task),
+            selected = mode == ChatInteractionMode.Task,
+            accentStyle = true,
+            reduceMotion = reduceMotion,
+            tag = "composer-mode-task",
+            onClick = { onSelect(ChatInteractionMode.Task) },
+        )
+    }
+}
+
+@Composable
+private fun ModeSegment(
+    label: String,
+    selected: Boolean,
+    accentStyle: Boolean,
+    reduceMotion: Boolean,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    val c = MikaTheme.colors
+    val targetBg = when {
+        selected && accentStyle -> c.accentSoft
+        selected -> c.surface
+        else -> Color.Transparent
+    }
+    val targetFg = when {
+        selected && accentStyle -> c.accent
+        selected -> c.ink
+        else -> c.ink3
+    }
+    val bg by animateColorAsState(targetBg, if (reduceMotion) snap() else tween(140), label = "mode-bg-$tag")
+    val fg by animateColorAsState(targetFg, if (reduceMotion) snap() else tween(140), label = "mode-fg-$tag")
+    Box(
+        Modifier
+            .height(26.dp)
+            .clip(CircleShape)
+            .background(bg, CircleShape)
+            .then(
+                if (selected) Modifier.border(0.75.dp, if (accentStyle) c.accent.copy(alpha = 0.45f) else c.edge, CircleShape)
+                else Modifier,
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 9.dp)
+            .testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MikaType.Caption.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
+            color = fg,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
