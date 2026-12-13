@@ -74,7 +74,6 @@
 | `frontdesk/` | 前台:陪用户说话、派单、任务板与汇报(§18) |
 | `calls/` | AI 电话能力:`PhoneCallsCapability` 和 `phone_call_*` 工具、电话端口(§19) |
 | `proactive/` | 通知主动学习:筛选、判定、归纳、话题与联系人(§21) |
-| `personal/` | 个人助手(`PersonalAgent`) |
 | `trigger/` | 定时与条件触发(§10) |
 | `mcp/`、`remote/` | Mika 作为 MCP 服务端给电脑的工具;远程 CLI / MCP 的本机服务、中继客户端与任务接口 |
 | `search/`、`net/` | 网页搜索服务商;HTTP、代理、本机地址与限流 |
@@ -840,16 +839,6 @@ REST 和长连接都经 `NetProxy`。
 - **脚本怎么跑**(`PluginScriptRunner`):在 App 进程里用 `/system/bin/sh` 执行,不进 Linux 沙箱;设置 › 高级 › 环境变量里存的变量(`EnvVarStore`)会传进插件脚本和提示词钩子的进程环境。
 - **安装时告知**(`PluginDisclosure`):插件带工具或会改写提示词时,装好后弹窗写明它会得到哪些工具、风险等级、会不会改提示词,并说明脚本以 Mika 的身份运行、能读到对话、记忆和模型密钥,也能改动 Mika 的数据和设置。只带技能的插件是纯文字,插件页的空状态说明同样分开讲这两种。
 - 官方插件在仓库的 `plugins/`,给插件作者看的示例在 `plugins/examples/`。
-
-## 24. 个人助手
-
-个人助手是一条长期保留的主对话(`core/personal/PersonalAgent.kt`,App 侧 `app/personal/`),设计见 [personal-agent.md](personal-agent.md)。
-设置 › 偏好 ›「启动时打开个人助手」打开后,App 启动直接进入它,设置 › 能力里也多出「个人助手」一行;默认关。
-
-- 它自己不操作设备、不占任务执行器:收到消息调主模型,需要办事时经自己的工具 `delegate_task` 派新任务(`TaskService`)、`revise_task` 给进行中的任务补充要求、`cancel_task` 停止任务,用户明确说「记住」时 `remember` 写长期记忆,`recall_history` 读之前的对话。
-- 派出的任务在跑时照样能聊天;任务结果回流到这条对话。历史超过 30 条时滚动生成摘要(`PersonalState` 的 `summary`、`covered`)。
-- 数据存在 `files/personal/main-v1.json`(`FilePersonalStore`),手机任务的回放画面在 `files/personal/replays`(`PersonalReplayStore`)。
-- 不要和 `app/assistant/` 混淆:那是安卓「默认数字助理」角色(长按电源键叫出),见 [assistant.md](assistant.md)。
 
 ## 25. 备份
 
