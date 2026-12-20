@@ -322,4 +322,6 @@
     <string name="github_copied">URL disalin</string>
     <string name="settings_chess">Catur</string>
     <string name="settings_chess_sub">Main satu pertandingan melawan mesin Mika</string>
+    <string name="settings_pong">Ping-pong</string>
+    <string name="settings_pong_sub">Pantulkan bola melawan Mika</string>
 </resources>

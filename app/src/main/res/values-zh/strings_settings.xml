@@ -322,4 +322,6 @@
     <string name="github_copied">URL 已复制</string>
     <string name="settings_chess">国际象棋</string>
     <string name="settings_chess_sub">和 Mika 的引擎下一盘棋</string>
+    <string name="settings_pong">乒乓球</string>
+    <string name="settings_pong_sub">和 Mika 对打乒乓球</string>
 </resources>
