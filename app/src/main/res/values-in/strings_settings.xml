@@ -316,7 +316,6 @@
     <string name="github_sign_in">Masuk dengan GitHub</string>
     <string name="github_copy">Salin</string>
     <string name="github_cancel">Batal</string>
-    <string name="github_checking">Sedang memeriksa akun GitHub…</string>
     <string name="github_done">Selesai</string>
     <string name="github_retry">Coba lagi</string>
     <string name="github_failed">Gagal: %1$s</string>

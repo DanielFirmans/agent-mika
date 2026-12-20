@@ -316,8 +316,8 @@
     <string name="github_sign_in">使用 GitHub 登录</string>
     <string name="github_copy">复制</string>
     <string name="github_cancel">取消</string>
-    <string name="github_checking">正在检查 GitHub 账号…</string>
     <string name="github_done">完成</string>
     <string name="github_retry">重试</string>
     <string name="github_failed">失败: %1$s</string>
+    <string name="github_copied">URL 已复制</string>
 </resources>
