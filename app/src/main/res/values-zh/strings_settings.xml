@@ -320,4 +320,6 @@
     <string name="github_retry">重试</string>
     <string name="github_failed">失败: %1$s</string>
     <string name="github_copied">URL 已复制</string>
+    <string name="settings_chess">国际象棋</string>
+    <string name="settings_chess_sub">和 Mika 的引擎下一盘棋</string>
 </resources>
