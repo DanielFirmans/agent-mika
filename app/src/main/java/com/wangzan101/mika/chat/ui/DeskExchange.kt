@@ -97,7 +97,6 @@ private fun DeskReply(ex: Exchange, key: String, conversationId: String?, reduce
             text.isNotBlank() -> AnswerArea(key, text, Modifier.answerPlain()) { MarkdownText(text, AnswerText.copy(color = c.ink)) }
             working -> Thinking(reduceMotion)
         }
-        if (text.isNotBlank() && !working) AnswerActions(text, key, vm)
         if (!working && remember(text) { outputRefsParsed(text).hasAttachments }) Box(Modifier.padding(top = 6.dp)) {
             val owner = ex.deskRef ?: conversationId
             OutputRefs(text, owner) { item ->
