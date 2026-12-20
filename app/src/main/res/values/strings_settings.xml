@@ -329,5 +329,18 @@
     <string name="settings_search_hint">Search settings</string>
     <string name="settings_search_empty">No matching settings</string>
     <string name="settings_splash_skip">Skip splash ads</string>
-    <string name="settings_splash_skip_sub">Tap \"Skip\" when an app you open shows a launch ad</string>
+    <string name="settings_splash_skip_sub">Tap "Skip" when an app you open shows a launch ad</string>
+    <string name="github_title">GitHub</string>
+    <string name="github_not_signed_in">Not signed in</string>
+    <string name="github_signed_in_as">Signed in as @%1$s</string>
+    <string name="github_intro">Sign in with a device code at github.com/login/device, then Mika can access your repositories.</string>
+    <string name="github_code">User code: %1$s</string>
+    <string name="github_sign_in">Sign in with GitHub</string>
+    <string name="github_copy">Copy</string>
+    <string name="github_cancel">Cancel</string>
+    <string name="github_checking">Checking your GitHub account…</string>
+    <string name="github_done">Done</string>
+    <string name="github_retry">Try again</string>
+    <string name="github_failed">Failed: %1$s</string>
+    <string name="github_copied">URL copied</string>
 </resources>
