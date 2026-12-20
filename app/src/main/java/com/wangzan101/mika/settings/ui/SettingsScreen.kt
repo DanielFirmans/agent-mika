@@ -203,7 +203,6 @@ fun SettingsScreen(
     val onProblem: (Problem) -> Unit = { p -> StatusCopy.directFix(p)?.let(::fix) ?: run { explaining = p } }
 
     val context = LocalContext.current
-    val githubStore = remember { com.wangzan101.mika.settings.GitHubStore(java.io.File(context.filesDir, "settings")) }
     val recommendedTasks = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).recommendedTasks }
     val savedChecklists = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).savedChecklists }
     val workflows = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).workflows }
@@ -686,6 +685,7 @@ internal fun SettingsContent(
             }
         }
 
+        val githubStore = remember { com.wangzan101.mika.settings.GitHubStore(java.io.File(LocalContext.current.filesDir, "settings")) }
         GroupLabel(stringResource(R.string.settings_capabilities))
         GroupCard {
             com.wangzan101.mika.settings.ui.GitHubSignInRow(store = githubStore, first = true)

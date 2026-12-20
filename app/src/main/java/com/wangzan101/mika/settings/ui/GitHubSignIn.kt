@@ -82,34 +82,34 @@ private fun GitHubSignInDialog(
                 modifier = Modifier.widthIn(max = 280.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                when (state) {
+                when (val s = state) {
                     is GitHubAuth.State.Idle -> {
                         Text(text = stringResource(R.string.github_intro), style = MikaType.Body)
                         Row(
-                            modifier = fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             TextButton(
                                 onClick = { scope.launch { GitHubAuth.signIn() } },
-                                modifier = fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth(),
                             ) { Text(stringResource(R.string.github_sign_in)) }
                             TextButton(onClick = onDismissRequest) { Text(stringResource(R.string.github_cancel)) }
                         }
                     }
                     is GitHubAuth.State.Code -> {
-                        Text(text = stringResource(R.string.github_code, state.userCode))
+                        Text(text = stringResource(R.string.github_code, s.userCode))
                         Row(
-                            modifier = fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Text(text = state.url, style = MikaType.Caption, modifier = fillMaxWidth())
-                            IconButton(onClick = { copyUrl(context, state.url) }) {
+                            Text(text = s.url, style = MikaType.Caption, modifier = Modifier.fillMaxWidth())
+                            IconButton(onClick = { copyUrl(context, s.url) }) {
                                 Icon(imageVector = MikaIcons.Copy, contentDescription = stringResource(R.string.github_copy))
                             }
                         }
                         Row(
-                            modifier = fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             TextButton(onClick = { GitHubAuth.cancel(); onDismissRequest() }) { Text(stringResource(R.string.github_cancel)) }
@@ -121,18 +121,18 @@ private fun GitHubSignInDialog(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             CircularProgressIndicator(Modifier.size(16.dp))
-                            Text(text = state.step, style = MikaType.Body)
+                            Text(text = s.step, style = MikaType.Body)
                         }
                     }
                     GitHubAuth.State.Done -> {
                         Text(text = stringResource(R.string.github_signed_in_as, account?.login ?: ""))
-                        Row(modifier = fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(onClick = { onDismissRequest(); onDone() }) { Text(stringResource(R.string.github_done)) }
                         }
                     }
                     is GitHubAuth.State.Failed -> {
-                        Text(text = stringResource(R.string.github_failed, state.message))
-                        Row(modifier = fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(text = stringResource(R.string.github_failed, s.message))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(onClick = { scope.launch { GitHubAuth.signIn() } }) { Text(stringResource(R.string.github_retry)) }
                             TextButton(onClick = onDismissRequest) { Text(stringResource(R.string.github_cancel)) }
                         }
