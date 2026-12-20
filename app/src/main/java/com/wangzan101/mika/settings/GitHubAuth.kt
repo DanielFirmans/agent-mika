@@ -54,7 +54,9 @@ object GitHubAuth {
             val dc = postDeviceCode(DEVICE_URL, mapOf("client_id" to CLIENT_ID, "scope" to SCOPES))
                 ?: throw IOException("GitHub tidak memberikan kode perangkat")
             val deviceCode = dc.deviceCode ?: throw IOException(dc.errorDescription ?: "Kode perangkat kosong")
-            _state.value = State.Code(dc.userCode, dc.url, dc.expiresIn)
+            val userCode = dc.userCode ?: throw IOException("Kode pengguna kosong")
+            val url = dc.url ?: throw IOException("URL verifikasi kosong")
+            _state.value = State.Code(userCode, url, dc.expiresIn)
             var interval = dc.interval.coerceAtLeast(2)
             val deadline = System.currentTimeMillis() + dc.expiresIn * 1000L
             while (System.currentTimeMillis() < deadline) {
