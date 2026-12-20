@@ -673,7 +673,7 @@ fun ChatScreen(
                 },
                 onToggle = vm::toggleAttachment,
                 onFull = { Toast.makeText(context, AttachCopy.FULL, Toast.LENGTH_SHORT).show() },
-                onDeviceFiles = if (FeatureFlags.get(context).deviceFiles()) ({
+                onDeviceFiles = if (FeatureFlags.get(context).deviceFiles() || com.wangzan101.mika.files.ExternalStorage.isGranted(context)) ({
                     showPlus = false
                     deviceBrowserConversation = vm.libraryTargetConversation()
                 }) else null,

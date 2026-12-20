@@ -40,6 +40,11 @@ internal class DeviceWorkspaceImports(
         }
     }
 
+    /** 直接读共享存储里的文件(已授「所有文件访问权限」时用,不经过手机助手)。 */
+    suspend fun fromLocal(path: String, workspace: String, open: () -> InputStream) = locked {
+        open().use { stream -> copy(path, workspace, open = { stream }) }
+    }
+
     /** 相册里的一项(MediaStore uri):[name] 是它的显示名。 */
     suspend fun fromMedia(uri: String, name: String, workspace: String, open: () -> InputStream) = locked {
         copy(uri, workspace, open, name = name)
