@@ -5,7 +5,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.mutableStateFlowOf
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -30,7 +29,7 @@ object GitHubAuth {
         .build()
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
-    private val _state = mutableStateFlowOf<State>(State.Idle)
+    private val _state = MutableStateFlow(State.Idle)
     val state: kotlinx.coroutines.flow.StateFlow<State> = _state.asStateFlow()
 
     private var storeDir: File? = null

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.weight
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -18,11 +17,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.R
 import com.wangzan101.mika.settings.GitHubAuth
@@ -30,6 +31,7 @@ import com.wangzan101.mika.settings.GitHubStore
 import com.wangzan101.mika.ui.components.ListRow
 import com.wangzan101.mika.ui.components.RowChevron
 import com.wangzan101.mika.ui.components.RowValue
+import com.wangzan101.mika.ui.components.MikaDialog
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
@@ -69,7 +71,7 @@ private fun GitHubSignInDialog(
     val state by auth.state.collectAsState()
     val account by remember(store) { mutableStateOf(store.account) }
 
-    com.wangzan101.mika.ui.components.MikaDialog(
+    MikaDialog(
         onDismissRequest = onDismissRequest,
         title = { Text(text = stringResource(R.string.github_title)) },
         text = {
@@ -98,7 +100,7 @@ private fun GitHubSignInDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Text(text = state.url, style = MikaType.Caption, modifier = weight(1f))
+                            Text(text = state.url, style = MikaType.Caption, modifier = fillMaxWidth())
                             IconButton(onClick = { copyUrl(context, state.url) }) {
                                 Icon(imageVector = MikaIcons.Copy, contentDescription = stringResource(R.string.github_copy))
                             }
