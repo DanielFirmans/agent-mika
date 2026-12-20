@@ -342,4 +342,6 @@
     <string name="github_retry">Try again</string>
     <string name="github_failed">Failed: %1$s</string>
     <string name="github_copied">URL copied</string>
+    <string name="settings_chess">Chess</string>
+    <string name="settings_chess_sub">Play a game against Mika’s engine</string>
 </resources>

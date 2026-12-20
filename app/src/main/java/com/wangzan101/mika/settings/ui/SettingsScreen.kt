@@ -159,6 +159,7 @@ fun SettingsScreen(
     onOpenLocalAi: () -> Unit = {},
     onOpenObsidian: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
+    onOpenChess: () -> Unit = {},
 ) {
     val configs by store.configs.collectAsState()
     val roles by store.roles.collectAsState()
@@ -706,6 +707,7 @@ internal fun SettingsContent(
             ListRow(MikaIcons.Apps, stringResource(R.string.miniapp_flag_title), onClick = onOpenMiniApps) { RowChevron() }
             // 小应用目录的仓库（设计稿 §12.3），默认空
             com.wangzan101.mika.miniapp.ui.MiniAppRepoRow()
+            ListRow(MikaIcons.Gamepad, stringResource(R.string.settings_chess), stringResource(R.string.settings_chess_sub), onClick = onOpenChess) { RowChevron() }
         }
 
         GroupLabel(stringResource(R.string.settings_preferences))

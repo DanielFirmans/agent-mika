@@ -320,4 +320,6 @@
     <string name="github_retry">Coba lagi</string>
     <string name="github_failed">Gagal: %1$s</string>
     <string name="github_copied">URL disalin</string>
+    <string name="settings_chess">Catur</string>
+    <string name="settings_chess_sub">Main satu pertandingan melawan mesin Mika</string>
 </resources>
