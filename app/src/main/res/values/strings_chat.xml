@@ -341,4 +341,15 @@
     <string name="chat_edited_resend">Resend</string>
     <string name="chat_resend_edited_title">Resend edited message</string>
     <string name="chat_hide_edits">Hide edits</string>
+    <string name="chat_share">Share</string>
+    <string name="chat_listen">Read aloud</string>
+    <string name="chat_listen_stop">Stop reading</string>
+    <plurals name="chat_worked_summary">
+        <item quantity="one">Worked for %1$s · %2$d step</item>
+        <item quantity="other">Worked for %1$s · %2$d steps</item>
+    </plurals>
+    <plurals name="chat_steps_only">
+        <item quantity="one">%1$d step</item>
+        <item quantity="other">%1$d steps</item>
+    </plurals>
 </resources>
