@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -135,6 +136,9 @@ internal fun LazyListScope.exchange(
             item("m$index-${n.id}") {
                 JumpHighlight(highlightKey == "m$index-${n.id}", reduceMotion) { SteerSupplement(n.text) }
             }
+        }
+        if (!active && ex.steps.isNotEmpty()) {
+            item("s$index") { WorkedSummary(ex, openRun) }
         }
     }
     ex.draft?.takeIf(String::isNotBlank)?.let { draft -> item("d$index") { DraftText(draft, ex.waitingForModel) } }
@@ -313,12 +317,12 @@ private fun LiftedMessage(shape: Shape, color: Color, content: @Composable () ->
 /** 对话页里截图缩略图的宽。 */
 private val ChatThumbWidth = 110.dp
 
-/** 正在生成的回答:和完成后的回答一样放在淡灰底上。 */
+/** 正在生成的回答:和完成后的回答一样直接排在背景上。 */
 @Composable
 private fun DraftText(text: String, generating: Boolean) {
     MarkdownText(
         text, AnswerText.copy(color = MikaTheme.colors.ink),
-        Modifier.padding(bottom = ReplyGap).answerSurface(), streaming = generating,
+        Modifier.padding(bottom = ReplyGap).answerPlain(), streaming = generating,
     )
 }
 
@@ -374,6 +378,48 @@ internal val ReplyGap = 8.dp
 internal fun Modifier.answerSurface(joinedAbove: Boolean = false): Modifier =
     background(MikaTheme.colors.answer, if (joinedAbove) MikaShapes.AnswerBubbleJoined else MikaShapes.AnswerBubble)
         .padding(horizontal = 13.dp, vertical = 10.dp)
+
+/** 回答不再套灰底:直接排在对话背景上,只留一点点左右内边距。 */
+@Composable
+internal fun Modifier.answerPlain(): Modifier = padding(horizontal = 2.dp, vertical = 2.dp)
+
+/**
+ * 结束后收起来的一行「工作了多久 · 几步」,点开原地看每一步,还能进完整的运行过程。
+ * [chatItemKeys] 里这一步和 [WorkBlock] 占同一个 key「s$index」。
+ */
+@Composable
+private fun WorkedSummary(ex: Exchange, openRun: (String) -> Unit) {
+    val c = MikaTheme.colors
+    var expanded by rememberSaveable(ex.runId, ex.startedAt) { mutableStateOf(false) }
+    val steps = ex.steps.size
+    val elapsed = ex.elapsedMs?.let { ChatCopy.clock(it) }
+    val label = if (elapsed != null) pluralStringResource(R.plurals.chat_worked_summary, steps, elapsed, steps)
+        else pluralStringResource(R.plurals.chat_steps_only, steps, steps)
+    Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+        Row(
+            Modifier.clip(MikaShapes.Pill).clickable(role = Role.Button) { expanded = !expanded }.padding(vertical = 4.dp)
+                .testTag("worked-summary"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(label, style = DoneText, color = c.ink3)
+            Icon(if (expanded) MikaIcons.ChevronUp else MikaIcons.ChevronDown, null, Modifier.size(14.dp), tint = c.ink3)
+        }
+        if (expanded) {
+            StepLine(ex.steps, ex.stepActions, emptyList(), live = false, paused = false)
+            ex.recordedRun?.let { id ->
+                Row(
+                    Modifier.padding(top = 2.dp).clip(MikaShapes.Pill).clickable(role = Role.Button) { openRun(id) }
+                        .padding(horizontal = 4.dp, vertical = 4.dp).testTag("worked-view-process"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.chat_view_process), style = DoneText, color = c.ink3)
+                    DirectionalIcon(MikaIcons.Chevron, null, Modifier.size(12.dp), tint = c.ink3)
+                }
+            }
+        }
+    }
+}
 
 /** Mika 连发时两条回话之间的距离。 */
 internal val JoinedReplyGap = 3.dp

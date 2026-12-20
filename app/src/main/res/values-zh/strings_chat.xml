@@ -326,4 +326,13 @@
     <string name="chat_edited_resend">重发</string>
     <string name="chat_resend_edited_title">重新发送已编辑的消息</string>
     <string name="chat_hide_edits">收起编辑</string>
+    <string name="chat_share">分享</string>
+    <string name="chat_listen">朗读</string>
+    <string name="chat_listen_stop">停止朗读</string>
+    <plurals name="chat_worked_summary">
+        <item quantity="other">用时 %1$s · %2$d 步</item>
+    </plurals>
+    <plurals name="chat_steps_only">
+        <item quantity="other">%1$d 步</item>
+    </plurals>
 </resources>

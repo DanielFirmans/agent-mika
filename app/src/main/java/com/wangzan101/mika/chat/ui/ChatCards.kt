@@ -153,9 +153,9 @@ internal fun StatusCard(
         is ExchangeStatus.Queued -> NeedCard(stringResource(R.string.chat_queued), status.why) {
             CardButton(stringResource(R.string.action_cancel_task), onClick = vm::cancel)
         }
-        // 长按整块回答弹菜单;复制、引用的只是回答的字,不带上面的提示。和前台的回话同一种灰块:没有头、没有尾部按钮,短的贴字宽
-        is ExchangeStatus.Done -> Box(Modifier.padding(bottom = ReplyGap)) {
-            AnswerArea(key, status.answer, Modifier.answerSurface()) {
+        // 长按整块回答弹菜单;复制、引用的只是回答的字,不带上面的提示。回答直接排在背景上,下面一排复制、分享、朗读
+        is ExchangeStatus.Done -> Column(Modifier.fillMaxWidth().padding(bottom = ReplyGap)) {
+            AnswerArea(key, status.answer, Modifier.answerPlain()) {
                 Column {
                     status.unverifiedLine?.let { line ->
                         Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -172,6 +172,7 @@ internal fun StatusCard(
                     }
                 }
             }
+            AnswerActions(status.answer, key, vm)
         }
         is ExchangeStatus.Failed -> Column(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -188,8 +189,8 @@ internal fun StatusCard(
                 StatusCopy.STOP_SUMMARIZING, Modifier.padding(start = 2.dp, top = 4.dp), style = MikaType.Caption, color = MikaTheme.colors.ink3,
             )
             status.summary?.let { summary ->
-                Box(Modifier.padding(top = 8.dp)) {
-                    AnswerArea(key, summary, Modifier.answerSurface()) {
+                Column(Modifier.padding(top = 8.dp)) {
+                    AnswerArea(key, summary, Modifier.answerPlain()) {
                         Column {
                             MarkdownText(summary, AnswerText.copy(color = MikaTheme.colors.ink))
                             OutputRefs(summary, conversationId) { item ->
@@ -198,6 +199,7 @@ internal fun StatusCard(
                             }
                         }
                     }
+                    AnswerActions(summary, key, vm)
                 }
             }
             RecoveryActions(runId, recover)
