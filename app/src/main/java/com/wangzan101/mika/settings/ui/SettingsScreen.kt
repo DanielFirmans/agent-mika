@@ -744,8 +744,9 @@ internal fun SettingsContent(
 
         GroupLabel(stringResource(R.string.settings_data))
         GroupCard {
+            com.wangzan101.mika.files.ui.ExternalStorageRow(first = true)
             onOpenMemory?.let {
-                ListRow(MikaIcons.Heart, stringResource(R.string.memory_and_skills), first = true, onClick = it) { RowChevron() }
+                ListRow(MikaIcons.Heart, stringResource(R.string.memory_and_skills), first = false, onClick = it) { RowChevron() }
             }
             ListRow(MikaIcons.Book, stringResource(R.string.obsidian_title), stringResource(R.string.obsidian_settings_sub), first = onOpenMemory == null, onClick = onOpenObsidian) { RowChevron() }
             onOpenBackup?.let {
