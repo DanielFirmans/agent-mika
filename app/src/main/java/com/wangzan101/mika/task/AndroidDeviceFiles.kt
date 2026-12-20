@@ -83,7 +83,9 @@ internal class AndroidDeviceFiles(
 
     override suspend fun search(query: DeviceFileSearchQuery): DeviceFileSearchResult = withContext(Dispatchers.IO) {
         if (useLocal()) return@withContext localSearch(query)
-        val response = callHelper { hub.searchFiles(query.path, query.name, query.extension, query.modifiedAfter ?: -1, query.modifiedBefore ?: -1, query.maxDepth, query.maxEntries, query.timeoutMs) }
+        val after = query.modifiedAfter
+        val before = query.modifiedBefore
+        val response = callHelper { hub.searchFiles(query.path, query.name, query.extension, after ?: -1, before ?: -1, query.maxDepth, query.maxEntries, query.timeoutMs) }
         requireOk(response)
         val paths = response.getStringArrayList("paths") ?: throw failure("helper_error", "Invalid search response from phone helper.")
         val types = response.getIntArray("types")?.takeIf { it.size == paths.size }
@@ -161,7 +163,9 @@ internal class AndroidDeviceFiles(
                 visited++
                 if (visited > q.maxEntries) { truncated = true; reason = "max_entries"; return }
                 val mod = k.lastModified()
-                val timeOk = (q.modifiedAfter == null || mod >= q.modifiedAfter) && (q.modifiedBefore == null || mod <= q.modifiedBefore)
+                val after = q.modifiedAfter
+                val before = q.modifiedBefore
+                val timeOk = (after == null || mod >= after) && (before == null || mod <= before)
                 if ((!k.isDirectory || q.includeDirectories) && timeOk && matches(k.name)) {
                     out.add(DeviceFileEntry(k.name, k.path, k.isDirectory, k.length().takeIf { !k.isDirectory }, mod.takeIf { it > 0 }))
                 }

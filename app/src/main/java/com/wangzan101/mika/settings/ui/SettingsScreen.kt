@@ -47,6 +47,7 @@ import com.wangzan101.mika.i18n.trPlural
 import com.wangzan101.mika.record.RunStore
 import com.wangzan101.mika.settings.AccessibilityState
 import com.wangzan101.mika.settings.FeatureFlags
+import com.wangzan101.mika.settings.ui.GitHubSignInRow
 import com.wangzan101.mika.settings.NetProxyStore
 import com.wangzan101.mika.settings.Prerequisites
 import com.wangzan101.mika.settings.Problem
@@ -202,6 +203,7 @@ fun SettingsScreen(
     val onProblem: (Problem) -> Unit = { p -> StatusCopy.directFix(p)?.let(::fix) ?: run { explaining = p } }
 
     val context = LocalContext.current
+    val githubStore = remember { com.wangzan101.mika.settings.GitHubStore(java.io.File(context.filesDir, "settings")) }
     val recommendedTasks = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).recommendedTasks }
     val savedChecklists = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).savedChecklists }
     val workflows = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).workflows }
@@ -686,7 +688,8 @@ internal fun SettingsContent(
 
         GroupLabel(stringResource(R.string.settings_capabilities))
         GroupCard {
-            ListRow(MikaIcons.Phone, stringResource(R.string.settings_phone_ops), first = true, onClick = onOpenPhoneOps) {
+            com.wangzan101.mika.settings.ui.GitHubSignInRow(store = githubStore, first = true)
+            ListRow(MikaIcons.Phone, stringResource(R.string.settings_phone_ops), onClick = onOpenPhoneOps) {
                 PhoneOpsPill(status)
                 RowChevron()
             }
