@@ -371,6 +371,7 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
 
     /** 对话记录:整个进程一份,任务服务、聊天界面、结果卡片的按钮共用。 */
     val conversations: ConversationStore by lazy {
+        com.wangzan101.mika.core.learn.memory.MemoryProfileScope.bind { focusProfiles.activeId.value }
         ConversationStore(this).apply { bindActiveFocusProvider { focusProfiles.activeId.value } }
     }
 

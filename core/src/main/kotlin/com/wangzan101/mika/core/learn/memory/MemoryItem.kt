@@ -38,4 +38,6 @@ data class MemoryItem(
     val lastUsedAt: Long? = null,
     val useCount: Int = 0,
     val replaces: String? = null,
+    /** Focus profile this memory belongs to; null = general (always in scope). See [MemoryProfileScope]. */
+    val profileId: String? = null,
 )
