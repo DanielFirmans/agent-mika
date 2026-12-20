@@ -1,5 +1,8 @@
-package com.wangzan101.mika.game
+package com.wangzan101.mika.game.ui
 
+import com.wangzan101.mika.game.Chess
+import com.wangzan101.mika.game.ChessGame
+import com.wangzan101.mika.game.ChessStore
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
