@@ -29,7 +29,7 @@ object GitHubAuth {
         .build()
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
-    private val _state = MutableStateFlow(State.Idle)
+    private val _state = MutableStateFlow<State>(State.Idle)
     val state: kotlinx.coroutines.flow.StateFlow<State> = _state.asStateFlow()
 
     private var storeDir: File? = null
