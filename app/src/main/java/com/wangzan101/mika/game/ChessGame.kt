@@ -20,7 +20,7 @@ data class ChessEntry(
 )
 
 @Serializable
-private data class ChessSave(
+internal data class ChessSave(
     val talk: Boolean = true,
     val line: String = "",
     val current: String = "",
@@ -30,8 +30,8 @@ private data class ChessSave(
 /** Persists chess games to a private JSON file. */
 class ChessStore(private val file: File) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true }
-    fun read(): ChessSave = runCatching { json.decodeFromString<ChessSave>(file.readText()) }.getOrNull() ?: ChessSave()
-    fun write(save: ChessSave) = runCatching { file.writeText(json.encodeToString(save)) }
+    internal fun read(): ChessSave = runCatching { json.decodeFromString<ChessSave>(file.readText()) }.getOrNull() ?: ChessSave()
+    internal fun write(save: ChessSave) = runCatching { file.writeText(json.encodeToString(save)) }
 }
 
 /**

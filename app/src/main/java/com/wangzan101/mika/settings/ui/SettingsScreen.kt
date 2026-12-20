@@ -364,6 +364,7 @@ fun SettingsScreen(
             onOpenLocalAi = onOpenLocalAi,
             onOpenObsidian = onOpenObsidian,
             onOpenDownloads = onOpenDownloads,
+            onOpenChess = onOpenChess,
             autoArchiveDays = autoArchiveDays,
             onOpenAutoArchive = { editingAutoArchive = true },
             onOpenMemory = onOpenMemory,
@@ -651,6 +652,7 @@ internal fun SettingsContent(
     onOpenLocalAi: () -> Unit = {},
     onOpenObsidian: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
+    onOpenChess: () -> Unit = {},
     /** 自动归档:多久没有新消息的对话自动归档;0 表示关闭。 */
     autoArchiveDays: Int = 0,
     onOpenAutoArchive: () -> Unit = {},
