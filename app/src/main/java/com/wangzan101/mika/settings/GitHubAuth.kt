@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
@@ -105,22 +106,22 @@ object GitHubAuth {
 
     @Serializable
     private data class DeviceCodeResponse(
-        val device_code: String? = null,
-        val user_code: String? = null,
-        val verification_uri: String? = null,
-        val expires_in: Long = 0,
+        @SerialName("device_code") val deviceCode: String? = null,
+        @SerialName("user_code") val userCode: String? = null,
+        @SerialName("verification_uri") val url: String? = null,
+        @SerialName("expires_in") val expiresIn: Long = 0,
         val interval: Int = 5,
         val error: String? = null,
-        val error_description: String? = null,
+        @SerialName("error_description") val errorDescription: String? = null,
     )
 
     @Serializable
     private data class TokenResponse(
-        val access_token: String? = null,
-        val token_type: String? = null,
+        @SerialName("access_token") val accessToken: String? = null,
+        @SerialName("token_type") val tokenType: String? = null,
         val scope: String? = null,
         val error: String? = null,
-        val error_description: String? = null,
+        @SerialName("error_description") val errorDescription: String? = null,
     )
 
     @Serializable
@@ -128,7 +129,7 @@ object GitHubAuth {
         val login: String? = null,
         val name: String? = null,
         val email: String? = null,
-        val avatar_url: String? = null,
+        @SerialName("avatar_url") val avatarUrl: String? = null,
     )
 
     private fun getUser(token: String): GitHubUser? = try {

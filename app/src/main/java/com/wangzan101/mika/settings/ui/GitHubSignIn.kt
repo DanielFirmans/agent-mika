@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.CircularProgressIndicator
@@ -52,8 +53,8 @@ fun GitHubSignInRow(store: GitHubStore, first: Boolean = false, onDone: () -> Un
         first = first,
         onClick = { dialog = true },
     ) {
-        if (signedIn) {
-            RowValue("@${account.login}")
+        account?.let { acc ->
+            RowValue("@${acc.login}")
             RowChevron()
         }
     }
@@ -89,7 +90,7 @@ private fun GitHubSignInDialog(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             TextButton(
-                                onClick = { scope.launch { auth.signIn() } },
+                                onClick = { scope.launch { GitHubAuth.signIn() } },
                                 modifier = fillMaxWidth(),
                             ) { Text(stringResource(R.string.github_sign_in)) }
                             TextButton(onClick = onDismissRequest) { Text(stringResource(R.string.github_cancel)) }
@@ -111,7 +112,7 @@ private fun GitHubSignInDialog(
                             modifier = fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            TextButton(onClick = { auth.cancel(); onDismissRequest() }) { Text(stringResource(R.string.github_cancel)) }
+                            TextButton(onClick = { GitHubAuth.cancel(); onDismissRequest() }) { Text(stringResource(R.string.github_cancel)) }
                         }
                     }
                     is GitHubAuth.State.Working -> {
@@ -132,7 +133,7 @@ private fun GitHubSignInDialog(
                     is GitHubAuth.State.Failed -> {
                         Text(text = stringResource(R.string.github_failed, state.message))
                         Row(modifier = fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { scope.launch { auth.signIn() } }) { Text(stringResource(R.string.github_retry)) }
+                            TextButton(onClick = { scope.launch { GitHubAuth.signIn() } }) { Text(stringResource(R.string.github_retry)) }
                             TextButton(onClick = onDismissRequest) { Text(stringResource(R.string.github_cancel)) }
                         }
                     }
