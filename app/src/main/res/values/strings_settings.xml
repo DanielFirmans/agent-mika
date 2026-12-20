@@ -344,4 +344,6 @@
     <string name="github_copied">URL copied</string>
     <string name="settings_chess">Chess</string>
     <string name="settings_chess_sub">Play a game against Mika’s engine</string>
+    <string name="settings_pong">Ping-pong</string>
+    <string name="settings_pong_sub">Rally the ball against Mika</string>
 </resources>

@@ -160,6 +160,7 @@ fun SettingsScreen(
     onOpenObsidian: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
     onOpenChess: () -> Unit = {},
+    onOpenPong: () -> Unit = {},
 ) {
     val configs by store.configs.collectAsState()
     val roles by store.roles.collectAsState()
@@ -365,6 +366,7 @@ fun SettingsScreen(
             onOpenObsidian = onOpenObsidian,
             onOpenDownloads = onOpenDownloads,
             onOpenChess = onOpenChess,
+            onOpenPong = onOpenPong,
             autoArchiveDays = autoArchiveDays,
             onOpenAutoArchive = { editingAutoArchive = true },
             onOpenMemory = onOpenMemory,
@@ -653,6 +655,7 @@ internal fun SettingsContent(
     onOpenObsidian: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
     onOpenChess: () -> Unit = {},
+    onOpenPong: () -> Unit = {},
     /** 自动归档:多久没有新消息的对话自动归档;0 表示关闭。 */
     autoArchiveDays: Int = 0,
     onOpenAutoArchive: () -> Unit = {},
@@ -710,6 +713,7 @@ internal fun SettingsContent(
             // 小应用目录的仓库（设计稿 §12.3），默认空
             com.wangzan101.mika.miniapp.ui.MiniAppRepoRow()
             ListRow(MikaIcons.Gamepad, stringResource(R.string.settings_chess), stringResource(R.string.settings_chess_sub), onClick = onOpenChess) { RowChevron() }
+            ListRow(MikaIcons.Gamepad, stringResource(R.string.settings_pong), stringResource(R.string.settings_pong_sub), onClick = onOpenPong) { RowChevron() }
         }
 
         GroupLabel(stringResource(R.string.settings_preferences))
