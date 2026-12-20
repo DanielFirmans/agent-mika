@@ -20,6 +20,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.layout.Column
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -39,6 +41,7 @@ import com.wangzan101.mika.ui.theme.MikaType
 @Composable
 fun GitHubSignInRow(store: GitHubStore, first: Boolean = false, onDone: () -> Unit = {}) {
     val context = LocalContext.current
+    GitHubAuth.bind(store.dir)
     var dialog by remember { mutableStateOf(false) }
     val account by remember(store) { mutableStateOf(store.account) }
     val signedIn = account != null
@@ -67,16 +70,15 @@ private fun GitHubSignInDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val auth = remember { GitHubAuth().also { it.bind(store.dir) } }
-    val state by auth.state.collectAsState()
+    val state by GitHubAuth.state.collectAsState()
     val account by remember(store) { mutableStateOf(store.account) }
 
     MikaDialog(
         onDismissRequest = onDismissRequest,
         title = { Text(text = stringResource(R.string.github_title)) },
         text = {
-            androidx.compose.foundation.layout.Column(
-                modifier = androidx.compose.foundation.layout.widthIn(max = 280.dp),
+            Column(
+                modifier = Modifier.widthIn(max = 280.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 when (state) {
