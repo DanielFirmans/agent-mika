@@ -1,11 +1,11 @@
 package com.wangzan101.mika.settings
 
-import androidx.compose.runtime.MutableStateFlow
-import androidx.compose.runtime.asStateFlow
-import androidx.compose.runtime.mutableStateFlowOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.mutableStateFlowOf
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -17,7 +17,7 @@ import java.io.IOException
 
 /** Masuk ke GitHub dengan device code (seperti `gh auth login --web`), tanpa klien OAuth rahasia. */
 object GitHubAuth {
-    /** GitHub CLI's public client id: token untuk gh, tidak disimpan selamanya di sini selain di store. */
+    /** GitHub CLI's public client id: token untuk gh, disimpan di GitHubStore milik aplikasi. */
     private const val CLIENT_ID = "178c6fc778ccc68e1d6a"
     private const val SCOPES = "repo read:org gist workflow"
     private const val POLL_URL = "https://github.com/login/oauth/access_token"
@@ -51,7 +51,7 @@ object GitHubAuth {
     suspend fun signIn() = withContext(Dispatchers.IO) {
         try {
             val dir = storeDir ?: throw IOException("GitHub store belum siap")
-            val dc = post(DEVICE_URL, mapOf("client_id" to CLIENT_ID, "scope" to SCOPES))
+            val dc = postDeviceCode(DEVICE_URL, mapOf("client_id" to CLIENT_ID, "scope" to SCOPES))
                 ?: throw IOException("GitHub tidak memberikan kode perangkat")
             val deviceCode = dc.deviceCode ?: throw IOException(dc.errorDescription ?: "Kode perangkat kosong")
             _state.value = State.Code(dc.userCode, dc.url, dc.expiresIn)
@@ -89,22 +89,20 @@ object GitHubAuth {
         }
     }
 
-    private fun post(url: String, form: Map<String, String>): okhttp3.Response? = try {
+    private fun postRaw(url: String, form: Map<String, String>): okhttp3.Response? = try {
         val body = FormBody.Builder().run { for ((k, v) in form) add(k, v); build() }
         val request = Request.Builder().url(url).post(body).header("Accept", "application/json").build()
         http.newCall(request).execute()
     } catch (_: Exception) { null }
 
-    private fun postJson(url: String, form: Map<String, String>): Any? {
-        val response = post(url, form) ?: return null
-        return runCatching { response.use { json.decodeFromString(it.body!!.string()) } }.getOrNull()
+    private inline fun <reified T> postJson(url: String, form: Map<String, String>): T? {
+        val response = postRaw(url, form) ?: return null
+        return runCatching { response.use { json.decodeFromString<T>(it.body!!.string()) } }.getOrNull()
     }
 
-    private fun post(url: String, form: Map<String, String>): DeviceCodeResponse? =
-        postJson(url, form) as? DeviceCodeResponse
+    private fun postDeviceCode(url: String, form: Map<String, String>): DeviceCodeResponse? = postJson(url, form)
 
-    private fun postToken(url: String, form: Map<String, String>): TokenResponse? =
-        postJson(url, form) as? TokenResponse
+    private fun postToken(url: String, form: Map<String, String>): TokenResponse? = postJson(url, form)
 
     @Serializable
     private data class DeviceCodeResponse(
