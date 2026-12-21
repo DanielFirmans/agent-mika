@@ -394,6 +394,11 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
     /** 项目定义:整个进程一份。 */
     val projects: ProjectStore by lazy { ProjectStore(this) }
 
+    /** GitHub 登录(设置里的设备码流程):设置页和沙箱环境共用这一份,退出登录后令牌立刻不再下发。 */
+    val github: com.wangzan101.mika.settings.GitHubStore by lazy {
+        com.wangzan101.mika.settings.GitHubStore(java.io.File(filesDir, "settings"))
+    }
+
     /** 项目级环境变量(加密):项目工作区里跑的命令都带上。 */
     val projectEnv: ProjectEnvStore by lazy {
         ProjectEnvStore(
@@ -402,9 +407,15 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
         )
     }
 
-    /** 沙箱工作区 [wire] 自带的环境变量:项目工作区给项目的,对话自己的工作区没有。 */
-    fun workspaceEnv(wire: String): Map<String, String> =
-        (WorkspaceKey.parse(wire) as? WorkspaceKey.Project)?.let { projectEnv.get(it.id) }.orEmpty()
+    /**
+     * 沙箱工作区 [wire] 自带的环境变量:项目工作区给项目的,对话自己的工作区没有;
+     * 登录了 GitHub 时再给沙箱里的 git / curl 用的令牌(GH_TOKEN 和 GITHUB_TOKEN),项目自己配了同名的以项目的为准。
+     */
+    fun workspaceEnv(wire: String): Map<String, String> {
+        val project = (WorkspaceKey.parse(wire) as? WorkspaceKey.Project)?.let { projectEnv.get(it.id) }.orEmpty()
+        val token = github.account?.token ?: return project
+        return mapOf("GH_TOKEN" to token, "GITHUB_TOKEN" to token) + project
+    }
 
     /** 对话编号到工作区的解析器(不依赖 [chat] 避免循环 lazy)。 */
     val workspaceResolver: WorkspaceResolver by lazy { WorkspaceResolver(conversations, projects) }

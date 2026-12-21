@@ -692,7 +692,7 @@ internal fun SettingsContent(
         }
 
         val ghContext = LocalContext.current
-        val githubStore = remember { com.wangzan101.mika.settings.GitHubStore(java.io.File(ghContext.filesDir, "settings")) }
+        val githubStore = remember(ghContext) { (ghContext.applicationContext as com.wangzan101.mika.MikaApp).github }
         GroupLabel(stringResource(R.string.settings_capabilities))
         GroupCard {
             com.wangzan101.mika.settings.ui.GitHubSignInRow(store = githubStore, first = true)
