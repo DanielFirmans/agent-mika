@@ -120,8 +120,9 @@ private fun Thinking(reduceMotion: Boolean) {
             Text(stringResource(R.string.desk_thinking) + ".".repeat(dots), style = MikaType.Caption, color = c.ink3, maxLines = 1)
         }
         if (onPlay != null) {
+            val nickname = rememberAssistantNickname()
             Text(
-                "Play with Mika while you wait ›",
+                "Play with $nickname while you wait ›",
                 style = MikaType.Caption,
                 color = c.ink3,
                 modifier = Modifier
