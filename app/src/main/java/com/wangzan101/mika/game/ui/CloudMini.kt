@@ -1,10 +1,34 @@
 package com.wangzan101.mika.game.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.wangzan101.mika.MikaApp
+import com.wangzan101.mika.ui.theme.MikaTheme
 import kotlin.math.roundToInt
 
 internal const val CW = 748f
@@ -110,5 +134,31 @@ internal fun DrawScope.drawIconCloud(
             }
             CloudMood.Drowsy -> r(ex + dx, top + eh * 0.55f, ex + dx + ew, top + eh, eye)
         }
+    }
+}
+
+/** Banner matching cl0udly's game room: shown while any Mika task is actively running. */
+@Composable
+internal fun RunningTaskBanner(onBackToChat: () -> Unit) {
+    val context = LocalContext.current
+    val app = context.applicationContext as? MikaApp ?: return
+    val runs by app.taskState.runs.collectAsState()
+    if (runs.isEmpty()) return
+    val c = MikaTheme.colors
+    Row(
+        Modifier
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(c.surface)
+            .border(1.dp, c.hair, RoundedCornerShape(14.dp))
+            .clickable(onClick = onBackToChat)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 1.8.dp, color = c.ink)
+        Spacer(Modifier.width(10.dp))
+        Text("Your task is running", fontSize = 14.sp, color = c.ink3, modifier = Modifier.weight(1f))
+        Text("Back to chat", fontSize = 14.sp, color = c.ink, fontWeight = FontWeight.Medium)
     }
 }

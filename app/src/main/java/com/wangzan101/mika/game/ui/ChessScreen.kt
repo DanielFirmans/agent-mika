@@ -177,6 +177,7 @@ fun ChessScreen(onBack: () -> Unit) {
                     else onBack()
                 },
             )
+            RunningTaskBanner(onBackToChat = onBack)
             PlayerStrip(you = false)
             Box(Modifier.fillMaxWidth()) { Board(context) }
             PlayerStrip(you = true)
