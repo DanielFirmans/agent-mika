@@ -7,12 +7,16 @@ import com.wangzan101.mika.chat.ConversationStore
 import com.wangzan101.mika.core.action.ConfirmChoice
 import com.wangzan101.mika.core.agent.FailKind
 import com.wangzan101.mika.core.agent.TaskState
+import com.wangzan101.mika.core.agent.Turn
 import com.wangzan101.mika.core.run.RunInbox
+import com.wangzan101.mika.core.run.record.Redactor
+import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.tool.HandBack
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.opencode.OpenCodeApi
 import com.wangzan101.mika.opencode.OpenCodeQuestion
 import com.wangzan101.mika.opencode.OpenCodeSession
+import com.wangzan101.mika.record.RunStore
 import com.wangzan101.mika.settings.ExecutionEngine
 import com.wangzan101.mika.settings.FeatureFlags
 import kotlinx.coroutines.CompletableDeferred
@@ -48,7 +52,7 @@ private fun JsonObject.strOrNull(k: String): String? =
  * 不经 Mika 自己的智能体:没有手机、工具和记忆,活儿都在沙箱里由 OpenCode 干。运行记录里只有状态和回答,
  * 没有 Mika 那套步骤事件——「查看过程」对这种运行是空的。
  */
-internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly): TaskState {
+internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Turn>): TaskState {
     val app = service.application as? MikaApp
         ?: return TaskState.Failed(tr(R.string.opencode_server_failed), FailKind.Environment)
     val oc = app.openCode
@@ -63,10 +67,22 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly): TaskState {
     val dir = "/workspaces/${wsDir.name}"
 
     // 会话:这个对话记着的那个接着用(多轮的历史在 server 那边);没有就新起一个
+    val hadSession = oc.sessions.get(conversationId) != null
     val session = oc.sessions.get(conversationId)?.let { OpenCodeSession(it, "", dir) }
         ?: api.createSession(dir, title = shownGoal.take(80))
         ?: return TaskState.Failed(tr(R.string.opencode_server_failed), FailKind.Environment)
     oc.sessions.put(conversationId, session.id)
+
+    // 运行记录:「查看过程」有着落,这次 OpenCode 运行也留下可审计的历史
+    val handle = if (ConversationStore.shared(service).isGhost(conversationId)) null
+        else withContext(Dispatchers.IO) { runCatching { RunStore(service).open(shownGoal) }.getOrNull() }
+    handle?.let {
+        runState._runId.value = it.runId
+        service.rememberRecord(this, it.runId)
+        val modelLabel = listOfNotNull(oc.settings.modelProvider, oc.settings.modelId).joinToString("/").ifEmpty { "opencode" }
+        it.event(RunEvent.TaskStarted(System.currentTimeMillis(), Redactor.text(shownGoal), modelLabel))
+        it.event(RunEvent.State(System.currentTimeMillis(), "opencode_session", session.id))
+    }
 
     val side = a.side
     val stateFlow = MutableStateFlow<TaskState>(TaskState.Running(1, ""))
@@ -176,41 +192,81 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly): TaskState {
         }
     }
 
-    // 发目标;setelan model 引擎填了就用它,没填跟随 server 自己的默认
+    // 发目标;新会话先把 Mika 这边的近期对话带上(两向同步的一半:Mika 的历史接着 OpenCode 聊)
     val modelProvider = oc.settings.modelProvider
     val modelId = oc.settings.modelId
-    val send = runCatching { api.promptAsync(session.id, dir, api.textParts(shownGoal), modelProvider, modelId) }
-    if (send.isFailure) {
+    val promptText = if (!hadSession) seedFromTurns(priorTurns, shownGoal) else shownGoal
+    val send = runCatching { api.promptAsync(session.id, dir, api.textParts(promptText), modelProvider, modelId) }
+
+    val result: TaskState = if (send.isFailure) {
         eventsJob.cancel()
         collectJob.cancel()
-        return TaskState.Failed(tr(R.string.task_error, send.exceptionOrNull()?.message ?: "?"), FailKind.Model)
-    }
-    prompted.set(true)
-
-    // 等收尾;期间把插进来的话也发给会话(接着这个会话聊)
-    val deadline = System.currentTimeMillis() + OPENCODE_RUN_TIMEOUT_MS
-    while (!finished.isCompleted && System.currentTimeMillis() < deadline && !inbox.wasCancelled) {
-        delay(500)
-        val steers = inbox.takeSteers()
-        if (steers.isNotEmpty()) {
-            runCatching { steers.forEach { api.promptAsync(session.id, dir, api.textParts(it.text), modelProvider, modelId) } }
+        TaskState.Failed(tr(R.string.task_error, send.exceptionOrNull()?.message ?: "?"), FailKind.Model)
+    } else {
+        prompted.set(true)
+        // 等收尾;期间把插进来的话也发给会话(接着这个会话聊)
+        val deadline = System.currentTimeMillis() + OPENCODE_RUN_TIMEOUT_MS
+        while (!finished.isCompleted && System.currentTimeMillis() < deadline && !inbox.wasCancelled) {
+            delay(500)
+            val steers = inbox.takeSteers()
+            if (steers.isNotEmpty()) {
+                runCatching { steers.forEach { api.promptAsync(session.id, dir, api.textParts(it.text), modelProvider, modelId) } }
+            }
+        }
+        val timedOut = !finished.isCompleted && !inbox.wasCancelled
+        eventsJob.cancel()
+        collectJob.cancel()
+        if (inbox.wasCancelled || timedOut || failure.get() != null) {
+            runCatching { api.abort(session.id, dir) }
+        }
+        when {
+            inbox.wasCancelled -> TaskState.Cancelled
+            timedOut -> TaskState.Failed(tr(R.string.opencode_timeout), FailKind.TimeLimit)
+            failure.get() != null -> TaskState.Failed(tr(R.string.task_error, failure.get() ?: "?"), FailKind.Model)
+            else -> {
+                val text = api.lastAssistantText(session.id, dir)
+                if (text != null) TaskState.Succeeded(text, verified = false, reviewed = false)
+                else TaskState.Failed(tr(R.string.task_error, "no answer"), FailKind.Model)
+            }
         }
     }
-    val timedOut = !finished.isCompleted && !inbox.wasCancelled
-    eventsJob.cancel()
-    collectJob.cancel()
-    if (inbox.wasCancelled || timedOut || failure.get() != null) {
-        runCatching { api.abort(session.id, dir) }
-    }
 
-    return when {
-        inbox.wasCancelled -> TaskState.Cancelled
-        timedOut -> TaskState.Failed(tr(R.string.opencode_timeout), FailKind.TimeLimit)
-        failure.get() != null -> TaskState.Failed(tr(R.string.task_error, failure.get() ?: "?"), FailKind.Model)
-        else -> {
-            val text = api.lastAssistantText(session.id, dir)
-            if (text != null) TaskState.Succeeded(text, verified = false, reviewed = false)
-            else TaskState.Failed(tr(R.string.task_error, "no answer"), FailKind.Model)
+    // 运行记录收尾:结局记一笔,队列排空再关
+    handle?.let { h ->
+        val now = System.currentTimeMillis()
+        when (result) {
+            is TaskState.Succeeded -> h.event(
+                RunEvent.ModelReply(now, 1, RunEvent.clip(Redactor.text(result.answer)), null, null,
+                    null, null, null, repliedAtMs = now),
+            )
+            is TaskState.Failed -> h.event(RunEvent.State(now, "opencode_error", Redactor.text(result.reason)))
+            TaskState.Cancelled -> h.event(RunEvent.State(now, "opencode_cancelled", ""))
+            else -> Unit
         }
+        h.close()
     }
+    return result
 }
+
+/**
+ * 新起的 OpenCode 会话头一次提问时,把 Mika 这个对话最近的几轮(谁说了什么、Mika 答成什么样)摘要带上,
+ * 再接新要求——OpenCode 的 agent 因此知道之前在这边聊过什么。旧会话不带(它自己有历史)。
+ */
+private fun seedFromTurns(priorTurns: List<Turn>, goal: String): String {
+    val recent = priorTurns.filter { it.userText.isNotBlank() }.takeLast(SEED_TURNS)
+    if (recent.isEmpty()) return goal
+    val sb = StringBuilder()
+    sb.append("[Context: the previous Mika conversation, for reference]\n")
+    recent.forEachIndexed { i, t ->
+        sb.append(i + 1).append(". user: ").append(t.userText.take(300).replace('\n', ' ')).append('\n')
+        val outcome = t.outcome.trim()
+        if (outcome.isNotEmpty()) {
+            sb.append("   mika: ").append(outcome.take(500).replace('\n', ' ')).append('\n')
+        }
+    }
+    sb.append("\n[New request]\n").append(goal)
+    return sb.toString()
+}
+
+/** 种子上下文里最多带几轮、每轮截多长:够 agent 知道来龙去脉,又不把首条提问撑爆。 */
+private const val SEED_TURNS = 8
