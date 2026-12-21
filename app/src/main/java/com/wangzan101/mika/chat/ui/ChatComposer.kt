@@ -257,6 +257,14 @@ internal fun Composer(
                 else stringResource(R.string.voice_listening)
                 VoiceFloat(vh, vState, title, backdrop, reduceMotion)
             }
+            SlashCommandPopup(
+                text = text,
+                onPick = { cmd ->
+                    val next = if (cmd.immediate && cmd.argsHint.isEmpty()) "/${cmd.name}" else "/${cmd.name} "
+                    fieldValue = TextFieldValue(next, TextRange(next.length))
+                    onText(next)
+                },
+            )
             Box(Modifier.fillMaxWidth()) {
             val composerShape = RoundedCornerShape(22.dp)
             val cardBorder = if (fieldFocused) Color(0xFF4C5B8F) else c.edge

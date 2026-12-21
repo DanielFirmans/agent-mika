@@ -91,6 +91,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.wangzan101.mika.chat.ui.rememberAssistantNickname
 import com.wangzan101.mika.game.Chess
 import com.wangzan101.mika.game.ChessEntry
 import com.wangzan101.mika.game.ChessGame
@@ -441,6 +442,7 @@ private fun PromoPicker(context: Context, black: Boolean, onPick: (Int) -> Unit,
 private fun PlayerStrip(you: Boolean) {
     val c = MikaTheme.colors
     val context = LocalContext.current
+    val nickname = rememberAssistantNickname()
     ChessGame.version
     val line = ChessGame.line
     var said by remember { mutableStateOf("") }
@@ -483,7 +485,7 @@ private fun PlayerStrip(you: Boolean) {
                         ChessGame.twoPlayer && you -> "Player 1"
                         ChessGame.twoPlayer -> "Player 2"
                         you -> "You"
-                        else -> "Mika"
+                        else -> nickname
                     },
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -783,6 +785,7 @@ private fun HistoryPage(context: Context, onClose: () -> Unit, onNew: () -> Unit
 @Composable
 private fun HistoryRow(context: Context, g: ChessEntry, now: Boolean, onOpen: () -> Unit, onDelete: () -> Unit) {
     val c = MikaTheme.colors
+    val nickname = rememberAssistantNickname()
     var sure by remember { mutableStateOf(false) }
     LaunchedEffect(sure) { if (sure) { delay(3000); sure = false } }
     val board = remember(g.id, g.moves.size) {
@@ -796,7 +799,10 @@ private fun HistoryRow(context: Context, g: ChessEntry, now: Boolean, onOpen: ()
         Canvas(Modifier.size(64.dp).clip(RoundedCornerShape(8.dp))) { drawMiniBoard(context, board, g.black) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("Mika, ${LEVELS[(g.level - 1).coerceIn(0, 4)].first.lowercase()}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.ink, maxLines = 1)
+            Text(
+                if (g.twoPlayer) "Friend (1v1)" else "$nickname, ${LEVELS[(g.level - 1).coerceIn(0, 4)].first.lowercase()}",
+                fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.ink, maxLines = 1,
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val (word, color) = when (g.result) {
                     "win" -> "Victory" to c.ok
@@ -848,6 +854,7 @@ private fun DrawScope.drawMiniBoard(context: Context, board: IntArray, flip: Boo
 @Composable
 private fun NewGamePage(context: Context, onClose: () -> Unit, onDone: () -> Unit) {
     val c = MikaTheme.colors
+    val nickname = rememberAssistantNickname()
     var side by remember { mutableStateOf(if (ChessGame.youBlack) "black" else "white") }
     var twoPlayer by remember { mutableStateOf(ChessGame.twoPlayer) }
     var level by remember { mutableIntStateOf(ChessGame.level) }
@@ -867,13 +874,16 @@ private fun NewGamePage(context: Context, onClose: () -> Unit, onDone: () -> Uni
             }
 
             SectionLabel("Rival")
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ChoiceCard("Mika", "Built-in engine, answers at once", !twoPlayer, Modifier.weight(1f), { twoPlayer = false }) {
+            Row(
+                Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ChoiceCard(nickname, "Built-in engine, fast", !twoPlayer, Modifier.weight(1f).fillMaxHeight(), { twoPlayer = false }) {
                     Canvas(Modifier.size(width = 34.dp, height = 20.dp)) {
                         drawIconCloud(0f, 0f, size.width, CloudMood.Happy, 0f, 0f, CLOUD_INK, outline = if (c.isDark) null else CLOUD_INK)
                     }
                 }
-                ChoiceCard("Friend (1v1)", "Pass & play on this phone", twoPlayer, Modifier.weight(1f), { twoPlayer = true }) {
+                ChoiceCard("Friend (1v1)", "Pass & play on phone", twoPlayer, Modifier.weight(1f).fillMaxHeight(), { twoPlayer = true }) {
                     Icon(MikaIcons.Person, contentDescription = null, tint = c.ink, modifier = Modifier.size(24.dp))
                 }
             }
@@ -946,7 +956,7 @@ private fun NewGamePage(context: Context, onClose: () -> Unit, onDone: () -> Uni
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text("Talk during the game", fontSize = 15.sp, color = c.ink)
-                        Text("Mika comments on your moves. You can turn it off during the game too.", fontSize = 12.sp, color = c.ink3, lineHeight = 16.sp)
+                        Text("$nickname comments on your moves. You can turn it off during the game too.", fontSize = 12.sp, color = c.ink3, lineHeight = 16.sp)
                     }
                     Spacer(Modifier.width(10.dp))
                     MikaSwitch(checked = talk, onCheckedChange = { talk = it })

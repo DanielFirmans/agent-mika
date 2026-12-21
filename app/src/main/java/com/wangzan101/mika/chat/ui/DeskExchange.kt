@@ -87,10 +87,17 @@ private fun DeskReply(ex: Exchange, key: String, conversationId: String?, reduce
                 style = MikaType.Micro, color = c.ink3, maxLines = 1,
             )
         }
+        val (cleanText, quiz) = remember(text, working) {
+            if (!working && text.contains("[LEARN_QUIZ]", ignoreCase = true)) extractLearnQuiz(text)
+            else text to null
+        }
         when {
             text.isNotBlank() && working -> MarkdownText(text, AnswerText.copy(color = c.ink), Modifier.answerPlain(), streaming = true)
-            text.isNotBlank() -> AnswerArea(key, text, Modifier.answerPlain()) { MarkdownText(text, AnswerText.copy(color = c.ink)) }
-            working -> Thinking(reduceMotion)
+            cleanText.isNotBlank() -> AnswerArea(key, cleanText, Modifier.answerPlain()) { MarkdownText(cleanText, AnswerText.copy(color = c.ink)) }
+            quiz == null && working -> Thinking(reduceMotion)
+        }
+        if (quiz != null) {
+            LearnQuizCard(quiz, Modifier.padding(top = 8.dp))
         }
         if (!working && remember(text) { outputRefsParsed(text).hasAttachments }) Box(Modifier.padding(top = 6.dp)) {
             val owner = ex.deskRef ?: conversationId

@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.wangzan101.mika.chat.ui.rememberAssistantNickname
 import com.wangzan101.mika.game.ChessGame
 import com.wangzan101.mika.game.ChessStore
 import com.wangzan101.mika.ui.theme.MikaIcons
@@ -78,6 +79,7 @@ fun GameRoomScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val c = MikaTheme.colors
+    val nickname = rememberAssistantNickname()
     remember(context) {
         ChessGame.start(scope, ChessStore(File(context.filesDir, "chess-game.json")))
         0
@@ -166,9 +168,10 @@ fun GameRoomScreen(
                 Column(Modifier.padding(horizontal = 4.dp)) {
                     Text("Chess", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
                     val sub = if (ChessGame.hasGame) {
-                        "Mika, ${chessLevelName(ChessGame.level).lowercase()}, ${(ChessGame.moves.size + 1) / 2} moves"
+                        if (ChessGame.twoPlayer) "Friend (1v1), ${(ChessGame.moves.size + 1) / 2} moves"
+                        else "$nickname, ${chessLevelName(ChessGame.level).lowercase()}, ${(ChessGame.moves.size + 1) / 2} moves"
                     } else {
-                        "Play against Mika's built-in engine"
+                        "Play against $nickname or a friend"
                     }
                     Text(sub, fontSize = 13.sp, color = c.ink3, maxLines = 1)
                 }
@@ -234,7 +237,7 @@ fun GameRoomScreen(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Ping-pong", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.ink)
-                    Text("Rally the ball against Mika", fontSize = 12.sp, color = c.ink3, maxLines = 1)
+                    Text("Rally against $nickname or 1v1", fontSize = 12.sp, color = c.ink3, maxLines = 1)
                 }
                 Icon(MikaIcons.Chevron, contentDescription = null, tint = c.ink3, modifier = Modifier.size(16.dp))
             }
