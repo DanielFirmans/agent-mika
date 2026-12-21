@@ -2,6 +2,7 @@ package com.wangzan101.mika.chat.ui
 
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,8 +15,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -102,14 +105,31 @@ private fun DeskReply(ex: Exchange, key: String, conversationId: String?, reduce
     }
 }
 
+/** Optional callback provided by the host to open the waiting mini-game (Chess). */
+val LocalPlayWhileWaiting = staticCompositionLocalOf<(() -> Unit)?> { null }
+
 /** 还没开口:小云抬眼看着上面飘起的想法泡泡,旁边「在想」后面的点依次变多。 */
 @Composable
 private fun Thinking(reduceMotion: Boolean) {
     val c = MikaTheme.colors
     val dots = if (reduceMotion) 1 else rememberThinkingFrame(420, enabled = true).value % 4
-    Row(Modifier.answerSurface(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ThinkingGlyph(reduceMotion, Modifier.size(width = 30.dp, height = 22.dp))
-        Text(stringResource(R.string.desk_thinking) + ".".repeat(dots), style = MikaType.Caption, color = c.ink3, maxLines = 1)
+    val onPlay = LocalPlayWhileWaiting.current
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.answerSurface(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ThinkingGlyph(reduceMotion, Modifier.size(width = 30.dp, height = 22.dp))
+            Text(stringResource(R.string.desk_thinking) + ".".repeat(dots), style = MikaType.Caption, color = c.ink3, maxLines = 1)
+        }
+        if (onPlay != null) {
+            Text(
+                "Play with Mika while you wait ›",
+                style = MikaType.Caption,
+                color = c.ink3,
+                modifier = Modifier
+                    .clip(MikaShapes.Chip)
+                    .clickable(onClick = onPlay)
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+            )
+        }
     }
 }
 

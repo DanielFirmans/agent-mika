@@ -512,15 +512,23 @@ fun ChatScreen(
                         }
                     }
                     GlassSurface(backdrop = backdrop, modifier = Modifier.align(Alignment.Center), shape = TopBarShape) {
-                        Row(Modifier.clip(TopBarShape).clickable(role = Role.Button, onClickLabel = stringResource(R.string.chat_usage_title)) { showUsage = true }
-                            .testTag("chat-usage-title").height(MikaSize.IconButton + 4.dp).padding(horizontal = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(Modifier.clip(TopBarShape).height(MikaSize.IconButton + 4.dp).padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
                             Text(assistantNickname, style = MikaType.Title.copy(fontWeight = WordmarkWeight), color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            ChatUsageRing(ui.conversationId)
                         }
                     }
                     GlassSurface(backdrop = backdrop, modifier = Modifier.align(Alignment.CenterEnd), shape = TopBarShape) {
                         Row(Modifier.padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (ui.conversationId != null) {
+                                Box(
+                                    Modifier.size(MikaSize.IconButton).clip(CircleShape)
+                                        .clickable(role = Role.Button, onClickLabel = stringResource(R.string.chat_usage_title)) { showUsage = true }
+                                        .testTag("chat-usage-title"),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    ChatUsageRing(ui.conversationId, size = 19.dp, stroke = 2.2.dp)
+                                }
+                            }
                             // 语音通话是整段对话的事,入口放顶栏,不挤在输入框里
                             if (onVoiceCall != null) {
                                 TopBarIcon(MikaIcons.Handset, stringResource(R.string.voicecall_menu), "chat-call", onClick = onVoiceCall)

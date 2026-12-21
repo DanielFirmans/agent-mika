@@ -6,6 +6,12 @@ import com.wangzan101.mika.cap.sandbox.SandboxDirs
 import com.wangzan101.mika.cap.sandbox.SandboxState
 import com.wangzan101.mika.core.cap.sandbox.SandboxProcess
 import com.wangzan101.mika.diag.MikaLog
+import com.wangzan101.mika.settings.ProviderConfig
+import com.wangzan101.mika.settings.ProviderStore
+import com.wangzan101.mika.settings.activeApiKey
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,14 +70,16 @@ class OpenCodeServer(private val app: MikaApp, private val runtime: OpenCodeRunt
                 // 工作区根目录先建出来:挂载的宿主侧目录得存在
                 dirs.work.mkdirs()
                 val port = settings.port
+                val env = buildMap<String, String> {
+                    put("OPENCODE_SERVER_PASSWORD", settings.password)
+                    put("OPENCODE_DISABLE_AUTOUPDATE", "true")
+                    buildProvidersConfigJson()?.let { put("OPENCODE_CONFIG_CONTENT", it) }
+                }
                 val proc = sandbox.openProcess(
                     workspace = OpenCodeRuntime.SERVER_WORKSPACE,
                     argv = listOf("/bin/sh", "-c", "exec ${OpenCodeRuntime.GUEST_BIN} serve --hostname $HOST --port $port"),
                     cwd = null,
-                    environment = mapOf(
-                        "OPENCODE_SERVER_PASSWORD" to settings.password,
-                        "OPENCODE_DISABLE_AUTOUPDATE" to "true",
-                    ),
+                    environment = env,
                     timeoutSec = 0,
                     // 整个工作区根目录挂进去:会话的 directory(/workspaces/<工作区名>)才够得着各对话的工作区
                     extraBinds = listOf("-b", "${dirs.work.path}:/workspaces"),
@@ -120,4 +128,54 @@ class OpenCodeServer(private val app: MikaApp, private val runtime: OpenCodeRunt
         runCatching { process?.close() }
         process = null
     }
+
+    /** Export Mika's API-key/local providers (including custom endpoints) into OpenCode's config JSON. */
+    private fun buildProvidersConfigJson(): String? = runCatching {
+        val store = ProviderStore.get(app)
+        val providers = store.providers.value
+        val configs = store.configs.value
+        val entries = providers.mapNotNull { p ->
+            val npm = when (p.kind) {
+                ProviderConfig.Kind.OpenAiCompat -> "@ai-sdk/openai-compatible"
+                ProviderConfig.Kind.Anthropic -> "@ai-sdk/anthropic"
+                ProviderConfig.Kind.Gemini -> "@ai-sdk/google"
+                ProviderConfig.Kind.OpenAiResponses -> "@ai-sdk/openai"
+                ProviderConfig.Kind.ChatGpt, ProviderConfig.Kind.Xai, ProviderConfig.Kind.Antigravity -> return@mapNotNull null
+            }
+            val apiKey = store.activeApiKey(p.id)?.trim().orEmpty()
+            val baseUrl = p.baseUrl.trim().trimEnd('/')
+            if (baseUrl.isEmpty() && apiKey.isEmpty()) return@mapNotNull null
+            val modelMap = linkedMapOf<String, String>()
+            p.models.orEmpty().forEach { modelMap[it.id] = p.modelAliases[it.id]?.takeIf { a -> a.isNotBlank() } ?: it.id }
+            configs.filter { it.providerId == p.id }.forEach { modelMap.putIfAbsent(it.model, p.modelAliases[it.model]?.takeIf { a -> a.isNotBlank() } ?: it.model) }
+            p.verifiedModels.forEach { modelMap.putIfAbsent(it, p.modelAliases[it]?.takeIf { a -> a.isNotBlank() } ?: it) }
+            p.typedModels.forEach { modelMap.putIfAbsent(it, p.modelAliases[it]?.takeIf { a -> a.isNotBlank() } ?: it) }
+            if (modelMap.isEmpty()) return@mapNotNull null
+            val id = "mika-" + p.id.lowercase().replace(Regex("[^a-z0-9_-]"), "-")
+            Triple(id, Triple(npm, p.name.ifBlank { p.id }, baseUrl to apiKey), modelMap)
+        }
+        if (entries.isEmpty()) return null
+        buildJsonObject {
+            put("\$schema", "https://opencode.ai/config.json")
+            putJsonObject("provider") {
+                entries.forEach { (id, meta, models) ->
+                    val (npm, name, conn) = meta
+                    val (baseUrl, apiKey) = conn
+                    putJsonObject(id) {
+                        put("npm", npm)
+                        put("name", name)
+                        putJsonObject("options") {
+                            if (baseUrl.isNotEmpty()) put("baseURL", baseUrl)
+                            if (apiKey.isNotEmpty()) put("apiKey", apiKey)
+                        }
+                        putJsonObject("models") {
+                            models.forEach { (mid, mname) ->
+                                putJsonObject(mid) { put("name", mname) }
+                            }
+                        }
+                    }
+                }
+            }
+        }.toString()
+    }.onFailure { MikaLog.w(TAG, "Failed to serialize Mika providers for OpenCode", it) }.getOrNull()
 }

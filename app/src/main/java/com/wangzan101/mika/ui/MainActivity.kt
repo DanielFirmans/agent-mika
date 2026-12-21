@@ -922,6 +922,9 @@ private fun MikaRoot(
                     val readyRelease: com.wangzan101.mika.about.ReleaseInfo? = null
                     val updateBackdrop = if (readyRelease != null) rememberGlassBackdrop() else null
                     Box(Modifier.fillMaxSize().glassSource(updateBackdrop)) {
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            com.wangzan101.mika.chat.ui.LocalPlayWhileWaiting provides { nav.push(Route.Chess) },
+                        ) {
                         ChatScreen(
                             vm = app.chat,
                             check = check,
@@ -959,6 +962,7 @@ private fun MikaRoot(
                             },
                             openCallSettings = { nav.push(Route.CallMode) },
                         )
+                        }
                     }
                     var installUpdate by remember { mutableStateOf<ReleaseInfo?>(null) }
                     readyRelease?.let { release ->
