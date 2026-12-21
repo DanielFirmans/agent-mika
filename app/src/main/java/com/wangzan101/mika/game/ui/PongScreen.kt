@@ -79,6 +79,7 @@ fun PongScreen(onBack: () -> Unit) {
             Spacer(Modifier.width(12.dp))
             Text("Ping-pong", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = c.ink)
         }
+        RunningTaskBanner(onBackToChat = onBack)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             PongField()
         }
