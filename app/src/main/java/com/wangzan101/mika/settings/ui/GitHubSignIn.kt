@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -104,6 +105,12 @@ private fun GitHubSignInDialog(
                 when (val s = state) {
                     is GitHubAuth.State.Idle -> {
                         Text(text = stringResource(R.string.github_intro), style = MikaType.Body, color = c.ink2)
+                        SymmetricDialogButtons(
+                            leftLabel = stringResource(R.string.github_cancel),
+                            onLeft = onDismissRequest,
+                            rightLabel = "Login",
+                            onRight = { scope.launch { GitHubAuth.signIn() } },
+                        )
                     }
                     is GitHubAuth.State.Code -> {
                         Text(
@@ -164,6 +171,15 @@ private fun GitHubSignInDialog(
                             CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = c.accent)
                             Text("Waiting for authorization…", style = MikaType.Caption, color = c.ink3)
                         }
+                        SymmetricDialogButtons(
+                            leftLabel = stringResource(R.string.github_cancel),
+                            onLeft = { GitHubAuth.cancel(); onDismissRequest() },
+                            rightLabel = "Open browser",
+                            onRight = {
+                                copyText(context, "github_code", s.userCode, "Code copied: ${s.userCode}")
+                                openDeviceBrowser(context, s.url)
+                            },
+                        )
                     }
                     is GitHubAuth.State.Working -> {
                         Row(
@@ -180,6 +196,18 @@ private fun GitHubSignInDialog(
                             style = MikaType.Body,
                             color = c.ink,
                         )
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(c.accent)
+                                .clickable { onDismissRequest(); onDone() },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            Text(stringResource(R.string.github_done), color = c.onAccent, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        }
                     }
                     is GitHubAuth.State.Failed -> {
                         Text(
@@ -187,48 +215,56 @@ private fun GitHubSignInDialog(
                             style = MikaType.Body,
                             color = c.bad,
                         )
+                        SymmetricDialogButtons(
+                            leftLabel = stringResource(R.string.github_cancel),
+                            onLeft = onDismissRequest,
+                            rightLabel = stringResource(R.string.github_retry),
+                            onRight = { scope.launch { GitHubAuth.signIn() } },
+                        )
                     }
                 }
             }
         },
-        confirmButton = {
-            when (val s = state) {
-                is GitHubAuth.State.Idle -> TextButton(onClick = { scope.launch { GitHubAuth.signIn() } }) {
-                    Text(stringResource(R.string.github_sign_in), fontWeight = FontWeight.SemiBold)
-                }
-                is GitHubAuth.State.Code -> TextButton(
-                    onClick = {
-                        copyText(context, "github_code", s.userCode, "Code copied: ${s.userCode}")
-                        openDeviceBrowser(context, s.url)
-                    },
-                ) {
-                    Icon(MikaIcons.External, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Open browser", fontWeight = FontWeight.SemiBold)
-                }
-                GitHubAuth.State.Done -> TextButton(onClick = { onDismissRequest(); onDone() }) {
-                    Text(stringResource(R.string.github_done), fontWeight = FontWeight.SemiBold)
-                }
-                is GitHubAuth.State.Failed -> TextButton(onClick = { scope.launch { GitHubAuth.signIn() } }) {
-                    Text(stringResource(R.string.github_retry), fontWeight = FontWeight.SemiBold)
-                }
-                is GitHubAuth.State.Working -> Unit
-            }
-        },
-        dismissButton = {
-            when (state) {
-                is GitHubAuth.State.Idle,
-                is GitHubAuth.State.Failed,
-                -> TextButton(onClick = onDismissRequest) {
-                    Text(stringResource(R.string.github_cancel))
-                }
-                is GitHubAuth.State.Code -> TextButton(onClick = { GitHubAuth.cancel(); onDismissRequest() }) {
-                    Text(stringResource(R.string.github_cancel))
-                }
-                else -> Unit
-            }
-        },
+        confirmButton = {},
     )
+}
+
+@Composable
+private fun SymmetricDialogButtons(
+    leftLabel: String,
+    onLeft: () -> Unit,
+    rightLabel: String,
+    onRight: () -> Unit,
+) {
+    val c = MikaTheme.colors
+    Row(
+        Modifier.fillMaxWidth().padding(top = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        androidx.compose.foundation.layout.Box(
+            Modifier
+                .weight(1f)
+                .height(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(c.fill)
+                .border(1.dp, c.hair, RoundedCornerShape(12.dp))
+                .clickable(onClick = onLeft),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(leftLabel, style = MikaType.BodyStrong, color = c.ink, maxLines = 1)
+        }
+        androidx.compose.foundation.layout.Box(
+            Modifier
+                .weight(1f)
+                .height(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(c.accent)
+                .clickable(onClick = onRight),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(rightLabel, style = MikaType.BodyStrong, color = c.onAccent, maxLines = 1)
+        }
+    }
 }
 
 private fun copyText(context: Context, label: String, value: String, toast: String) {

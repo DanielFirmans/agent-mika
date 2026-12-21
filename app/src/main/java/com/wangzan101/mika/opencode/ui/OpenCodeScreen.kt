@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -135,7 +136,10 @@ fun OpenCodeScreen(onBack: () -> Unit) {
                         subtitle = stringResource(R.string.opencode_model_note),
                         onClick = {
                             modelDialogOpen = true
-                            scope.launch { modelProviders = engine.api.providers() }
+                            scope.launch {
+                                val live = runCatching { engine.api.providers() }.getOrDefault(emptyList())
+                                modelProviders = if (live.isNotEmpty()) live else mikaFallbackProviders(app)
+                            }
                         },
                     ) { RowValue(currentModel ?: stringResource(R.string.opencode_model_default)) }
 
@@ -261,6 +265,39 @@ fun OpenCodeScreen(onBack: () -> Unit) {
                     }
                 }
             },
+            confirmButton = {
+                TextButton(onClick = { modelDialogOpen = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
         )
     }
 }
+
+private fun mikaFallbackProviders(app: MikaApp): List<OpenCodeProvider> = runCatching {
+    val store = com.wangzan101.mika.settings.ProviderStore.get(app)
+    val configs = store.configs.value
+    store.providers.value.mapNotNull { p ->
+        val supported = when (p.kind) {
+            com.wangzan101.mika.settings.ProviderConfig.Kind.OpenAiCompat,
+            com.wangzan101.mika.settings.ProviderConfig.Kind.Anthropic,
+            com.wangzan101.mika.settings.ProviderConfig.Kind.Gemini,
+            com.wangzan101.mika.settings.ProviderConfig.Kind.OpenAiResponses -> true
+            else -> false
+        }
+        if (!supported) return@mapNotNull null
+        val modelsMap = linkedMapOf<String, String>()
+        p.models.orEmpty().forEach { modelsMap[it.id] = p.modelAliases[it.id]?.takeIf(String::isNotBlank) ?: it.id }
+        configs.filter { it.providerId == p.id }.forEach { modelsMap.putIfAbsent(it.model, p.modelAliases[it.model]?.takeIf(String::isNotBlank) ?: it.model) }
+        p.verifiedModels.forEach { modelsMap.putIfAbsent(it, p.modelAliases[it]?.takeIf(String::isNotBlank) ?: it) }
+        p.typedModels.forEach { modelsMap.putIfAbsent(it, p.modelAliases[it]?.takeIf(String::isNotBlank) ?: it) }
+        if (modelsMap.isEmpty()) return@mapNotNull null
+        val ocId = "mika-" + p.id.lowercase().replace(Regex("[^a-z0-9_-]"), "-")
+        OpenCodeProvider(
+            id = ocId,
+            name = "${p.name.ifBlank { p.id }} (Mika)",
+            modelCount = modelsMap.size,
+            models = modelsMap.map { (id, name) -> com.wangzan101.mika.opencode.OpenCodeProviderModel(id, name) },
+        )
+    }
+}.getOrDefault(emptyList())

@@ -323,13 +323,15 @@ private fun LiftedMessage(shape: Shape, color: Color, content: @Composable () ->
 /** 对话页里截图缩略图的宽。 */
 private val ChatThumbWidth = 110.dp
 
-/** 正在生成的回答:和完成后的回答一样直接排在背景上。 */
+/** 正在生成的回答:和完成后的回答一样直接排在背景上;streaming 时末尾附带 cl0udly 同款 `>_` 闪动光标。 */
 @Composable
 private fun DraftText(text: String, generating: Boolean) {
-    MarkdownText(
-        text, AnswerText.copy(color = MikaTheme.colors.ink),
-        Modifier.padding(bottom = ReplyGap).answerPlain(), streaming = generating,
-    )
+    Column(Modifier.padding(bottom = ReplyGap).answerPlain()) {
+        MarkdownText(text, AnswerText.copy(color = MikaTheme.colors.ink), streaming = generating)
+        if (generating) {
+            TerminalCursorBlink(Modifier.padding(top = 4.dp).size(18.dp), color = MikaTheme.colors.accent)
+        }
+    }
 }
 
 /** 结束后插话收成的弱化小字:右对齐、比正文淡一点点,紧跟用户消息下面,和主回答区分主从。 */
@@ -412,6 +414,16 @@ private fun WorkedSummary(ex: Exchange, openRun: (String) -> Unit) {
             Icon(if (expanded) MikaIcons.ChevronUp else MikaIcons.ChevronDown, null, Modifier.size(14.dp), tint = c.ink3)
         }
         if (expanded) {
+            val cmdActions = remember(ex.stepActions) { ex.stepActions.values.flatten().filter { it.command != null } }
+            if (cmdActions.isNotEmpty()) {
+                CommandGroupCard(
+                    commands = cmdActions,
+                    active = false,
+                    stopped = ex.status is ExchangeStatus.Cancelled,
+                    runId = ex.runId,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
+                )
+            }
             StepLine(ex.steps, ex.stepActions, emptyList(), live = false, paused = false)
             ex.recordedRun?.let { id ->
                 Row(
@@ -473,6 +485,16 @@ internal fun WorkBlock(
             if (elapsed != null) Text(ChatCopy.clock(elapsed), style = ClockText, color = c.ink3)
         }
         ex.goals?.let { GoalChecklistRow(it, ex.runId) }
+        val liveCmds = remember(ex.stepActions) { ex.stepActions.values.flatten().filter { it.command != null } }
+        if (liveCmds.isNotEmpty()) {
+            CommandGroupCard(
+                commands = liveCmds,
+                active = true,
+                stopped = false,
+                runId = ex.runId,
+                modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
+            )
+        }
         if (ex.steps.isNotEmpty() || steers.isNotEmpty()) StepLine(ex.steps, ex.stepActions, steers, live = true, paused = paused)
         // 跑的时候就能进运行过程(页面按秒接着长);结束后收进「做了 N 步 · 查看过程」那一行
         ex.recordedRun?.let { id ->
@@ -685,6 +707,174 @@ private fun StepItem(
 
 /** 等宽字:终端命令卡片里的 `$ 命令` 和输出。 */
 private val TerminalText = MikaType.Hint.copy(fontFamily = FontFamily.Monospace)
+
+/** cl0udly `PulsingLogo`: blinking `>_` terminal cursor rendered while generating or running commands. */
+@Composable
+internal fun TerminalCursorBlink(modifier: Modifier = Modifier, color: Color = MikaTheme.colors.accent) {
+    val reduce = MikaTheme.reduceMotion
+    val blink = if (reduce) {
+        1f
+    } else {
+        androidx.compose.animation.core.rememberInfiniteTransition(label = "term-cursor").animateFloat(
+            initialValue = 0.12f,
+            targetValue = 1f,
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                animation = androidx.compose.animation.core.tween(520),
+                repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
+            ),
+            label = "term-blink",
+        ).value
+    }
+    androidx.compose.foundation.Canvas(modifier) {
+        val s = size.minDimension
+        val w = s * 0.13f
+        val p = androidx.compose.ui.graphics.Path().apply {
+            moveTo(s * 0.18f, s * 0.25f)
+            lineTo(s * 0.48f, s * 0.50f)
+            lineTo(s * 0.18f, s * 0.75f)
+        }
+        drawPath(
+            p,
+            color,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = w,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                join = androidx.compose.ui.graphics.StrokeJoin.Round,
+            ),
+        )
+        drawLine(
+            color = color.copy(alpha = blink),
+            start = Offset(s * 0.58f, s * 0.78f),
+            end = Offset(s * 0.86f, s * 0.78f),
+            strokeWidth = w,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        )
+    }
+}
+
+/** Red warning triangle matching cl0udly's failed/cancelled command indicator. */
+@Composable
+private fun WarningTriangleIcon(modifier: Modifier = Modifier, color: Color = MikaTheme.colors.bad) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = w * 0.11f
+        val p = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * 0.5f, h * 0.12f)
+            lineTo(w * 0.90f, h * 0.86f)
+            lineTo(w * 0.10f, h * 0.86f)
+            close()
+        }
+        drawPath(
+            p,
+            color,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = stroke,
+                join = androidx.compose.ui.graphics.StrokeJoin.Round,
+            ),
+        )
+        drawLine(color, Offset(w * 0.5f, h * 0.36f), Offset(w * 0.5f, h * 0.62f), strokeWidth = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        drawCircle(color, radius = stroke * 0.55f, center = Offset(w * 0.5f, h * 0.74f))
+    }
+}
+
+/**
+ * 3-level collapsible command group matching cl0udly:
+ * Level 1: `Ran N commands, M failed ›`
+ * Level 2: rounded list of commands (`$cmd` truncated + `›` + red warning triangle when failed)
+ * Level 3: `$ cmd` box + dark monospace output box + green/red status dot (`● done` / `failed`).
+ */
+@Composable
+private fun CommandGroupCard(
+    commands: List<StepAction>,
+    active: Boolean,
+    stopped: Boolean,
+    runId: String?,
+    modifier: Modifier = Modifier,
+) {
+    val c = MikaTheme.colors
+    var groupOpen by rememberSaveable(runId, "cmd-group") { mutableStateOf(active) }
+    val failedCount = commands.count { it.failed }
+    val summary = when {
+        commands.size == 1 && failedCount == 1 -> "Ran a command, failed"
+        commands.size == 1 -> "Ran a command"
+        failedCount > 0 -> "Ran ${commands.size} commands, $failedCount failed"
+        else -> "Ran ${commands.size} commands"
+    }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            Modifier
+                .clip(MikaShapes.Pill)
+                .clickable(role = Role.Button) { groupOpen = !groupOpen }
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (active) TerminalCursorBlink(Modifier.size(16.dp), color = c.accent)
+            Text(summary, style = DoneText, color = c.ink2, fontWeight = FontWeight.Medium)
+            Icon(
+                MikaIcons.Chevron,
+                null,
+                Modifier.size(12.dp).rotate(if (groupOpen) 90f else 0f),
+                tint = c.ink3,
+            )
+        }
+        if (groupOpen) {
+            val shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .background(c.surface)
+                    .border(1.dp, c.hair, shape),
+            ) {
+                commands.forEachIndexed { idx, a ->
+                    var cmdOpen by rememberSaveable(runId, "cmd-$idx") { mutableStateOf(active && idx == commands.lastIndex) }
+                    if (idx > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.hair.copy(alpha = 0.6f)))
+                    Column(Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { cmdOpen = !cmdOpen }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                a.command.orEmpty().replace('\n', ' '),
+                                style = TerminalText,
+                                color = c.ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Icon(
+                                MikaIcons.Chevron,
+                                null,
+                                Modifier.size(12.dp).rotate(if (cmdOpen) 90f else 0f),
+                                tint = c.ink3,
+                            )
+                            if (a.failed) WarningTriangleIcon(Modifier.size(15.dp), color = c.bad)
+                        }
+                        if (cmdOpen) {
+                            TerminalAction(a, Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp))
+                        }
+                    }
+                }
+            }
+        }
+        if (stopped) {
+            Row(
+                Modifier.padding(start = 4.dp, top = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(Modifier.size(8.dp).background(c.ink3, androidx.compose.foundation.shape.RoundedCornerShape(2.dp)))
+                Text("Stopped", style = DoneText, color = c.ink3)
+            }
+        }
+    }
+}
 
 /** cl0udly-style terminal command card: `$ command`, dark monospace output block, and exit status dot. */
 @Composable

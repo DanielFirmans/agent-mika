@@ -548,7 +548,7 @@ fun ChatScreen(
                                 onTasks = { showTasks = true },
                                 onCallSettings = openCallSettings,
                                 onExport = { showExport = true }.takeIf { ui.conversationId != null && ui.exchanges.isNotEmpty() },
-                                engineLabel = if (isOpenCode) "Engine: OpenCode" else "Engine: Mika",
+                                engineLabel = if (isOpenCode) "Engine: OpenCode" else "Engine: $assistantNickname",
                                 onToggleEngine = {
                                     val next = if (isOpenCode) com.wangzan101.mika.settings.ExecutionEngine.Mika else com.wangzan101.mika.settings.ExecutionEngine.OpenCode
                                     val cid = ui.conversationId
@@ -561,7 +561,7 @@ fun ChatScreen(
                                     isOpenCode = next == com.wangzan101.mika.settings.ExecutionEngine.OpenCode
                                     android.widget.Toast.makeText(
                                         context,
-                                        if (isOpenCode) "Switched to OpenCode engine" else "Switched to Mika engine",
+                                        if (isOpenCode) "Switched to OpenCode engine" else "Switched to $assistantNickname engine",
                                         android.widget.Toast.LENGTH_SHORT,
                                     ).show()
                                 },
@@ -596,6 +596,9 @@ fun ChatScreen(
             }
         }
 
+        val slashHost = LocalSlashHost.current
+        var slashDialog by remember { mutableStateOf<SlashOutcome.ShowDialog?>(null) }
+        slashDialog?.let { dlg -> SlashResultDialog(dlg) { slashDialog = null } }
         Composer(
             Modifier.align(Alignment.BottomCenter).behindMenu(menuOpen) { lift.value }.onSizeChanged { composerHeight = it.height },
             backdrop = backdrop,
@@ -604,7 +607,29 @@ fun ChatScreen(
             onText = vm::input,
             mode = ui.composer,
             hasHistory = ui.exchanges.isNotEmpty(),
-            onSend = { vm.submitComposer(check) { confirmEditSave = true } },
+            onSend = {
+                val raw = input.trim()
+                if (raw.startsWith("/")) {
+                    val host = slashHost
+                    val cid = ui.conversationId
+                    scope.launch {
+                        when (val out = handleSlashCommand(context, raw, cid, assistantNickname, host, onNewChat = { vm.newConversation() })) {
+                            SlashOutcome.NotSlash -> vm.submitComposer(check) { confirmEditSave = true }
+                            SlashOutcome.Handled -> vm.input("")
+                            is SlashOutcome.ForwardPrompt -> {
+                                vm.input(out.prompt)
+                                vm.submitComposer(check) { confirmEditSave = true }
+                            }
+                            is SlashOutcome.ShowDialog -> {
+                                vm.input("")
+                                slashDialog = out
+                            }
+                        }
+                    }
+                } else {
+                    vm.submitComposer(check) { confirmEditSave = true }
+                }
+            },
             onStop = vm::stopAll,
             working = ui.deskTasks.any { it.inProgress } || ui.exchanges.any { it.deskReply != null && it.status == ExchangeStatus.Working },
             queued = ui.queued,

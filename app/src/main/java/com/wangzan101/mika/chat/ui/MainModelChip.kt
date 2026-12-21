@@ -236,6 +236,16 @@ fun MainModelSheet(
         map.entries.map { (k, v) -> k to v.toList() }
     }
     val expandedProviders = remember { mutableStateMapOf<String, Boolean>() }
+    val ctx = LocalContext.current
+    val appRef = ctx.applicationContext as? MikaApp
+    var ocProviders by remember { mutableStateOf<List<com.wangzan101.mika.opencode.OpenCodeProvider>>(emptyList()) }
+    var ocExpanded by remember { mutableStateOf(false) }
+    LaunchedEffect(appRef) {
+        if (appRef != null) {
+            val live = runCatching { appRef.openCode.api.providers() }.getOrDefault(emptyList())
+            ocProviders = live
+        }
+    }
     val siblingEffortOptions = remember(ui.options, ui.override, activeModelId, activeBaseKey) {
         if (ui.efforts.isNotEmpty() || activeBaseKey == null) emptyList()
         else {
@@ -348,6 +358,81 @@ fun MainModelSheet(
                         onToggleExpand = { expandedProviders[providerKey] = !expanded },
                         onSelect = { opt -> selectOption(opt); onDismiss() },
                     )
+                }
+                if (ocProviders.isNotEmpty() && appRef != null) {
+                    item(key = "opencode-group") {
+                        val ocCount = ocProviders.sumOf { it.models.size }
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(c.fill.copy(alpha = 0.65f))
+                                .border(1.dp, c.hair, RoundedCornerShape(14.dp)),
+                        ) {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable { ocExpanded = !ocExpanded }
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(MikaIcons.Terminal, null, Modifier.size(18.dp), tint = c.accent)
+                                Text("OpenCode", style = MikaType.BodyStrong, color = c.ink, modifier = Modifier.weight(1f))
+                                Text(
+                                    "$ocCount",
+                                    style = MikaType.Caption,
+                                    color = c.ink3,
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(c.surface)
+                                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                                )
+                                Icon(
+                                    MikaIcons.Down,
+                                    null,
+                                    Modifier.size(14.dp).rotate(if (ocExpanded) 180f else 0f),
+                                    tint = c.ink3,
+                                )
+                            }
+                            AnimatedVisibility(visible = ocExpanded) {
+                                Column(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    ocProviders.forEach { prov ->
+                                        prov.models.forEach { model ->
+                                            val isSelected = appRef.openCode.settings.modelProvider == prov.id &&
+                                                appRef.openCode.settings.modelId == model.id
+                                            Row(
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(if (isSelected) c.accentSoft else Color.Transparent)
+                                                    .clickable {
+                                                        appRef.openCode.settings.modelProvider = prov.id
+                                                        appRef.openCode.settings.modelId = model.id
+                                                        com.wangzan101.mika.settings.FeatureFlags.get(ctx)
+                                                            .setExecutionEngine(com.wangzan101.mika.settings.ExecutionEngine.OpenCode)
+                                                        android.widget.Toast.makeText(
+                                                            ctx,
+                                                            "OpenCode: ${model.name}",
+                                                            android.widget.Toast.LENGTH_SHORT,
+                                                        ).show()
+                                                        onDismiss()
+                                                    }
+                                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(model.name, style = MikaType.Body, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    Text("OpenCode · ${prov.name}", style = MikaType.Hint, color = c.ink3, maxLines = 1)
+                                                }
+                                                if (isSelected) Icon(MikaIcons.Check, null, Modifier.size(16.dp), tint = c.accent)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 item(key = "more") {
                     Row(

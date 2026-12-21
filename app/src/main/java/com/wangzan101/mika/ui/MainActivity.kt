@@ -925,6 +925,11 @@ private fun MikaRoot(
                     Box(Modifier.fillMaxSize().glassSource(updateBackdrop)) {
                         androidx.compose.runtime.CompositionLocalProvider(
                             com.wangzan101.mika.chat.ui.LocalPlayWhileWaiting provides { nav.push(Route.MiniGame) },
+                            com.wangzan101.mika.chat.ui.LocalSlashHost provides com.wangzan101.mika.chat.ui.SlashHostActions(
+                                openMemory = { nav.push(Route.Memory) },
+                                openDownloads = { nav.push(Route.Downloads) },
+                                openSettings = { nav.push(Route.Settings) },
+                            ),
                         ) {
                         ChatScreen(
                             vm = app.chat,
