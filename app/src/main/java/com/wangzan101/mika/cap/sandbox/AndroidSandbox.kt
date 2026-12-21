@@ -129,6 +129,8 @@ class AndroidSandbox internal constructor(
     private val workspaceMax: () -> Long = { SANDBOX_WORKSPACE_MAX_BYTES },
     /** 这个工作区里的命令都带上的环境变量(项目级,见 [com.wangzan101.mika.chat.ProjectEnvStore]);只经进程环境进沙箱。 */
     private val workspaceEnv: (workspace: String) -> Map<String, String> = { emptyMap() },
+    /** 起命令前把 App 里的账号配置(如 GitHub 的 git 身份和凭据)同步进沙箱家目录;在 IO 线程里调,不抛错。 */
+    private val syncHome: () -> Unit = {},
 ) : SandboxPort {
     override val tree get() = dirs.tree
 
@@ -143,6 +145,10 @@ class AndroidSandbox internal constructor(
         clientScript = { context.assets.open("sandbox/mika").use { it.readBytes() } },
         folderFiles = GrantedFolderFiles(context.applicationContext),
         workspaceEnv = { ws -> (context.applicationContext as? com.wangzan101.mika.MikaApp)?.workspaceEnv(ws).orEmpty() },
+        syncHome = {
+            val app = context.applicationContext as? com.wangzan101.mika.MikaApp
+            com.wangzan101.mika.settings.GitHubSandbox.sync(SandboxDirs(context), app?.github?.account)
+        },
     )
 
     override fun workspaceMaxBytes(): Long =
@@ -194,6 +200,7 @@ class AndroidSandbox internal constructor(
                 dir(workspace).also {
                     dirs.ensureBindSources(it)
                     syncClientScript()
+                    syncHome()
                     // cwd 在工作区里不存在就建上(逐段、不跟随链接);建不了的不建,让 PRoot 自己报错
                     rel.takeIf { c -> c.isNotEmpty() }?.let { c -> runCatching { files.mkdirs(it, c) } }
                     if (network) writeResolvConf()
@@ -249,6 +256,7 @@ class AndroidSandbox internal constructor(
                     dir(workspace).also {
                         dirs.ensureBindSources(it)
                         syncClientScript()
+                        syncHome()
                         rel.takeIf { c -> c.isNotEmpty() }?.let { c -> runCatching { files.mkdirs(it, c) } }
                         if (network) writeResolvConf()
                     }
@@ -319,6 +327,7 @@ class AndroidSandbox internal constructor(
                     dir(workspace).also {
                         dirs.ensureBindSources(it)
                         syncClientScript()
+                        syncHome()
                         if (network) writeResolvConf()
                     }
                 }

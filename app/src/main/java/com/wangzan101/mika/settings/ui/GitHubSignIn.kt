@@ -42,9 +42,9 @@ import com.wangzan101.mika.ui.theme.MikaType
 @Composable
 fun GitHubSignInRow(store: GitHubStore, first: Boolean = false, onDone: () -> Unit = {}) {
     val context = LocalContext.current
-    GitHubAuth.bind(store.dir)
+    GitHubAuth.bind(store)
     var dialog by remember { mutableStateOf(false) }
-    val account by remember(store) { mutableStateOf(store.account) }
+    var account by remember(store) { mutableStateOf(store.account) }
     val signedIn = account != null
     ListRow(
         MikaIcons.Person,
@@ -59,7 +59,11 @@ fun GitHubSignInRow(store: GitHubStore, first: Boolean = false, onDone: () -> Un
         }
     }
     if (dialog) {
-        GitHubSignInDialog(store = store, onDismissRequest = { dialog = false }, onDone = onDone)
+        GitHubSignInDialog(
+            store = store,
+            onDismissRequest = { dialog = false },
+            onDone = { account = store.account; onDone() },
+        )
     }
 }
 
@@ -125,7 +129,7 @@ private fun GitHubSignInDialog(
                         }
                     }
                     GitHubAuth.State.Done -> {
-                        Text(text = stringResource(R.string.github_signed_in_as, account?.login ?: ""))
+                        Text(text = stringResource(R.string.github_signed_in_as, (store.account ?: account)?.login ?: ""))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(onClick = { onDismissRequest(); onDone() }) { Text(stringResource(R.string.github_done)) }
                         }

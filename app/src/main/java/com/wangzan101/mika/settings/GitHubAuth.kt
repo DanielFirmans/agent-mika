@@ -12,7 +12,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
-import java.io.File
 import java.io.IOException
 
 /** Masuk ke GitHub dengan device code (seperti `gh auth login --web`), tanpa klien OAuth rahasia. */
@@ -33,9 +32,9 @@ object GitHubAuth {
     private val _state = MutableStateFlow<State>(State.Idle)
     val state: kotlinx.coroutines.flow.StateFlow<State> = _state.asStateFlow()
 
-    private var storeDir: File? = null
+    private var store: GitHubStore? = null
 
-    fun bind(dir: File) { storeDir = dir }
+    fun bind(store: GitHubStore) { this.store = store }
 
     sealed interface State {
         data object Idle : State
@@ -50,7 +49,7 @@ object GitHubAuth {
     /** Mulai alur login device code. Panggilan berikutnya menimpa yang sebelumnya. */
     suspend fun signIn() = withContext(Dispatchers.IO) {
         try {
-            val dir = storeDir ?: throw IOException("GitHub store belum siap")
+            val st = store ?: throw IOException("GitHub store belum siap")
             val dc = postDeviceCode(DEVICE_URL, mapOf("client_id" to CLIENT_ID, "scope" to SCOPES))
                 ?: throw IOException("GitHub tidak memberikan kode perangkat")
             val deviceCode = dc.deviceCode ?: throw IOException(dc.errorDescription ?: "Kode perangkat kosong")
@@ -69,13 +68,14 @@ object GitHubAuth {
                 when {
                     tr.accessToken != null -> {
                         val user = getUser(tr.accessToken) ?: throw IOException("Profil GitHub tidak terbaca")
-                        GitHubStore(dir).save(GitHubAccount(
+                        st.save(GitHubAccount(
                             token = tr.accessToken,
                             login = user.login ?: throw IOException("Login kosong"),
                             name = user.name,
                             email = user.email,
                             avatarUrl = user.avatarUrl,
                             signedInAtMs = System.currentTimeMillis(),
+                            id = user.id,
                         ))
                         _state.value = State.Done
                         return@withContext
@@ -128,6 +128,7 @@ object GitHubAuth {
 
     @Serializable
     private data class GitHubUser(
+        val id: Long? = null,
         val login: String? = null,
         val name: String? = null,
         val email: String? = null,

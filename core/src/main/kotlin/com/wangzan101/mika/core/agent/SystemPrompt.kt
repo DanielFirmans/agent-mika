@@ -75,6 +75,15 @@ object SystemPrompt {
     }
 
     /**
+     * 用户在 App 里登录了 GitHub 时接上 git 和 GitHub 的规矩;没登录([login] 为 null 或空)时原样返回。
+     * 提示词只说 git、curl 和环境变量,不点具体工具名。
+     */
+    fun withGitHub(base: String, login: String?): String {
+        val user = login?.trim()?.takeIf { it.isNotEmpty() } ?: return base
+        return "$base\n\n" + Prompts.fill(Prompts.system("github"), mapOf("login" to user))
+    }
+
+    /**
      * 群里那一轮:说明这是群聊、现在说话的是不是用户本人。不是本人时写上对方在这个群里的 id([member]),
      * 模型才不会把群友当成用户、把用户的事讲给群友听。
      */
