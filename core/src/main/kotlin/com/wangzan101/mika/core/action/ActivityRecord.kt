@@ -21,13 +21,13 @@ internal object ActivityRecord {
     private val targetKeys = listOf("package", "url", "path", "query")
 
     /** 终端命令(run_command / root_run_command)的命令原文;别的工具为 null。 */
-    private fun commandOf(verb: Verb, args: JsonObject): String? =
+    private fun commandOf(verb: Verb?, args: JsonObject): String? =
         if (verb != Verb.RunCommand && verb != Verb.RootCommand) null else
             (args["command"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotEmpty)
                 ?.let { RunEvent.clip(Redactor.text(it)) }
 
     /** 终端命令的输出摘要(沙箱命令的 output,root 命令的 stdout/stderr);没输出或还在后台跑时为 null。 */
-    private fun outputOf(verb: Verb, content: JsonObject): String? {
+    private fun outputOf(verb: Verb?, content: JsonObject): String? {
         fun field(name: String) = (content[name] as? JsonPrimitive)?.contentOrNull?.trim()
             ?.removePrefix(Untrusted.OPEN)?.removeSuffix(Untrusted.CLOSE)?.trim()?.takeIf(String::isNotEmpty)
         val text = when (verb) {
