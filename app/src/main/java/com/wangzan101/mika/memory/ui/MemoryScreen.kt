@@ -8,10 +8,28 @@ import androidx.compose.ui.res.stringResource
 import com.wangzan101.mika.ui.components.keepsKeyboard
 import com.wangzan101.mika.ui.components.KeyboardDismissArea
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import com.wangzan101.mika.ui.components.MikaDialog
 import com.wangzan101.mika.ui.components.MikaNoticeDialog
 import com.wangzan101.mika.ui.components.MikaTextField
@@ -144,7 +162,6 @@ fun MemoryScreen(
     /** 系统分享来的技能文件:进来就打开导入页预览它。 */
     importRequest: SkillImportRequest? = null,
 ) {
-    BackHandler(onBack = onBack)
     var market by rememberSaveable { mutableStateOf(false) }
     var importing by rememberSaveable(importRequest) { mutableStateOf(importRequest != null) }
     if (market) {
@@ -156,11 +173,101 @@ fun MemoryScreen(
         return
     }
     val ui by vm.ui.collectAsState()
+    val tasks by vm.tasks.collectAsState()
+    var showMap by rememberSaveable { mutableStateOf(importRequest == null) }
+    BackHandler { if (!showMap) showMap = true else onBack() }
+    var pickedNode by remember { mutableStateOf<MemNode?>(null) }
     var searching by rememberSaveable { mutableStateOf(false) }
     val searchable = ui.segment != Segment.Skills
 
+    if (showMap) {
+        val c = MikaTheme.colors
+        val shelves = remember(ui.rows, ui.skills, tasks) {
+            listOf(
+                "About you" to ui.rows.filter { it.kind == MemoryKind.fact }.map { it.content },
+                "Preferences" to ui.rows.filter { it.kind == MemoryKind.preference }.map { it.content },
+                "Procedures" to ui.rows.filter { it.kind == MemoryKind.procedure }.map { it.content },
+                "Skills" to ui.skills.installed.map { it.name },
+                "Tasks" to tasks.map { it.conclusion.ifBlank { it.goal } },
+            ).filter { it.second.isNotEmpty() }
+        }
+        val totalFacts = shelves.sumOf { it.second.size }
+        Box(Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding()) {
+            MemoryGraphView(
+                shelves = shelves,
+                colors = GraphColors(
+                    line = c.hair,
+                    text = c.ink,
+                    dim = c.ink3,
+                    accent = if (c.isDark) Color(0xFFF1EFE9) else Color(0xFF18181A),
+                    node = if (c.isDark) Color(0xFFE5E5E0) else Color(0xFF3A3A3C),
+                ),
+                modifier = Modifier.fillMaxSize(),
+                onSelect = { pickedNode = it },
+            )
+            // Top bar matching cl0udly Memory Map
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape).background(c.surface).border(1.dp, c.hair, CircleShape).clickable(onClick = onBack),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(MikaIcons.Back, contentDescription = "Back", tint = c.ink, modifier = Modifier.size(20.dp))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape).background(c.surface).border(1.dp, c.hair, CircleShape).clickable { importing = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(MikaIcons.Download, contentDescription = "Import", tint = c.ink, modifier = Modifier.size(18.dp))
+                    }
+                }
+                Text(
+                    "Memory",
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = c.ink,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+            }
+            // Bottom info + More pill matching cl0udly Memory Map
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                pickedNode?.takeIf { it.kind > 0 }?.let { n ->
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).border(1.dp, c.hair, RoundedCornerShape(14.dp))
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        Text(n.label, fontSize = 14.sp, color = c.ink, fontWeight = if (n.kind == 1) FontWeight.SemiBold else FontWeight.Normal)
+                        if (n.kind == 2 && n.shelfName.isNotEmpty()) {
+                            Text(n.shelfName, fontSize = 12.sp, color = c.ink3)
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (totalFacts == 0) "Nothing saved yet" else "$totalFacts facts on ${shelves.size} shelves",
+                        fontSize = 13.sp,
+                        color = c.ink3,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Box(
+                        Modifier.clip(RoundedCornerShape(999.dp)).background(c.surface).border(1.dp, c.hair, RoundedCornerShape(999.dp))
+                            .clickable { showMap = false }
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                    ) {
+                        Text("More", fontSize = 14.sp, color = c.ink, fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+        }
+        return
+    }
+
     SubPage(
-        stringResource(R.string.settings_memory_data), onBack,
+        stringResource(R.string.settings_memory_data), onBack = { showMap = true },
         right = if (searchable) ({
             BarIconButton(MikaIcons.Search, stringResource(R.string.search), { searching = !searching; if (!searching) vm.search("") })
         }) else null,

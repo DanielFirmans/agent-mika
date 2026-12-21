@@ -17,6 +17,7 @@ import java.io.File
 data class ChessEntry(
     val id: String, val black: Boolean, val level: Int, val moves: List<String>,
     val resigned: Boolean?, val result: String, val started: Long, val updated: Long,
+    val twoPlayer: Boolean = false,
 )
 
 @Serializable
@@ -52,6 +53,8 @@ object ChessGame {
     val sans = ArrayList<String>()
     private val played = ArrayList<Int>()
     var youBlack by androidx.compose.runtime.mutableStateOf(false)
+        private set
+    var twoPlayer by androidx.compose.runtime.mutableStateOf(false)
         private set
     var level by androidx.compose.runtime.mutableIntStateOf(3)
         private set
@@ -112,7 +115,7 @@ object ChessGame {
     /** Puts a game from the history on the board. */
     private fun show(e: ChessEntry) {
         job?.cancel(); thinking = false
-        current = e.id; youBlack = e.black; level = e.level; resigned = e.resigned; started = e.started
+        current = e.id; youBlack = e.black; twoPlayer = e.twoPlayer; level = e.level; resigned = e.resigned; started = e.started
         pos = Chess.Position()
         moves.clear(); sans.clear(); played.clear()
         e.moves.forEach { u ->
@@ -152,19 +155,19 @@ object ChessGame {
     private fun save() {
         if (current.isNotEmpty()) {
             val now = System.currentTimeMillis()
-            val e = ChessEntry(current, youBlack, level, moves.toList(), resigned, outcome(), started, now)
+            val e = ChessEntry(current, youBlack, level, moves.toList(), resigned, outcome(), started, now, twoPlayer)
             games = (listOf(e) + games.filter { it.id != current }).sortedByDescending { it.updated }.take(KEEP)
         }
         store?.write(ChessSave(talk, line, current, games))
     }
 
-    fun newGame(black: Boolean, level: Int) {
+    fun newGame(black: Boolean, level: Int, twoPlayer: Boolean = false) {
         job?.cancel(); thinking = false
         current = "g" + System.currentTimeMillis(); started = System.currentTimeMillis()
-        youBlack = black; this.level = level.coerceIn(1, 5)
+        youBlack = black; this.twoPlayer = twoPlayer; this.level = level.coerceIn(1, 5)
         pos = Chess.Position(); moves.clear(); sans.clear(); played.clear(); resigned = null
         mood = "idle"; captured = 0; capturedAt = -1
-        line = if (talk) say(ChessTalk.hello) else ""
+        line = if (!twoPlayer && talk) say(ChessTalk.hello) else ""
         version++; save()
         rivalTurnIfDue()
     }
@@ -173,7 +176,7 @@ object ChessGame {
 
     val over: Chess.End get() = pos.end()
     val finished: Boolean get() = resigned != null || over != Chess.End.None
-    val yourTurn: Boolean get() = !finished && !thinking && pos.black == youBlack
+    val yourTurn: Boolean get() = !finished && !thinking && (twoPlayer || pos.black == youBlack)
 
     fun lastMove(): Int? = played.lastOrNull()
 
@@ -197,7 +200,7 @@ object ChessGame {
     fun takeBack() {
         if (moves.isEmpty()) return
         if (thinking) { job?.cancel(); thinking = false }
-        val n = if (pos.black == youBlack) 2 else 1
+        val n = if (twoPlayer) 1 else if (pos.black == youBlack) 2 else 1
         repeat(n.coerceAtMost(moves.size)) { pos.takeBack(); moves.removeAt(moves.size - 1); sans.removeAt(sans.size - 1); played.removeAt(played.size - 1) }
         resigned = null
         version++; save()
@@ -216,7 +219,7 @@ object ChessGame {
 
     private fun rivalTurnIfDue() {
         val scope = scope ?: return
-        if (finished || pos.black == youBlack || thinking) return
+        if (twoPlayer || finished || pos.black == youBlack || thinking) return
         thinking = true
         val turn = ++turns
         job = scope.launch {

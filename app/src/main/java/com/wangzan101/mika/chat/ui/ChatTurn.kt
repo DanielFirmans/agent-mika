@@ -69,6 +69,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -521,27 +523,40 @@ private fun GoalChecklistRow(goals: GoalChecklist, runId: String?) {
 private fun ThoughtBlocks(thoughts: List<String>, runId: String?) {
     val c = MikaTheme.colors
     var expanded by rememberSaveable(runId) { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth()) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+            .background(c.surface)
+            .border(1.dp, c.hair, androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+            .testTag("thought-blocks"),
+    ) {
         Row(
-            Modifier.clip(MikaShapes.Pill).clickable(role = Role.Button) { expanded = !expanded }
-                .testTag("thought-blocks").padding(vertical = 4.dp),
+            Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button) { expanded = !expanded }
+                .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(MikaIcons.Spark, null, Modifier.size(14.dp), tint = c.ink3)
-            Text(stringResource(R.string.desk_thinking), style = DoneText, color = c.ink3)
-            Icon(MikaIcons.Chevron, null, Modifier.size(12.dp).rotate(if (expanded) 90f else 0f), tint = c.ink3)
+            Text("Thought", style = DoneText, color = c.ink2, fontWeight = FontWeight.Medium)
+            Icon(
+                MikaIcons.Chevron,
+                null,
+                Modifier.size(12.dp).rotate(if (expanded) 90f else 0f),
+                tint = c.ink3,
+            )
         }
         if (expanded) {
-            Row(
-                Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(top = 2.dp, end = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Box(Modifier.width(2.dp).fillMaxHeight().background(c.hair))
-                Column(Modifier.weight(1f)) {
-                    thoughts.forEach { text ->
-                        MarkdownText(text, MikaType.Body.copy(color = c.ink2), Modifier.padding(bottom = 6.dp))
-                    }
+                thoughts.forEach { text ->
+                    MarkdownText(text, MikaType.Caption.copy(color = c.ink3))
                 }
             }
         }
@@ -671,23 +686,55 @@ private fun StepItem(
 /** 等宽字:终端命令卡片里的 `$ 命令` 和输出。 */
 private val TerminalText = MikaType.Hint.copy(fontFamily = FontFamily.Monospace)
 
-/** 终端命令(run_command / root 命令)的小卡片:一行 `$ 命令`,下面输出摘要;没输出又没办成时退回那行字。 */
+/** cl0udly-style terminal command card: `$ command`, dark monospace output block, and exit status dot. */
 @Composable
 private fun TerminalAction(a: StepAction, modifier: Modifier = Modifier) {
     val c = MikaTheme.colors
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
     Column(
-        modifier.fillMaxWidth().clip(MikaShapes.Tile).background(c.fill)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(c.surface)
+            .border(1.dp, c.hair, shape)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                .background(c.fill)
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             Text("$", style = TerminalText, color = c.ink3)
             Text(a.command.orEmpty(), Modifier.weight(1f), style = TerminalText, color = c.ink)
         }
         val out = a.output?.takeIf(String::isNotBlank)
         when {
-            out != null -> Text(out, style = TerminalText, color = if (a.failed) c.bad else c.ink2)
+            out != null -> Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                    .background(if (c.isDark) Color(0xFF0A0A0C) else c.fill.copy(alpha = 0.6f))
+                    .border(1.dp, c.hair.copy(alpha = 0.6f), androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+            ) {
+                Text(out, style = TerminalText, color = if (a.failed) c.bad else c.ink2)
+            }
             a.failed -> Text(ChatCopy.actionLine(a), style = TerminalText, color = c.bad)
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Box(Modifier.size(6.dp).background(if (a.failed) c.bad else c.ok, CircleShape))
+            Text(
+                if (a.failed) "failed" else "exit 0",
+                style = TerminalText.copy(fontSize = 11.sp),
+                color = if (a.failed) c.bad else c.ink3,
+            )
         }
     }
 }
