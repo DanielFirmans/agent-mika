@@ -116,8 +116,20 @@ internal fun ConversationUsageContent(
 private fun ConversationTokens(usage: ConversationUsage) {
     val c = MikaTheme.colors
     val total = "${UsageCopy.compactTokens(usage.input + usage.output)} ${UsageCopy.UNIT}"
-    Text(stringResource(if (usage.partial) R.string.chat_conversation_tokens_partial else R.string.chat_conversation_tokens, total),
-        Modifier.padding(top = 16.dp), style = MikaType.BodyStrong, color = c.ink)
+    val fraction = usageFraction(usage.latest)
+    Row(
+        Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        UsageRing(fraction, Modifier.size(22.dp), stroke = 2.dp)
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(if (usage.partial) R.string.chat_conversation_tokens_partial else R.string.chat_conversation_tokens, total),
+                style = MikaType.BodyStrong, color = c.ink)
+            if (fraction != null) {
+                Text(UsageCopy.percent(fraction.toDouble()), style = MikaType.Hint, color = c.ink3)
+            }
+        }
+    }
     CountRow(stringResource(R.string.metrics_input_tokens), UsageCopy.compactTokens(usage.input))
     CountRow(stringResource(R.string.metrics_output_tokens), UsageCopy.compactTokens(usage.output))
     CountRow(stringResource(R.string.chat_cache_rate), usage.cacheRate?.let(UsageCopy::percent) ?: stringResource(R.string.trace_unknown))
