@@ -516,6 +516,7 @@ fun ChatScreen(
                             .testTag("chat-usage-title").height(MikaSize.IconButton + 4.dp).padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(assistantNickname, style = MikaType.Title.copy(fontWeight = WordmarkWeight), color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            ChatUsageRing(ui.conversationId)
                         }
                     }
                     GlassSurface(backdrop = backdrop, modifier = Modifier.align(Alignment.CenterEnd), shape = TopBarShape) {
