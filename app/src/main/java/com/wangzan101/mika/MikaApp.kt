@@ -717,6 +717,7 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
             playVideo = { id, path -> playWorkspaceVideo(id, path) },
             videoPosterLoader = { id, path -> videoPoster(id, path) },
             activities = taskState.activities,
+            thoughts = taskState.thoughts,
             steers = taskState.steers,
             summarizing = taskState.summarizing,
             importAttachments = { id, uris ->

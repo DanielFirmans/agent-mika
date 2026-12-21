@@ -372,6 +372,8 @@ class TaskRun(
     val phoneFrames: StateFlow<Bitmap?> get() = runState.phoneFrames
     /** 本任务到此刻的活动(实际做过的事);悬浮胶囊的卡片按任务取,不只看显示中的那个。 */
     val activities: StateFlow<List<RunEvent.Activity>> get() = runState.activities
+    /** 本任务到此刻模型给出的思考块(Thinking);聊天页显示成可展开的思考块,结束时随这一轮存进对话。 */
+    val thoughts: StateFlow<List<String>> get() = runState.thoughts
     /** 本任务的虚拟屏编号;屏到用到系统命令、事件工具或第一次打开 App 时才建,之前和释放之后为 -1。 */
     val displayId: StateFlow<Int> get() = runState.displayId
     /** 本任务小窗的直接操作口;屏建好才有,释放后回到 null。 */
@@ -482,13 +484,16 @@ class TaskRun(
     /** 和 [joinedSteers] 一一对应:每句插话交给模型之前已经说完的那段回复,没有的是空串。 */
     fun joinedFinished(): List<String> = steerCoordinator.joinedFinished()
 
-    /** 运行事件里界面要跟的两样:实际做过的事,和插话已交给模型。 */
+    /** 运行事件里界面要跟的几样:实际做过的事、模型的思考块,和插话已交给模型。 */
     internal val liveEvents = object : RunSink {
         override fun event(e: RunEvent) {
             when {
                 e is RunEvent.Activity -> synchronized(service.taskState.shownLock) {
                     val n = synchronized(runState.activityLog) { runState.activityLog += e; runState.activityLog.size }
                     runState._activities.value = runState.logView(n)
+                }
+                e is RunEvent.ModelReply && e.acted -> e.thinking?.takeIf(String::isNotBlank)?.let { t ->
+                    synchronized(service.taskState.shownLock) { runState._thoughts.value = runState._thoughts.value + t }
                 }
                 e is RunEvent.State && e.name == "reply_interrupted" -> steerCoordinator.onInterrupted(e.detail)
                 e is RunEvent.State && e.name == "reply_finished_before_steer" -> steerCoordinator.onFinished(e.detail)
