@@ -240,7 +240,14 @@ class AndroidSandbox internal constructor(
      * 一来就先停掉进程、收回许可,不会被一个任务里开着的 server 挡上一个小时;之后再调这个进程就报连接已断。
      * 建目录到启动这一段另拿一次短的 shared,独占的要等它做完才删,启动完再核一次有没有被收回。
      */
-    override suspend fun openProcess(workspace: String, argv: List<String>, cwd: String?, environment: Map<String, String>): SandboxProcess {
+    override suspend fun openProcess(workspace: String, argv: List<String>, cwd: String?, environment: Map<String, String>): SandboxProcess =
+        openProcess(workspace, argv, cwd, environment, 3600)
+
+    /**
+     * [openProcess] 的限时版:启动器的时限由 [timeoutSec] 定(0 为不限时)。OpenCode 引擎的常驻 server 用不限时,
+     * 免得跑超过一小时被启动器收掉;其余照旧。
+     */
+    suspend fun openProcess(workspace: String, argv: List<String>, cwd: String?, environment: Map<String, String>, timeoutSec: Int): SandboxProcess {
         val network = (status() as? SandboxStatus.Ready)?.network == true
         val rel = cwd?.takeIf { it.isNotEmpty() }?.let { c ->
             val n = SandboxPaths.normalize(c)?.takeIf(SandboxPaths::isWritable)
@@ -274,7 +281,7 @@ class AndroidSandbox internal constructor(
                 } else {
                     environment
                 }
-                val cmd = ProcRunner.argv(dirs, ws, rel, 3600, network, standIns(), argv, maxFileMb = maxFileMb(), extraBinds = extraBinds)
+                val cmd = ProcRunner.argv(dirs, ws, rel, timeoutSec, network, standIns(), argv, maxFileMb = maxFileMb(), extraBinds = extraBinds)
                 val env = ProcRunner.env(dirs, null, null, workspace, if (network) proxy() else "", extra = envOf(workspace) + cleanEnvironment)
                 val p = withContext(launcherThread + NonCancellable) {
                     sandboxProcess(cmd, env, mergeStderr = false).start()

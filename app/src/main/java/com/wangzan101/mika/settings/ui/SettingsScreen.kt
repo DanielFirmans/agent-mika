@@ -157,6 +157,7 @@ fun SettingsScreen(
     /** 模型下的子页(用量、语音输入、朗读、通话方式、语音服务、图片/视频模型),由 Activity 路由打开。 */
     onOpenModelRoute: ((SettingsModelRoute) -> Unit)? = null,
     onOpenLocalAi: () -> Unit = {},
+    onOpenOpenCode: () -> Unit = {},
     onOpenObsidian: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
     onOpenChess: () -> Unit = {},
@@ -326,6 +327,7 @@ fun SettingsScreen(
             SettingsDestination.Quit -> confirmingQuit = true
             SettingsDestination.About -> onOpenAbout()
             SettingsDestination.LocalAi -> onOpenLocalAi()
+            SettingsDestination.OpenCode -> onOpenOpenCode()
             SettingsDestination.Obsidian -> onOpenObsidian()
             SettingsDestination.Downloads -> onOpenDownloads()
         }
@@ -363,6 +365,7 @@ fun SettingsScreen(
             biometricLock = biometricLock,
             onBiometricLock = { flags.setBiometricLock(it); biometricLock = it },
             onOpenLocalAi = onOpenLocalAi,
+            onOpenOpenCode = onOpenOpenCode,
             onOpenObsidian = onOpenObsidian,
             onOpenDownloads = onOpenDownloads,
             onOpenChess = onOpenChess,
@@ -652,6 +655,7 @@ internal fun SettingsContent(
     biometricLock: Boolean = false,
     onBiometricLock: ((Boolean) -> Unit)? = null,
     onOpenLocalAi: () -> Unit = {},
+    onOpenOpenCode: () -> Unit = {},
     onOpenObsidian: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
     onOpenChess: () -> Unit = {},
@@ -687,6 +691,9 @@ internal fun SettingsContent(
                 RowChevron()
             }
             ListRow(MikaIcons.Download, stringResource(R.string.local_ai_title), stringResource(R.string.local_ai_subtitle), onClick = onOpenLocalAi) {
+                RowChevron()
+            }
+            ListRow(MikaIcons.Terminal, stringResource(R.string.opencode_title), stringResource(R.string.opencode_subtitle), onClick = onOpenOpenCode) {
                 RowChevron()
             }
         }
