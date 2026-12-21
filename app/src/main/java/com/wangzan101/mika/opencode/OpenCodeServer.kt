@@ -134,6 +134,8 @@ class OpenCodeServer(private val app: MikaApp, private val runtime: OpenCodeRunt
         val store = ProviderStore.get(app)
         val providers = store.providers.value
         val configs = store.configs.value
+        val mainCfg = store.roles.value.main?.let { mid -> configs.firstOrNull { it.id == mid } }
+        var defaultModelRef: String? = null
         val entries = providers.mapNotNull { p ->
             val npm = when (p.kind) {
                 ProviderConfig.Kind.OpenAiCompat -> "@ai-sdk/openai-compatible"
@@ -152,11 +154,18 @@ class OpenCodeServer(private val app: MikaApp, private val runtime: OpenCodeRunt
             p.typedModels.forEach { modelMap.putIfAbsent(it, p.modelAliases[it]?.takeIf { a -> a.isNotBlank() } ?: it) }
             if (modelMap.isEmpty()) return@mapNotNull null
             val id = "mika-" + p.id.lowercase().replace(Regex("[^a-z0-9_-]"), "-")
+            if (mainCfg != null && mainCfg.providerId == p.id && mainCfg.model in modelMap) {
+                defaultModelRef = "$id/${mainCfg.model}"
+            } else if (defaultModelRef == null) {
+                defaultModelRef = "$id/${modelMap.keys.first()}"
+            }
             Triple(id, Triple(npm, p.name.ifBlank { p.id }, baseUrl to apiKey), modelMap)
         }
         if (entries.isEmpty()) return null
+        val useAutoDefault = (settings.modelProvider.isNullOrBlank() || settings.modelId.isNullOrBlank()) && defaultModelRef != null
         buildJsonObject {
             put("\$schema", "https://opencode.ai/config.json")
+            if (useAutoDefault) put("model", defaultModelRef)
             putJsonObject("provider") {
                 entries.forEach { (id, meta, models) ->
                     val (npm, name, conn) = meta

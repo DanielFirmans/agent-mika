@@ -68,6 +68,9 @@ internal fun DrawerShortcuts(
     onMemory: () -> Unit,
     onScreens: () -> Unit,
     onDownloads: () -> Unit,
+    onMiniGame: () -> Unit = {},
+    onChess: () -> Unit = {},
+    onPong: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val c = MikaTheme.colors
@@ -88,6 +91,9 @@ internal fun DrawerShortcuts(
         DrawerShortcutId.Memory -> onMemory()
         DrawerShortcutId.Screens -> onScreens()
         DrawerShortcutId.Downloads -> onDownloads()
+        DrawerShortcutId.MiniGame -> onMiniGame()
+        DrawerShortcutId.Chess -> onChess()
+        DrawerShortcutId.Pong -> onPong()
     }
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -156,6 +162,9 @@ private fun shortcutIcon(id: DrawerShortcutId): ImageVector = when (id) {
     DrawerShortcutId.Memory -> MikaIcons.Book
     DrawerShortcutId.Screens -> MikaIcons.Phone
     DrawerShortcutId.Downloads -> MikaIcons.Download
+    DrawerShortcutId.MiniGame -> MikaIcons.Spark
+    DrawerShortcutId.Chess -> MikaIcons.Apps
+    DrawerShortcutId.Pong -> MikaIcons.Play
 }
 
 @Composable
@@ -171,6 +180,9 @@ private fun shortcutLabel(id: DrawerShortcutId, assistantNickname: String): Stri
     DrawerShortcutId.Memory -> stringResource(R.string.memory_and_skills)
     DrawerShortcutId.Screens -> stringResource(R.string.screens_title)
     DrawerShortcutId.Downloads -> stringResource(R.string.downloads_short)
+    DrawerShortcutId.MiniGame -> "Mini game"
+    DrawerShortcutId.Chess -> "Chess"
+    DrawerShortcutId.Pong -> "Ping-pong"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

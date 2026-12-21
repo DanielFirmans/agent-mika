@@ -135,16 +135,18 @@ private fun PongField() {
                 if (now >= serveAt) serve(true) else continue
             }
             val target = (bx / w).coerceIn(0.16f, 0.84f)
-            val lv = when (level) { "easy" -> 0.5f; "hard" -> 1.3f; else -> 1f }
-            val maxStep = ((0.7f + rally * 0.03f).coerceAtMost(1.15f) * lv) * dt
-            cloud += (target - cloud).coerceIn(-maxStep, maxStep)
+            if (level != "1v1") {
+                val lv = when (level) { "easy" -> 0.5f; "hard" -> 1.3f; else -> 1f }
+                val maxStep = ((0.7f + rally * 0.03f).coerceAtMost(1.15f) * lv) * dt
+                cloud += (target - cloud).coerceIn(-maxStep, maxStep)
+            }
             bx += vx * dt
             by += vy * dt
             if (bx < 0) { bx = 0f; vx = -vx }
             if (bx > w - ball) { bx = w - ball; vx = -vx }
             val cw = w * 0.28f
             val ch = cw * CH / CW
-            val cloudBottom = topGap + ch
+            val cloudBottom = if (level == "1v1") topGap + 48f + padH else topGap + ch
             val padTop = h - bottomGap
             val padW = w * 0.26f
             if (vy < 0 && by <= cloudBottom && by > cloudBottom - ball * 2 && bx + ball > cloud * w - cw / 2 && bx < cloud * w + cw / 2) {
@@ -152,6 +154,7 @@ private fun PongField() {
                 vy = -vy * 1.05f
                 vx += ((bx + ball / 2) / w - cloud) * w * 2.2f
                 rally++
+                if (level == "1v1") haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 mood = CloudMood.Happy
             }
             if (vy > 0 && by + ball >= padTop && by + ball < padTop + padH * 2 && bx + ball > me * w - padW / 2 && bx < me * w + padW / 2) {
@@ -189,16 +192,19 @@ private fun PongField() {
         Canvas(
             Modifier.fillMaxSize()
                 .onSizeChanged { w = it.width.toFloat(); h = it.height.toFloat() }
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        val first = awaitFirstDown()
-                        me = (first.position.x / size.width).coerceIn(0.13f, 0.87f)
+                .pointerInput(level) {
+                    awaitPointerEventScope {
                         while (true) {
                             val ev = awaitPointerEvent()
-                            val ch = ev.changes.firstOrNull() ?: break
-                            if (!ch.pressed) break
-                            ch.consume()
-                            me = (ch.position.x / size.width).coerceIn(0.13f, 0.87f)
+                            ev.changes.filter { it.pressed }.forEach { ch ->
+                                val nx = (ch.position.x / size.width).coerceIn(0.13f, 0.87f)
+                                if (level == "1v1" && ch.position.y < size.height * 0.5f) {
+                                    cloud = nx
+                                } else {
+                                    me = nx
+                                }
+                                ch.consume()
+                            }
                         }
                     }
                 },
@@ -209,19 +215,23 @@ private fun PongField() {
                 drawRect(c.hair, Offset(x, size.height * 0.5f), Size(ball, 2f))
                 x += ball * 2
             }
-            val cw = size.width * 0.28f
-            drawIconCloud(
-                cloud * size.width - cw / 2,
-                topGap,
-                cw,
-                mood,
-                (((bx / size.width) - cloud) * 0.08f).coerceIn(-0.035f, 0.035f),
-                0f,
-                if (c.isDark) c.bg else CLOUD_INK,
-                eyeDy = 0.05f,
-                outline = if (c.isDark) null else CLOUD_INK,
-            )
             val padW = size.width * 0.26f
+            if (level == "1v1") {
+                drawRect(c.ink, Offset(cloud * size.width - padW / 2, topGap + 48f), Size(padW, padH))
+            } else {
+                val cw = size.width * 0.28f
+                drawIconCloud(
+                    cloud * size.width - cw / 2,
+                    topGap,
+                    cw,
+                    mood,
+                    (((bx / size.width) - cloud) * 0.08f).coerceIn(-0.035f, 0.035f),
+                    0f,
+                    if (c.isDark) c.bg else CLOUD_INK,
+                    eyeDy = 0.05f,
+                    outline = if (c.isDark) null else CLOUD_INK,
+                )
+            }
             drawRect(c.ink, Offset(me * size.width - padW / 2, size.height - bottomGap), Size(padW, padH))
             drawRect(CLOUD_LILAC, Offset(bx, by), Size(ball, ball))
         }
@@ -234,14 +244,20 @@ private fun PongField() {
             Text("rally $rally", fontSize = 13.sp, color = c.ink3)
         }
         Row(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf("easy" to "Easy", "normal" to "Normal", "hard" to "Hard").forEach { (k, label) ->
+            listOf("easy" to "Easy", "normal" to "Normal", "hard" to "Hard", "1v1" to "1v1").forEach { (k, label) ->
                 val on = level == k
                 Text(
                     label,
                     Modifier
                         .clip(CircleShape)
                         .then(if (on) Modifier.background(c.ink.copy(alpha = 0.1f)) else Modifier)
-                        .clickable { level = k; you = 0; him = 0; rally = 0 }
+                        .clickable {
+                            level = k
+                            you = 0
+                            him = 0
+                            rally = 0
+                            line = if (k == "1v1") "2 players! Top & bottom." else "Ready? Drag to move."
+                        }
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     fontSize = 13.sp,
                     color = if (on) c.ink else c.ink3,

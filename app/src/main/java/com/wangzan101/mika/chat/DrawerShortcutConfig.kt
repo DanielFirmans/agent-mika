@@ -16,6 +16,9 @@ enum class DrawerShortcutId(val tag: String) {
     Memory("drawer-memory"),
     Screens("drawer-screens"),
     Downloads("drawer-downloads"),
+    MiniGame("drawer-minigame"),
+    Chess("drawer-chess"),
+    Pong("drawer-pong"),
 }
 
 object DrawerShortcutsCatalog {

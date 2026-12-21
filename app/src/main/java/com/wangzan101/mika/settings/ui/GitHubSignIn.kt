@@ -1,14 +1,23 @@
 package com.wangzan101.mika.settings.ui
 
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -18,30 +27,32 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.foundation.layout.Column
-import kotlinx.coroutines.launch
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.wangzan101.mika.R
 import com.wangzan101.mika.settings.GitHubAuth
 import com.wangzan101.mika.settings.GitHubStore
 import com.wangzan101.mika.ui.components.ListRow
+import com.wangzan101.mika.ui.components.MikaDialog
 import com.wangzan101.mika.ui.components.RowChevron
 import com.wangzan101.mika.ui.components.RowValue
-import com.wangzan101.mika.ui.components.MikaDialog
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
+import kotlinx.coroutines.launch
 
 @Composable
 fun GitHubSignInRow(store: GitHubStore, first: Boolean = false, onDone: () -> Unit = {}) {
-    val context = LocalContext.current
     GitHubAuth.bind(store)
     var dialog by remember { mutableStateOf(false) }
     var account by remember(store) { mutableStateOf(store.account) }
@@ -73,82 +84,163 @@ private fun GitHubSignInDialog(
     onDismissRequest: () -> Unit,
     onDone: () -> Unit = {},
 ) {
+    val c = MikaTheme.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val state by GitHubAuth.state.collectAsState()
     val account by remember(store) { mutableStateOf(store.account) }
 
     MikaDialog(
-        onDismissRequest = onDismissRequest,
+        onDismissRequest = {
+            if (state is GitHubAuth.State.Code) GitHubAuth.cancel()
+            onDismissRequest()
+        },
         title = { Text(text = stringResource(R.string.github_title)) },
         text = {
             Column(
-                modifier = Modifier.widthIn(max = 280.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when (val s = state) {
                     is GitHubAuth.State.Idle -> {
-                        Text(text = stringResource(R.string.github_intro), style = MikaType.Body)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            TextButton(
-                                onClick = { scope.launch { GitHubAuth.signIn() } },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) { Text(stringResource(R.string.github_sign_in)) }
-                            TextButton(onClick = onDismissRequest) { Text(stringResource(R.string.github_cancel)) }
-                        }
+                        Text(text = stringResource(R.string.github_intro), style = MikaType.Body, color = c.ink2)
                     }
                     is GitHubAuth.State.Code -> {
-                        Text(text = stringResource(R.string.github_code, s.userCode))
+                        Text(
+                            text = "Tap the code below to copy, then paste it in your browser to sign in:",
+                            style = MikaType.Caption,
+                            color = c.ink3,
+                        )
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(c.fill)
+                                .border(1.dp, c.hair, RoundedCornerShape(14.dp))
+                                .clickable { copyText(context, "github_code", s.userCode, "Code copied: ${s.userCode}") }
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text(text = s.url, style = MikaType.Caption, modifier = Modifier.fillMaxWidth())
-                            IconButton(onClick = { copyUrl(context, s.url) }) {
-                                Icon(imageVector = MikaIcons.Copy, contentDescription = stringResource(R.string.github_copy))
+                            Text(
+                                text = s.userCode,
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace,
+                                letterSpacing = 2.sp,
+                                color = c.ink,
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(MikaIcons.Copy, contentDescription = "Copy code", tint = c.accent, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Copy", style = MikaType.Caption, color = c.accent, fontWeight = FontWeight.SemiBold)
                             }
                         }
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { copyText(context, "github_url", s.url, context.getString(R.string.github_copied)) }
+                                .padding(horizontal = 4.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = s.url,
+                                style = MikaType.Caption,
+                                color = c.ink3,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(
+                                onClick = { copyText(context, "github_url", s.url, context.getString(R.string.github_copied)) },
+                                modifier = Modifier.size(32.dp),
+                            ) {
+                                Icon(MikaIcons.Copy, contentDescription = stringResource(R.string.github_copy), tint = c.ink3, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            TextButton(onClick = { GitHubAuth.cancel(); onDismissRequest() }) { Text(stringResource(R.string.github_cancel)) }
+                            CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = c.accent)
+                            Text("Waiting for authorization…", style = MikaType.Caption, color = c.ink3)
                         }
                     }
                     is GitHubAuth.State.Working -> {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            CircularProgressIndicator(Modifier.size(16.dp))
-                            Text(text = s.step, style = MikaType.Body)
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = c.accent)
+                            Text(text = s.step, style = MikaType.Body, color = c.ink)
                         }
                     }
                     GitHubAuth.State.Done -> {
-                        Text(text = stringResource(R.string.github_signed_in_as, (store.account ?: account)?.login ?: ""))
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { onDismissRequest(); onDone() }) { Text(stringResource(R.string.github_done)) }
-                        }
+                        Text(
+                            text = stringResource(R.string.github_signed_in_as, (store.account ?: account)?.login ?: ""),
+                            style = MikaType.Body,
+                            color = c.ink,
+                        )
                     }
                     is GitHubAuth.State.Failed -> {
-                        Text(text = stringResource(R.string.github_failed, s.message))
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { scope.launch { GitHubAuth.signIn() } }) { Text(stringResource(R.string.github_retry)) }
-                            TextButton(onClick = onDismissRequest) { Text(stringResource(R.string.github_cancel)) }
-                        }
+                        Text(
+                            text = stringResource(R.string.github_failed, s.message),
+                            style = MikaType.Body,
+                            color = c.bad,
+                        )
                     }
                 }
+            }
+        },
+        confirmButton = {
+            when (val s = state) {
+                is GitHubAuth.State.Idle -> TextButton(onClick = { scope.launch { GitHubAuth.signIn() } }) {
+                    Text(stringResource(R.string.github_sign_in), fontWeight = FontWeight.SemiBold)
+                }
+                is GitHubAuth.State.Code -> TextButton(
+                    onClick = {
+                        copyText(context, "github_code", s.userCode, "Code copied: ${s.userCode}")
+                        openDeviceBrowser(context, s.url)
+                    },
+                ) {
+                    Icon(MikaIcons.External, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Open browser", fontWeight = FontWeight.SemiBold)
+                }
+                GitHubAuth.State.Done -> TextButton(onClick = { onDismissRequest(); onDone() }) {
+                    Text(stringResource(R.string.github_done), fontWeight = FontWeight.SemiBold)
+                }
+                is GitHubAuth.State.Failed -> TextButton(onClick = { scope.launch { GitHubAuth.signIn() } }) {
+                    Text(stringResource(R.string.github_retry), fontWeight = FontWeight.SemiBold)
+                }
+                is GitHubAuth.State.Working -> Unit
+            }
+        },
+        dismissButton = {
+            when (state) {
+                is GitHubAuth.State.Idle,
+                is GitHubAuth.State.Failed,
+                -> TextButton(onClick = onDismissRequest) {
+                    Text(stringResource(R.string.github_cancel))
+                }
+                is GitHubAuth.State.Code -> TextButton(onClick = { GitHubAuth.cancel(); onDismissRequest() }) {
+                    Text(stringResource(R.string.github_cancel))
+                }
+                else -> Unit
             }
         },
     )
 }
 
-private fun copyUrl(context: Context, url: String) {
+private fun copyText(context: Context, label: String, value: String, toast: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("github_url", url))
-    android.widget.Toast.makeText(context, context.getString(R.string.github_copied), android.widget.Toast.LENGTH_SHORT).show()
+    clipboard.setPrimaryClip(ClipData.newPlainText(label, value))
+    Toast.makeText(context, toast, Toast.LENGTH_SHORT).show()
+}
+
+private fun openDeviceBrowser(context: Context, url: String) {
+    runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }.onFailure {
+        Toast.makeText(context, "Could not open browser", Toast.LENGTH_SHORT).show()
+    }
 }

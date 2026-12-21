@@ -12,6 +12,7 @@ import com.wangzan101.mika.core.run.RunInbox
 import com.wangzan101.mika.core.run.record.Redactor
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.tool.HandBack
+import com.wangzan101.mika.files.ExternalStorage
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.opencode.OpenCodeApi
 import com.wangzan101.mika.opencode.OpenCodeQuestion
@@ -95,8 +96,12 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
     val prompted = AtomicBoolean(false)
     val roleByMessage = HashMap<String, String>()
     val previews = LinkedHashMap<String, StringBuilder>()
+    val thoughts = LinkedHashMap<String, StringBuilder>()
+    val emittedTools = HashSet<String>()
+    var stepNo = 1
 
     fun previewText(): String? = previews.values.joinToString("").trim().takeIf { it.isNotEmpty() }
+    fun thoughtText(): String? = thoughts.values.joinToString("\n\n").trim().takeIf { it.isNotEmpty() }
 
     // 输入:提问的回答直接交给 OpenCode;停止 = 中止会话
     inbox.bind(object : RunInbox.Handler {
@@ -144,21 +149,67 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                 }
                 "message.part.updated" -> {
                     val part = props["part"] as? JsonObject ?: return@collect
-                    if (part.strOrNull("type") != "text") return@collect
+                    val ptype = part.strOrNull("type").orEmpty()
                     val mid = part.strOrNull("messageID") ?: return@collect
                     // 只播助手的话:用户消息的回显(角色还没记下来或记成 user)不进预览
                     if (roleByMessage[mid] != "assistant") return@collect
                     val pid = part.strOrNull("id") ?: return@collect
-                    previews[pid] = StringBuilder(part.strOrNull("text").orEmpty())
-                    stateFlow.value = TaskState.Running(1, "", preview = previewText())
+                    when (ptype) {
+                        "text" -> {
+                            previews[pid] = StringBuilder(part.strOrNull("text").orEmpty())
+                            stateFlow.value = TaskState.Running(stepNo, "", preview = previewText())
+                        }
+                        "reasoning" -> {
+                            val t = part.strOrNull("text").orEmpty()
+                            if (t.isNotBlank()) thoughts[pid] = StringBuilder(t)
+                        }
+                        "tool" -> {
+                            val stateObj = part["state"] as? JsonObject ?: return@collect
+                            val status = stateObj.strOrNull("status").orEmpty()
+                            val toolName = part.strOrNull("tool").orEmpty()
+                            val inputObj = stateObj["input"] as? JsonObject
+                            val cmd = inputObj?.strOrNull("command")
+                                ?: inputObj?.strOrNull("cmd")
+                                ?: inputObj?.strOrNull("path")
+                                ?: inputObj?.strOrNull("pattern")
+                            val label = if (toolName.isNotBlank()) toolName else "command"
+                            if (status == "running") {
+                                stateFlow.value = TaskState.Running(stepNo, cmd?.let { "$label: ${it.take(60)}" } ?: label, preview = previewText())
+                            } else if ((status == "completed" || status == "error") && emittedTools.add(pid)) {
+                                val outText = stateObj.strOrNull("output") ?: stateObj.strOrNull("error")
+                                val now = System.currentTimeMillis()
+                                handle?.event(
+                                    RunEvent.Activity(
+                                        atMs = now,
+                                        step = stepNo,
+                                        kind = if (cmd != null && (toolName == "bash" || toolName == "shell")) "command" else "tool",
+                                        label = label,
+                                        target = cmd?.take(120),
+                                        failed = status == "error",
+                                        command = cmd?.take(400),
+                                        output = outText?.take(1200)?.let { Redactor.text(it) },
+                                    ),
+                                )
+                                stepNo++
+                                stateFlow.value = TaskState.Running(stepNo, "", preview = previewText())
+                            }
+                        }
+                    }
                 }
                 "message.part.delta" -> {
-                    if (props.strOrNull("field") != "text") return@collect
+                    val field = props.strOrNull("field").orEmpty()
                     val mid = props.strOrNull("messageID") ?: return@collect
                     if (roleByMessage[mid] != "assistant") return@collect
                     val pid = props.strOrNull("partID") ?: return@collect
-                    previews.getOrPut(pid) { StringBuilder() }.append(props.strOrNull("delta").orEmpty())
-                    stateFlow.value = TaskState.Running(1, "", preview = previewText())
+                    when (field) {
+                        "text" -> {
+                            previews.getOrPut(pid) { StringBuilder() }.append(props.strOrNull("delta").orEmpty())
+                            stateFlow.value = TaskState.Running(stepNo, "", preview = previewText())
+                        }
+                        "reasoning" -> {
+                            thoughts.getOrPut(pid) { StringBuilder() }.append(props.strOrNull("delta").orEmpty())
+                        }
+                    }
                 }
                 "permission.asked" -> {
                     // 会话规则已经全放行;真还有来的,替用户同意这一次
@@ -192,10 +243,13 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
         }
     }
 
-    // 发目标;新会话先把 Mika 这边的近期对话带上(两向同步的一半:Mika 的历史接着 OpenCode 聊)
+    // 发目标;新会话先把 Mika 这边的近期对话和存储提示带上(两向同步的一半:Mika 的历史接着 OpenCode 聊)
     val modelProvider = oc.settings.modelProvider
     val modelId = oc.settings.modelId
-    val promptText = if (!hadSession) seedFromTurns(priorTurns, shownGoal) else shownGoal
+    val storageHint = if (ExternalStorage.isGranted(app)) {
+        "[System note: Phone shared storage is directly mounted at /sdcard (and /storage/emulated/0). For reading/listing phone files, use a single fast shell command (ls/cat/find) directly on /sdcard instead of opening any app or screen.]"
+    } else null
+    val promptText = if (!hadSession) seedFromTurns(priorTurns, shownGoal, storageHint) else shownGoal
     val send = runCatching { api.promptAsync(session.id, dir, api.textParts(promptText), modelProvider, modelId) }
 
     val result: TaskState = if (send.isFailure) {
@@ -236,8 +290,8 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
         val now = System.currentTimeMillis()
         when (result) {
             is TaskState.Succeeded -> h.event(
-                RunEvent.ModelReply(now, 1, RunEvent.clip(Redactor.text(result.answer)), null, null,
-                    null, null, null, repliedAtMs = now),
+                RunEvent.ModelReply(now, stepNo, RunEvent.clip(Redactor.text(result.answer)), null, null,
+                    null, null, null, repliedAtMs = now, thinking = thoughtText()?.let { Redactor.text(it) }),
             )
             is TaskState.Failed -> h.event(RunEvent.State(now, "opencode_error", Redactor.text(result.reason)))
             TaskState.Cancelled -> h.event(RunEvent.State(now, "opencode_cancelled", ""))
@@ -252,19 +306,23 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
  * 新起的 OpenCode 会话头一次提问时,把 Mika 这个对话最近的几轮(谁说了什么、Mika 答成什么样)摘要带上,
  * 再接新要求——OpenCode 的 agent 因此知道之前在这边聊过什么。旧会话不带(它自己有历史)。
  */
-private fun seedFromTurns(priorTurns: List<Turn>, goal: String): String {
+private fun seedFromTurns(priorTurns: List<Turn>, goal: String, storageHint: String? = null): String {
     val recent = priorTurns.filter { it.userText.isNotBlank() }.takeLast(SEED_TURNS)
-    if (recent.isEmpty()) return goal
+    if (recent.isEmpty() && storageHint == null) return goal
     val sb = StringBuilder()
-    sb.append("[Context: the previous Mika conversation, for reference]\n")
-    recent.forEachIndexed { i, t ->
-        sb.append(i + 1).append(". user: ").append(t.userText.take(300).replace('\n', ' ')).append('\n')
-        val outcome = t.outcome.trim()
-        if (outcome.isNotEmpty()) {
-            sb.append("   mika: ").append(outcome.take(500).replace('\n', ' ')).append('\n')
+    storageHint?.let { sb.append(it).append("\n\n") }
+    if (recent.isNotEmpty()) {
+        sb.append("[Context: the previous Mika conversation, for reference]\n")
+        recent.forEachIndexed { i, t ->
+            sb.append(i + 1).append(". user: ").append(t.userText.take(300).replace('\n', ' ')).append('\n')
+            val outcome = t.outcome.trim()
+            if (outcome.isNotEmpty()) {
+                sb.append("   mika: ").append(outcome.take(500).replace('\n', ' ')).append('\n')
+            }
         }
+        sb.append('\n')
     }
-    sb.append("\n[New request]\n").append(goal)
+    sb.append("[New request]\n").append(goal)
     return sb.toString()
 }
 

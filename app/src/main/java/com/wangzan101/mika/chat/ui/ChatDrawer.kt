@@ -83,6 +83,9 @@ fun ChatDrawer(
     onGhostPure: () -> Unit = {},
     onScreens: () -> Unit = {},
     onDownloads: () -> Unit = {},
+    onMiniGame: () -> Unit = {},
+    onChess: () -> Unit = {},
+    onPong: () -> Unit = {},
     onSettings: () -> Unit,
     onOpen: (DrawerConversation) -> Unit,
     onAbout: () -> Unit = {},
@@ -169,6 +172,9 @@ fun ChatDrawer(
                 onMemory = onMemory,
                 onScreens = onScreens,
                 onDownloads = onDownloads,
+                onMiniGame = onMiniGame,
+                onChess = onChess,
+                onPong = onPong,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             )
             if (permanent) onShowScreen?.let {

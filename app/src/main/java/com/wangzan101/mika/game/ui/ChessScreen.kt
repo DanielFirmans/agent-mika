@@ -308,7 +308,7 @@ private fun Board(context: Context) {
                     val sq = squareAt(down.position, side)
                     if (sq < 0 || promo != null) return@awaitEachGesture
                     val piece = ChessGame.pos.board[sq]
-                    val mine = piece != 0 && Chess.isBlack(piece) == ChessGame.youBlack && ChessGame.yourTurn
+                    val mine = piece != 0 && (ChessGame.twoPlayer && Chess.isBlack(piece) == ChessGame.pos.black || !ChessGame.twoPlayer && Chess.isBlack(piece) == ChessGame.youBlack) && ChessGame.yourTurn
                     if (!mine) {
                         if (selected >= 0 && !tryMove(selected, sq, false)) selected = -1
                         return@awaitEachGesture
@@ -479,13 +479,18 @@ private fun PlayerStrip(you: Boolean) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (you) "You" else "Mika",
+                    when {
+                        ChessGame.twoPlayer && you -> "Player 1"
+                        ChessGame.twoPlayer -> "Player 2"
+                        you -> "You"
+                        else -> "Mika"
+                    },
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = c.ink,
                     maxLines = 1,
                 )
-                if (!you) {
+                if (!you && !ChessGame.twoPlayer) {
                     Spacer(Modifier.width(6.dp))
                     Text(
                         LEVELS[(ChessGame.level - 1).coerceIn(0, 4)].first,
@@ -499,6 +504,10 @@ private fun PlayerStrip(you: Boolean) {
                 if (t.isEmpty()) Captured(context, byYou = you)
                 else Text(t, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 2, color = c.ink2, modifier = Modifier.padding(top = 2.dp))
             }
+        }
+        if (!you && ChessGame.twoPlayer) {
+            Icon(MikaIcons.Person, contentDescription = null, tint = c.ink3, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
         }
         if (!you && ChessGame.thinking) {
             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = c.ink3)
@@ -700,7 +709,7 @@ private fun ResultPage(context: Context, onBoard: () -> Unit, onNew: () -> Unit)
         Spacer(Modifier.height(28.dp))
         Box(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(primaryBg).clickable {
-                ChessGame.newGame(ChessGame.youBlack, ChessGame.level)
+                ChessGame.newGame(ChessGame.youBlack, ChessGame.level, ChessGame.twoPlayer)
                 onBoard()
             }.padding(vertical = 15.dp),
             contentAlignment = Alignment.Center,
@@ -840,6 +849,7 @@ private fun DrawScope.drawMiniBoard(context: Context, board: IntArray, flip: Boo
 private fun NewGamePage(context: Context, onClose: () -> Unit, onDone: () -> Unit) {
     val c = MikaTheme.colors
     var side by remember { mutableStateOf(if (ChessGame.youBlack) "black" else "white") }
+    var twoPlayer by remember { mutableStateOf(ChessGame.twoPlayer) }
     var level by remember { mutableIntStateOf(ChessGame.level) }
     var talk by remember { mutableStateOf(ChessGame.talk) }
     val primaryBg = if (c.isDark) Color(0xFFF1EFE9) else Color(0xFF18181A)
@@ -858,42 +868,47 @@ private fun NewGamePage(context: Context, onClose: () -> Unit, onDone: () -> Uni
 
             SectionLabel("Rival")
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ChoiceCard("Mika", "Built-in engine, answers at once", true, Modifier.weight(1f), {}) {
+                ChoiceCard("Mika", "Built-in engine, answers at once", !twoPlayer, Modifier.weight(1f), { twoPlayer = false }) {
                     Canvas(Modifier.size(width = 34.dp, height = 20.dp)) {
                         drawIconCloud(0f, 0f, size.width, CloudMood.Happy, 0f, 0f, CLOUD_INK, outline = if (c.isDark) null else CLOUD_INK)
                     }
                 }
+                ChoiceCard("Friend (1v1)", "Pass & play on this phone", twoPlayer, Modifier.weight(1f), { twoPlayer = true }) {
+                    Icon(MikaIcons.Person, contentDescription = null, tint = c.ink, modifier = Modifier.size(24.dp))
+                }
             }
 
-            Spacer(Modifier.height(22.dp))
-            SectionLabel("Difficulty")
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, c.hair, RoundedCornerShape(14.dp))) {
-                LEVELS.forEachIndexed { i, (name, what) ->
-                    val on = level == i + 1
-                    Row(
-                        Modifier.fillMaxWidth().background(if (on) c.fill else Color.Transparent)
-                            .clickable { level = i + 1 }
-                            .padding(horizontal = 14.dp, vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            Modifier.size(26.dp).clip(CircleShape).background(if (on) c.ink else c.surface),
-                            contentAlignment = Alignment.Center,
+            if (!twoPlayer) {
+                Spacer(Modifier.height(22.dp))
+                SectionLabel("Difficulty")
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, c.hair, RoundedCornerShape(14.dp))) {
+                    LEVELS.forEachIndexed { i, (name, what) ->
+                        val on = level == i + 1
+                        Row(
+                            Modifier.fillMaxWidth().background(if (on) c.fill else Color.Transparent)
+                                .clickable { level = i + 1 }
+                                .padding(horizontal = 14.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("${i + 1}", fontSize = 13.sp, color = if (on) c.bg else c.ink3, fontWeight = FontWeight.SemiBold)
+                            Box(
+                                Modifier.size(26.dp).clip(CircleShape).background(if (on) c.ink else c.surface),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("${i + 1}", fontSize = 13.sp, color = if (on) c.bg else c.ink3, fontWeight = FontWeight.SemiBold)
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(name, fontSize = 15.sp, color = c.ink, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+                                Text(what, fontSize = 12.sp, color = c.ink3)
+                            }
+                            if (on) Icon(MikaIcons.Check, contentDescription = null, tint = c.ink, modifier = Modifier.size(18.dp))
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(name, fontSize = 15.sp, color = c.ink, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
-                            Text(what, fontSize = 12.sp, color = c.ink3)
-                        }
-                        if (on) Icon(MikaIcons.Check, contentDescription = null, tint = c.ink, modifier = Modifier.size(18.dp))
                     }
                 }
             }
 
             Spacer(Modifier.height(22.dp))
-            SectionLabel("Your color")
+            SectionLabel(if (twoPlayer) "Player 1 color" else "Your color")
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf("white" to "White", "random" to "Random", "black" to "Black").forEach { (id, label) ->
                     val on = side == id
@@ -922,18 +937,20 @@ private fun NewGamePage(context: Context, onClose: () -> Unit, onDone: () -> Uni
                 }
             }
 
-            Spacer(Modifier.height(22.dp))
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, c.hair, RoundedCornerShape(14.dp))
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Talk during the game", fontSize = 15.sp, color = c.ink)
-                    Text("Mika comments on your moves. You can turn it off during the game too.", fontSize = 12.sp, color = c.ink3, lineHeight = 16.sp)
+            if (!twoPlayer) {
+                Spacer(Modifier.height(22.dp))
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, c.hair, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Talk during the game", fontSize = 15.sp, color = c.ink)
+                        Text("Mika comments on your moves. You can turn it off during the game too.", fontSize = 12.sp, color = c.ink3, lineHeight = 16.sp)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    MikaSwitch(checked = talk, onCheckedChange = { talk = it })
                 }
-                Spacer(Modifier.width(10.dp))
-                MikaSwitch(checked = talk, onCheckedChange = { talk = it })
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -945,7 +962,7 @@ private fun NewGamePage(context: Context, onClose: () -> Unit, onDone: () -> Uni
                     else -> Math.random() < 0.5
                 }
                 ChessGame.talkOn(talk)
-                ChessGame.newGame(black, level)
+                ChessGame.newGame(black, level, twoPlayer)
                 onDone()
             }.padding(vertical = 15.dp),
             contentAlignment = Alignment.Center,
