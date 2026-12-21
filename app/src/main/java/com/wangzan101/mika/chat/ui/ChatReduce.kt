@@ -46,7 +46,7 @@ internal object ChatReduce {
             // 用工具的界面说法(和运行过程页同一份),不把工具名露给用户;经 MCP 的调用说连接器名
             list.map { a ->
                 val label = a.mcpConnector?.let(StatusCopy::calledMcp) ?: toolLabel(a.label)
-                StepAction(label, a.target?.let { where(it, appLabel) }, a.effect, a.failed)
+                StepAction(label, a.target?.let { where(it, appLabel) }, a.effect, a.failed, a.command, a.output)
             }
         }
 
@@ -183,6 +183,7 @@ internal object ChatReduce {
         }
         return Exchange(t.userText, emptyList(), status, live = false, runId = t.runId,
             memoryNotes = t.memoryNotes, usedMemory = t.usedMemory, skillNotes = t.skillNotes,
+            thoughts = t.thoughts,
             audios = t.audios,
             photos = t.photos,
             videos = t.videos,

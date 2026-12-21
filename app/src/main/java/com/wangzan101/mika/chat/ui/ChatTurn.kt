@@ -20,11 +20,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -66,6 +68,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -121,6 +124,7 @@ internal fun LazyListScope.exchange(
             UserBubble(ex.goal, conversationId, key = "u$index", edited = ex.edited, editHistory = ex.editHistory, turnIndex = index)
         }
     }
+    if (ex.thoughts.isNotEmpty()) item("t$index") { ThoughtBlocks(ex.thoughts, ex.runId) }
     val paused = ex.status is ExchangeStatus.Paused || ex.status is ExchangeStatus.WaitingUnlock ||
         ex.status is ExchangeStatus.NeedsTakeover || ex.status is ExchangeStatus.NeedsConfirmation ||
         ex.status is ExchangeStatus.NeedsInput || ex.status is ExchangeStatus.Queued
@@ -509,6 +513,41 @@ private fun GoalChecklistRow(goals: GoalChecklist, runId: String?) {
     }
 }
 
+/**
+ * 可收起的思考块:一行「在想 · 箭头」;点开把模型随回复给出的思考块(运行事件里的 Thinking,按到手先后)
+ * 显示成左侧竖线的正文,排在用户的话下面。
+ */
+@Composable
+private fun ThoughtBlocks(thoughts: List<String>, runId: String?) {
+    val c = MikaTheme.colors
+    var expanded by rememberSaveable(runId) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.clip(MikaShapes.Pill).clickable(role = Role.Button) { expanded = !expanded }
+                .testTag("thought-blocks").padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(MikaIcons.Spark, null, Modifier.size(14.dp), tint = c.ink3)
+            Text(stringResource(R.string.desk_thinking), style = DoneText, color = c.ink3)
+            Icon(MikaIcons.Chevron, null, Modifier.size(12.dp).rotate(if (expanded) 90f else 0f), tint = c.ink3)
+        }
+        if (expanded) {
+            Row(
+                Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(top = 2.dp, end = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(Modifier.width(2.dp).fillMaxHeight().background(c.hair))
+                Column(Modifier.weight(1f)) {
+                    thoughts.forEach { text ->
+                        MarkdownText(text, MikaType.Body.copy(color = c.ink2), Modifier.padding(bottom = 6.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** 从 [startedAt] 起的用时,每秒更新;不知道开始时刻(为 0)时为 null。 */
 @Composable
 private fun rememberElapsed(startedAt: Long): Long? {
@@ -608,12 +647,16 @@ private fun StepItem(
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             if (subtitle.isNotEmpty()) Text(subtitle, style = MikaType.Hint, color = c.ink3, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            // 点开:这一步实际做的几件事,一件一行「做了什么 · 对什么 · 结果」,说法和运行过程页一样
+            // 点开:这一步实际做的几件事;终端命令画成 `$ 命令` + 输出的小卡片,其余一件一行「做了什么 · 对什么 · 结果」
             if (open) actions.forEach { a ->
-                Text(
-                    ChatCopy.actionLine(a), Modifier.padding(top = 2.dp),
-                    style = MikaType.Hint, color = if (a.failed) c.bad else c.ink3, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
+                if (a.command != null) {
+                    TerminalAction(a, Modifier.padding(top = 6.dp))
+                } else {
+                    Text(
+                        ChatCopy.actionLine(a), Modifier.padding(top = 2.dp),
+                        style = MikaType.Hint, color = if (a.failed) c.bad else c.ink3, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
         // 能点开的只有有动作的那些:右边一个小箭头,点开时朝下
@@ -622,6 +665,30 @@ private fun StepItem(
             Modifier.padding(start = 6.dp).size(12.dp).graphicsLayer { rotationZ = if (open) if (rtl) -90f else 90f else 0f },
             tint = c.ink3,
         )
+    }
+}
+
+/** 等宽字:终端命令卡片里的 `$ 命令` 和输出。 */
+private val TerminalText = MikaType.Hint.copy(fontFamily = FontFamily.Monospace)
+
+/** 终端命令(run_command / root 命令)的小卡片:一行 `$ 命令`,下面输出摘要;没输出又没办成时退回那行字。 */
+@Composable
+private fun TerminalAction(a: StepAction, modifier: Modifier = Modifier) {
+    val c = MikaTheme.colors
+    Column(
+        modifier.fillMaxWidth().clip(MikaShapes.Tile).background(c.fill)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("$", style = TerminalText, color = c.ink3)
+            Text(a.command.orEmpty(), Modifier.weight(1f), style = TerminalText, color = c.ink)
+        }
+        val out = a.output?.takeIf(String::isNotBlank)
+        when {
+            out != null -> Text(out, style = TerminalText, color = if (a.failed) c.bad else c.ink2)
+            a.failed -> Text(ChatCopy.actionLine(a), style = TerminalText, color = c.bad)
+        }
     }
 }
 

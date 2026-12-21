@@ -49,6 +49,7 @@ internal class ChatLiveFollow(private val vm: ChatViewModel, private val session
     private val generatedMiniApps = vm.generatedMiniApps
     private val toolLabels = vm.toolLabels
     private val activities = vm.activities
+    private val thoughts = vm.thoughts
     private val steers = vm.steers
     private val clock = vm.clock
     private val autoRead = vm.autoRead
@@ -99,6 +100,15 @@ internal class ChatLiveFollow(private val vm: ChatViewModel, private val session
                     stepActions = actionsOf(list, appLabel, toolLabels::label),
                 )
             }
+            ui.copy(exchanges = exchanges)
+        }
+    }
+
+    fun onThoughts(list: List<String>) {
+        if (liveIndex < 0) return
+        _ui.update { ui ->
+            val exchanges = ui.exchanges.toMutableList()
+            if (liveIndex in exchanges.indices) exchanges[liveIndex] = exchanges[liveIndex].copy(thoughts = list)
             ui.copy(exchanges = exchanges)
         }
     }
@@ -233,6 +243,7 @@ internal class ChatLiveFollow(private val vm: ChatViewModel, private val session
         onVideos(generatedVideos.value)
         onMiniApps(generatedMiniApps.value)
         onActivities(activities.value)
+        onThoughts(thoughts.value)
         onSteers(steers.value)
         onState(shown.second)
     }

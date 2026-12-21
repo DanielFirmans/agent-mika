@@ -128,6 +128,8 @@ class ChatViewModel(
     internal val toolLabels: ToolLabels = ToolLabels(),
     /** 显示中的任务实际做过的事(运行事件里的活动)。 */
     internal val activities: StateFlow<List<RunEvent.Activity>> = MutableStateFlow(emptyList()),
+    /** 显示中的任务里模型随回复给出的思考块(Thinking)。 */
+    internal val thoughts: StateFlow<List<String>> = MutableStateFlow(emptyList()),
     /** 显示中的任务收到的插话和去向。 */
     internal val steers: StateFlow<List<SteerNote>> = MutableStateFlow(emptyList()),
     /** 通话里在等主人回话时,这个对话里发的下一句交给通话(返回 true,不开任务也不插话);没在等就返回 false。 */
@@ -424,6 +426,7 @@ class ChatViewModel(
         scope.launch { generatedMiniApps.collect { if (session.ownTask()) live.onMiniApps(it) } }
         scope.launch { runNotes.collect { notes -> _ui.update { ui -> ui.copy(exchanges = ui.exchanges.map { session.withNotes(it, notes) }) } } }
         scope.launch { activities.collect { if (session.ownTask()) live.onActivities(it) } }
+        scope.launch { thoughts.collect { if (session.ownTask()) live.onThoughts(it) } }
         scope.launch { steers.collect { if (session.ownTask()) live.onSteers(it) } }
         // 任务登记进任务列表(原话可以取了)可能晚于它的第一个状态:那时接上的那一问一答补上原话
         scope.launch { activeConversations.collect { live.fillGoal() } }
