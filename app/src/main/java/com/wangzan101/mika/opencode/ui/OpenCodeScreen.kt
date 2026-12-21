@@ -29,6 +29,7 @@ import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.R
 import com.wangzan101.mika.files.ExternalStorage
 import com.wangzan101.mika.opencode.OpenCodeInstallState
+import com.wangzan101.mika.opencode.OpenCodeProvider
 import com.wangzan101.mika.opencode.OpenCodeServerState
 import com.wangzan101.mika.settings.ExecutionEngine
 import com.wangzan101.mika.settings.FeatureFlags
@@ -38,8 +39,10 @@ import com.wangzan101.mika.ui.components.GroupCard
 import com.wangzan101.mika.ui.components.GroupLabel
 import com.wangzan101.mika.ui.components.ListRow
 import com.wangzan101.mika.ui.components.MikaButton
+import com.wangzan101.mika.ui.components.MikaDialog
 import com.wangzan101.mika.ui.components.MikaSwitch
 import com.wangzan101.mika.ui.components.PageBackground
+import com.wangzan101.mika.ui.components.RadioRow
 import com.wangzan101.mika.ui.components.RowValue
 import com.wangzan101.mika.ui.components.TopBar
 import com.wangzan101.mika.ui.components.ValueTone
@@ -65,6 +68,8 @@ fun OpenCodeScreen(onBack: () -> Unit) {
     var storageGranted by remember { mutableStateOf(ExternalStorage.isGranted(context)) }
     val flags = remember { FeatureFlags.get(context) }
     var defaultEngine by remember { mutableStateOf(flags.executionEngine() == ExecutionEngine.OpenCode) }
+    var modelProviders by remember { mutableStateOf<List<OpenCodeProvider>>(emptyList()) }
+    var modelDialogOpen by remember { mutableStateOf(false) }
 
     PageBackground {
         Column(Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.navigationBars)) {
@@ -112,6 +117,27 @@ fun OpenCodeScreen(onBack: () -> Unit) {
                         stringResource(R.string.opencode_port),
                         subtitle = stringResource(R.string.opencode_port_note),
                     ) { RowValue("${engine.settings.port}") }
+
+                    // modelDialogOpen ikut jadi kunci: habis dialog ditutup, label dihitung ulang
+                    val currentModel = remember(engine.settings.modelProvider, engine.settings.modelId, modelProviders, modelDialogOpen) {
+                        val p = engine.settings.modelProvider
+                        val m = engine.settings.modelId
+                        if (p == null || m == null) null
+                        else {
+                            val prov = modelProviders.firstOrNull { it.id == p }
+                            val model = prov?.models?.firstOrNull { it.id == m }
+                            "${prov?.name ?: p} · ${model?.name ?: m}"
+                        }
+                    }
+                    ListRow(
+                        MikaIcons.Apps,
+                        stringResource(R.string.opencode_model),
+                        subtitle = stringResource(R.string.opencode_model_note),
+                        onClick = {
+                            modelDialogOpen = true
+                            scope.launch { modelProviders = engine.api.providers() }
+                        },
+                    ) { RowValue(currentModel ?: stringResource(R.string.opencode_model_default)) }
 
                     ListRow(
                         MikaIcons.Spark,
@@ -194,5 +220,47 @@ fun OpenCodeScreen(onBack: () -> Unit) {
                 )
             }
         }
+    }
+
+    if (modelDialogOpen) {
+        MikaDialog(
+            onDismissRequest = { modelDialogOpen = false },
+            title = { Text(stringResource(R.string.opencode_model)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    RadioRow(
+                        title = stringResource(R.string.opencode_model_default),
+                        selected = engine.settings.modelProvider == null,
+                        first = true,
+                        onClick = {
+                            engine.settings.modelProvider = null
+                            engine.settings.modelId = null
+                            modelDialogOpen = false
+                        },
+                    )
+                    modelProviders.forEach { prov ->
+                        prov.models.forEach { model ->
+                            RadioRow(
+                                title = model.name,
+                                subtitle = prov.name,
+                                selected = engine.settings.modelProvider == prov.id && engine.settings.modelId == model.id,
+                                onClick = {
+                                    engine.settings.modelProvider = prov.id
+                                    engine.settings.modelId = model.id
+                                    modelDialogOpen = false
+                                },
+                            )
+                        }
+                    }
+                    if (modelProviders.isEmpty()) {
+                        Text(
+                            stringResource(R.string.opencode_model_none),
+                            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            style = MikaType.Hint, color = MikaTheme.colors.ink3,
+                        )
+                    }
+                }
+            },
+        )
     }
 }

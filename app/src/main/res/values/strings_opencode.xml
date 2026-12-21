@@ -28,4 +28,8 @@
     <string name="opencode_default_engine_note">New tasks run with OpenCode instead of Mika\'s own agent. A conversation can still choose its own engine.</string>
     <string name="opencode_server_failed">The OpenCode server could not start</string>
     <string name="opencode_timeout">The OpenCode engine did not finish within an hour, so it stopped</string>
+    <string name="opencode_model">Model</string>
+    <string name="opencode_model_note">The model the engine uses; the server default lets OpenCode pick</string>
+    <string name="opencode_model_default">Server default</string>
+    <string name="opencode_model_none">No providers connected yet — connect one in OpenCode, then reopen this list</string>
 </resources>

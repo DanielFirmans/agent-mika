@@ -176,8 +176,10 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly): TaskState {
         }
     }
 
-    // 发目标
-    val send = runCatching { api.promptAsync(session.id, dir, api.textParts(shownGoal)) }
+    // 发目标;setelan model 引擎填了就用它,没填跟随 server 自己的默认
+    val modelProvider = oc.settings.modelProvider
+    val modelId = oc.settings.modelId
+    val send = runCatching { api.promptAsync(session.id, dir, api.textParts(shownGoal), modelProvider, modelId) }
     if (send.isFailure) {
         eventsJob.cancel()
         collectJob.cancel()
@@ -191,7 +193,7 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly): TaskState {
         delay(500)
         val steers = inbox.takeSteers()
         if (steers.isNotEmpty()) {
-            runCatching { steers.forEach { api.promptAsync(session.id, dir, api.textParts(it.text)) } }
+            runCatching { steers.forEach { api.promptAsync(session.id, dir, api.textParts(it.text), modelProvider, modelId) } }
         }
     }
     val timedOut = !finished.isCompleted && !inbox.wasCancelled
