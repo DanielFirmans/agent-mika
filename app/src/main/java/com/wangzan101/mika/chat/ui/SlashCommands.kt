@@ -370,7 +370,7 @@ suspend fun handleSlashCommand(
                     appendLine("$LEARN_TAG_OPEN$display$LEARN_TAG_CLOSE")
                     appendLine("Mode belajar interaktif untuk: $topic")
                     appendLine("1. Baca/cek dulu materi, PDF, teks, atau lampiran yang saya berikan.")
-                    appendLine("2. Berikan ringkasan sangat singkat (gunakan LaTeX `$$...$$` / `$...$` untuk rumus matematika).")
+                    appendLine("2. Berikan ringkasan sangat singkat (gunakan LaTeX `\$\$...\$\$` / `\$...\$` untuk rumus matematika).")
                     appendLine("3. JANGAN langsung lempar soal kuis! Tanya dulu mau belajar dengan cara apa menggunakan blok ini persis:")
                     appendLine("[LEARN_MODE]")
                     appendLine("TOPIC: $topic")

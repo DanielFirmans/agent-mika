@@ -435,6 +435,15 @@ fun ChatScreen(
     val slashFeedAll by SlashChatFeed.byConv.collectAsState()
     val hasSlashCards = slashFeedAll[ui.conversationId ?: "__draft__"].orEmpty().isNotEmpty()
     val emptyConversation = ui.exchanges.isEmpty() && ui.blocked == null && calls.isEmpty() && !hasSlashCards
+    val baseSlashHost = LocalSlashHost.current
+    val slashHost = remember(baseSlashHost, check) {
+        baseSlashHost.copy(
+            sendPrompt = { prompt ->
+                vm.input(prompt)
+                vm.submitComposer(check) { confirmEditSave = true }
+            },
+        )
+    }
     PageBackground {
         CompositionLocalProvider(
             LocalMessageMenu provides menuHost,
@@ -623,15 +632,6 @@ fun ChatScreen(
             }
         }
 
-        val baseSlashHost = LocalSlashHost.current
-        val slashHost = remember(baseSlashHost, check) {
-            baseSlashHost.copy(
-                sendPrompt = { prompt ->
-                    vm.input(prompt)
-                    vm.submitComposer(check) { confirmEditSave = true }
-                },
-            )
-        }
         var slashDialog by remember { mutableStateOf<SlashOutcome.ShowDialog?>(null) }
         slashDialog?.let { dlg ->
             SlashResultDialog(
