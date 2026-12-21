@@ -915,6 +915,13 @@ class ConversationStore(
         return (pendingSettings(parent) ?: settings(parent)).effort
     }
 
+    /** 这个对话下一次任务用哪个引擎("mika"/"opencode"),规则同 [runReasoningEffort]。null 跟随全局。 */
+    fun runEngine(conversationId: String): String? {
+        (pendingSettings(conversationId) ?: settings(conversationId)).engine?.let { return it }
+        val parent = deskParent(conversationId)?.takeIf { it != safe(conversationId) } ?: return null
+        return (pendingSettings(parent) ?: settings(parent)).engine
+    }
+
     /** 这个对话自己的运行设置；没有旁文件或读不懂时全部跟随全局。 */
     @Synchronized
     fun settings(conversationId: String): ConversationSettings {
@@ -930,7 +937,7 @@ class ConversationStore(
                 else -> null
             }
         }
-        ConversationSettings(main, str(o, "effort")?.takeIf(String::isNotEmpty))
+        ConversationSettings(main, str(o, "effort")?.takeIf(String::isNotEmpty), str(o, "engine")?.takeIf(String::isNotEmpty))
     }.getOrDefault(ConversationSettings())
     }
 
@@ -964,6 +971,7 @@ class ConversationStore(
                         })
                     }
                     settings.effort?.let { put("effort", it) }
+                    settings.engine?.let { put("engine", it) }
                 }
                 AtomicFiles.write(f, json.toString(), durable = false)
                 true

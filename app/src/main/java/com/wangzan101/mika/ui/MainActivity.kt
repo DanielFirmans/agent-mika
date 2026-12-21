@@ -904,7 +904,6 @@ private fun MikaRoot(
                     } else nav.back()
                 },
                 onOpenLocalAi = { nav.push(Route.LocalAi) },
-                onOpenOpenCode = { nav.push(Route.OpenCode) },
                 onSkip = if (inOnboarding) skipOnboarding else null,
             )
         }

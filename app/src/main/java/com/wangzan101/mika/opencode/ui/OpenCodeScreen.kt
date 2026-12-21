@@ -30,12 +30,15 @@ import com.wangzan101.mika.R
 import com.wangzan101.mika.files.ExternalStorage
 import com.wangzan101.mika.opencode.OpenCodeInstallState
 import com.wangzan101.mika.opencode.OpenCodeServerState
+import com.wangzan101.mika.settings.ExecutionEngine
+import com.wangzan101.mika.settings.FeatureFlags
 import com.wangzan101.mika.ui.components.ButtonKind
 import com.wangzan101.mika.ui.components.ButtonSize
 import com.wangzan101.mika.ui.components.GroupCard
 import com.wangzan101.mika.ui.components.GroupLabel
 import com.wangzan101.mika.ui.components.ListRow
 import com.wangzan101.mika.ui.components.MikaButton
+import com.wangzan101.mika.ui.components.MikaSwitch
 import com.wangzan101.mika.ui.components.PageBackground
 import com.wangzan101.mika.ui.components.RowValue
 import com.wangzan101.mika.ui.components.TopBar
@@ -60,6 +63,8 @@ fun OpenCodeScreen(onBack: () -> Unit) {
     val server by engine.server.status.collectAsState()
     val c = MikaTheme.colors
     var storageGranted by remember { mutableStateOf(ExternalStorage.isGranted(context)) }
+    val flags = remember { FeatureFlags.get(context) }
+    var defaultEngine by remember { mutableStateOf(flags.executionEngine() == ExecutionEngine.OpenCode) }
 
     PageBackground {
         Column(Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.navigationBars)) {
@@ -107,6 +112,17 @@ fun OpenCodeScreen(onBack: () -> Unit) {
                         stringResource(R.string.opencode_port),
                         subtitle = stringResource(R.string.opencode_port_note),
                     ) { RowValue("${engine.settings.port}") }
+
+                    ListRow(
+                        MikaIcons.Spark,
+                        stringResource(R.string.opencode_default_engine),
+                        subtitle = stringResource(R.string.opencode_default_engine_note),
+                    ) {
+                        MikaSwitch(checked = defaultEngine, onCheckedChange = { v ->
+                            defaultEngine = v
+                            flags.setExecutionEngine(if (v) ExecutionEngine.OpenCode else ExecutionEngine.Mika)
+                        })
+                    }
                 }
 
                 if (install.state == OpenCodeInstallState.Installing) {

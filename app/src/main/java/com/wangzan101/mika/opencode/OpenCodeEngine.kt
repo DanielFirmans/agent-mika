@@ -11,4 +11,6 @@ class OpenCodeEngine(app: MikaApp) {
     val api = OpenCodeApi(settings)
     val runtime = OpenCodeRuntime(app)
     val server = OpenCodeServer(app, runtime, api)
+    /** 对话 → OpenCode 会话的对应(多轮接着聊)。 */
+    val sessions = OpenCodeSessionRegistry(app)
 }

@@ -24,4 +24,8 @@
     <string name="opencode_storage_state_on">开启</string>
     <string name="opencode_storage_state_off">关闭</string>
     <string name="opencode_note">引擎跑在 Mika 的计算沙箱里。开启「所有文件访问」后，沙箱命令（包括 OpenCode 引擎）就能读写手机的共享存储。</string>
+    <string name="opencode_default_engine">设为默认引擎</string>
+    <string name="opencode_default_engine_note">新任务用 OpenCode 跑，而不是 Mika 自己的智能体。单个对话仍可自选引擎。</string>
+    <string name="opencode_server_failed">OpenCode 服务器无法启动</string>
+    <string name="opencode_timeout">OpenCode 引擎一小时内没有完成，已停下</string>
 </resources>

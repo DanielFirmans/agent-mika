@@ -1,0 +1,214 @@
+package com.wangzan101.mika.task
+
+import com.wangzan101.mika.MikaApp
+import com.wangzan101.mika.R
+import com.wangzan101.mika.cap.sandbox.SandboxDirs
+import com.wangzan101.mika.chat.ConversationStore
+import com.wangzan101.mika.core.action.ConfirmChoice
+import com.wangzan101.mika.core.agent.FailKind
+import com.wangzan101.mika.core.agent.TaskState
+import com.wangzan101.mika.core.run.RunInbox
+import com.wangzan101.mika.core.tool.HandBack
+import com.wangzan101.mika.i18n.tr
+import com.wangzan101.mika.opencode.OpenCodeApi
+import com.wangzan101.mika.opencode.OpenCodeQuestion
+import com.wangzan101.mika.opencode.OpenCodeSession
+import com.wangzan101.mika.settings.ExecutionEngine
+import com.wangzan101.mika.settings.FeatureFlags
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+
+/** 一次 OpenCode 运行的上限:到点还没收尾就停(用户也可以提前停)。 */
+private const val OPENCODE_RUN_TIMEOUT_MS = 60 * 60_000L
+
+/** 这个对话的下一次任务走不走 OpenCode 引擎:对话自己的设置优先,没有看全局开关。 */
+internal fun TaskRun.openCodeEngineSelected(): Boolean {
+    val per = runCatching { ConversationStore.shared(service).runEngine(conversationId) }.getOrNull()
+    val engine = if (per != null) ExecutionEngine.parse(per) else FeatureFlags.get(service).executionEngine()
+    return engine == ExecutionEngine.OpenCode
+}
+
+private fun JsonObject.strOrNull(k: String): String? =
+    (this[k] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull
+
+/**
+ * 用 OpenCode 引擎跑一个任务:把目标发给沙箱里 OpenCode server 的会话,跟着事件流显示进展
+ * (助手文字就是预览),提问转成聊天里的问题卡,停止就中止会话;会话空闲后取最后一条助手消息当回答。
+ *
+ * 不经 Mika 自己的智能体:没有手机、工具和记忆,活儿都在沙箱里由 OpenCode 干。运行记录里只有状态和回答,
+ * 没有 Mika 那套步骤事件——「查看过程」对这种运行是空的。
+ */
+internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly): TaskState {
+    val app = service.application as? MikaApp
+        ?: return TaskState.Failed(tr(R.string.opencode_server_failed), FailKind.Environment)
+    val oc = app.openCode
+    if (!oc.server.ensureServerRunning()) {
+        return TaskState.Failed(tr(R.string.opencode_server_failed), FailKind.Environment)
+    }
+    val api = oc.api
+    // 这个对话的工作区:宿主侧 files/sandbox/work/<名字>,server 里挂成 /workspaces/<名字>
+    val dirs = SandboxDirs(app)
+    val wsDir = dirs.workspace(workspaceKey)
+    withContext(Dispatchers.IO) { wsDir.mkdirs() }
+    val dir = "/workspaces/${wsDir.name}"
+
+    // 会话:这个对话记着的那个接着用(多轮的历史在 server 那边);没有就新起一个
+    val session = oc.sessions.get(conversationId)?.let { OpenCodeSession(it, "", dir) }
+        ?: api.createSession(dir, title = shownGoal.take(80))
+        ?: return TaskState.Failed(tr(R.string.opencode_server_failed), FailKind.Environment)
+    oc.sessions.put(conversationId, session.id)
+
+    val side = a.side
+    val stateFlow = MutableStateFlow<TaskState>(TaskState.Running(1, ""))
+    val finished = CompletableDeferred<Unit>()
+
+    // 事件流协程写、等待方读:用 atomic 保证看得见
+    val failure = AtomicReference<String?>(null)
+    val pendingQuestion = AtomicReference<OpenCodeQuestion?>(null)
+    val abortedByUs = AtomicBoolean(false)
+    val prompted = AtomicBoolean(false)
+    val roleByMessage = HashMap<String, String>()
+    val previews = LinkedHashMap<String, StringBuilder>()
+
+    fun previewText(): String? = previews.values.joinToString("").trim().takeIf { it.isNotEmpty() }
+
+    // 输入:提问的回答直接交给 OpenCode;停止 = 中止会话
+    inbox.bind(object : RunInbox.Handler {
+        override suspend fun answer(text: String, askId: String?): Boolean {
+            val q = pendingQuestion.getAndSet(null) ?: return false
+            val ok = runCatching { api.replyQuestion(q.id, dir, q.questions.map { listOf(text) }) }.isSuccess
+            if (ok) stateFlow.value = TaskState.Running(1, "")
+            return ok
+        }
+
+        override suspend fun confirm(choice: ConfirmChoice, askId: String?): Boolean = false
+        override suspend fun handBack(result: HandBack, askId: String?): Boolean = false
+        override fun cancel() {
+            abortedByUs.set(true)
+            side.launch { runCatching { api.abort(session.id, dir) } }
+        }
+    })
+
+    // 状态给界面:只有预览变了就只刷新聊天,其余走 publish(通知、唤醒锁那一套)
+    val collectJob = side.launch {
+        stateFlow.collect { s ->
+            if (runState.ended) return@collect
+            val previous = runState._state.value as? TaskState.Running
+            if (s is TaskState.Running && previous != null && previous.copy(preview = s.preview) == s) {
+                synchronized(runState.publishLock) { if (!runState.ended) runState.setState(s) }
+                return@collect
+            }
+            publish(s)
+        }
+    }
+
+    // 事件流:只认这个会话的事
+    val eventsJob = side.launch {
+        api.events().collect { e ->
+            val props = e.props
+            val sid = props.strOrNull("sessionID")
+                ?: (props["info"] as? JsonObject)?.strOrNull("sessionID")
+                ?: (props["part"] as? JsonObject)?.strOrNull("sessionID")
+            if (sid != session.id) return@collect
+            when (e.type) {
+                "message.updated" -> {
+                    val info = props["info"] as? JsonObject ?: return@collect
+                    val mid = info.strOrNull("id") ?: return@collect
+                    roleByMessage[mid] = info.strOrNull("role").orEmpty()
+                }
+                "message.part.updated" -> {
+                    val part = props["part"] as? JsonObject ?: return@collect
+                    if (part.strOrNull("type") != "text") return@collect
+                    val mid = part.strOrNull("messageID") ?: return@collect
+                    // 只播助手的话:用户消息的回显(角色还没记下来或记成 user)不进预览
+                    if (roleByMessage[mid] != "assistant") return@collect
+                    val pid = part.strOrNull("id") ?: return@collect
+                    previews[pid] = StringBuilder(part.strOrNull("text").orEmpty())
+                    stateFlow.value = TaskState.Running(1, "", preview = previewText())
+                }
+                "message.part.delta" -> {
+                    if (props.strOrNull("field") != "text") return@collect
+                    val mid = props.strOrNull("messageID") ?: return@collect
+                    if (roleByMessage[mid] != "assistant") return@collect
+                    val pid = props.strOrNull("partID") ?: return@collect
+                    previews.getOrPut(pid) { StringBuilder() }.append(props.strOrNull("delta").orEmpty())
+                    stateFlow.value = TaskState.Running(1, "", preview = previewText())
+                }
+                "permission.asked" -> {
+                    // 会话规则已经全放行;真还有来的,替用户同意这一次
+                    val rid = props.strOrNull("id") ?: return@collect
+                    side.launch { runCatching { api.replyPermission(rid, dir, "once") } }
+                }
+                "question.asked" -> {
+                    val q = OpenCodeApi.parseQuestion(props) ?: return@collect
+                    pendingQuestion.set(q)
+                    val prompt = q.questions.joinToString("\n") { it.question.ifBlank { it.header } }.ifBlank { "?" }
+                    val options = q.questions.flatMap { qItem -> qItem.options.map { it.label } }.distinct().takeIf { it.isNotEmpty() }
+                    stateFlow.value = TaskState.WaitingInput(prompt, options)
+                }
+                "question.replied", "question.rejected" -> {
+                    pendingQuestion.set(null)
+                    stateFlow.value = TaskState.Running(1, "")
+                }
+                "session.idle" -> {
+                    // 目标已发出、助手也回过话才算完;不然只是会话刚建好时的空闲
+                    if (prompted.get() && roleByMessage.containsValue("assistant") && !finished.isCompleted) finished.complete(Unit)
+                }
+                "session.error" -> {
+                    val err = props["error"] as? JsonObject
+                    val name = err?.strOrNull("name")
+                    if (name != "MessageAbortedError" || !abortedByUs.get()) {
+                        failure.set(err?.let { (it["data"] as? JsonObject)?.strOrNull("message") ?: it.strOrNull("name") } ?: "session error")
+                    }
+                    if (!finished.isCompleted) finished.complete(Unit)
+                }
+            }
+        }
+    }
+
+    // 发目标
+    val send = runCatching { api.promptAsync(session.id, dir, api.textParts(shownGoal)) }
+    if (send.isFailure) {
+        eventsJob.cancel()
+        collectJob.cancel()
+        return TaskState.Failed(tr(R.string.task_error, send.exceptionOrNull()?.message ?: "?"), FailKind.Model)
+    }
+    prompted.set(true)
+
+    // 等收尾;期间把插进来的话也发给会话(接着这个会话聊)
+    val deadline = System.currentTimeMillis() + OPENCODE_RUN_TIMEOUT_MS
+    while (!finished.isCompleted && System.currentTimeMillis() < deadline && !inbox.wasCancelled) {
+        delay(500)
+        val steers = inbox.takeSteers()
+        if (steers.isNotEmpty()) {
+            runCatching { steers.forEach { api.promptAsync(session.id, dir, api.textParts(it.text)) } }
+        }
+    }
+    val timedOut = !finished.isCompleted && !inbox.wasCancelled
+    eventsJob.cancel()
+    collectJob.cancel()
+    if (inbox.wasCancelled || timedOut || failure.get() != null) {
+        runCatching { api.abort(session.id, dir) }
+    }
+
+    return when {
+        inbox.wasCancelled -> TaskState.Cancelled
+        timedOut -> TaskState.Failed(tr(R.string.opencode_timeout), FailKind.TimeLimit)
+        failure.get() != null -> TaskState.Failed(tr(R.string.task_error, failure.get() ?: "?"), FailKind.Model)
+        else -> {
+            val text = api.lastAssistantText(session.id, dir)
+            if (text != null) TaskState.Succeeded(text, verified = false, reviewed = false)
+            else TaskState.Failed(tr(R.string.task_error, "no answer"), FailKind.Model)
+        }
+    }
+}

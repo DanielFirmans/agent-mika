@@ -802,6 +802,9 @@ class TaskRun(
             // 前一个任务替这个拿着的那份,自己的拿上了就放开
             wakeHandoff?.release()
             wakeHandoff = null
+            // OpenCode 引擎:这次运行交给沙箱里的 OpenCode server,不走 Mika 自己的智能体。
+            // 条件检查和客人对话(非主人)照旧用 Mika 的。
+            if (!conditionCheck && !guest && openCodeEngineSelected()) return runOpenCodeTask(a)
             // 每次启动（UI、定时、渠道都一样）重读所属对话（前台派出的子对话跟着前台对话）；此后整次运行只用这一份不可变路由。
             val (choice, effort) = withContext(Dispatchers.IO) {
                 runCatching {
