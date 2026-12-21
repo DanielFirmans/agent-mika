@@ -11,4 +11,6 @@ data class ConversationSettings(
     val effort: String? = null,
     /** 这个对话下一次任务用哪个引擎跑:"mika" / "opencode";null 跟随全局([com.wangzan101.mika.settings.FeatureFlags.executionEngine])。 */
     val engine: String? = null,
+    /** Memory & tone scope for this chat: "global" | "work" | "private" | "custom". */
+    val memoryScope: String? = null,
 )

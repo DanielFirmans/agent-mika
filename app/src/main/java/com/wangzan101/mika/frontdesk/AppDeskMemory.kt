@@ -24,11 +24,12 @@ class AppDeskMemory(
     private val enabled: () -> Boolean,
     private val items: () -> List<MemoryItem>,
     private val timeoutMs: Long = DESK_MEMORY_TIMEOUT_MS,
+    private val filter: (MemoryItem) -> Boolean = { true },
 ) {
     suspend fun recall(text: String): String? {
         if (!enabled()) return null
         return withTimeoutOrNull(timeoutMs) {
-            runInterruptible(Dispatchers.IO) { render(MemoryIndex(items()).search(text, DESK_MEMORY_ITEMS).map { it.first }) }
+            runInterruptible(Dispatchers.IO) { render(MemoryIndex(items().filter(filter)).search(text, DESK_MEMORY_ITEMS).map { it.first }) }
         }
     }
 

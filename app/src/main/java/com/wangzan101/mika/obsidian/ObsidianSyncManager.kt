@@ -34,6 +34,8 @@ class ObsidianSyncManager(private val app: MikaApp) {
     private val syncMutex = Mutex()
     private val lastConvSync = ConcurrentHashMap<String, Long>()
     private val localNotesDir by lazy { File(app.filesDir, "quick-notes") }
+    @Volatile private var cachedVaultDocs: List<Pair<String, String>> = emptyList()
+    @Volatile private var cachedVaultAtMs: Long = 0L
 
     private val _status = MutableStateFlow(ObsidianSyncStatus())
     val status: StateFlow<ObsidianSyncStatus> = _status.asStateFlow()
@@ -156,23 +158,31 @@ class ObsidianSyncManager(private val app: MikaApp) {
             .distinct()
         if (terms.isEmpty()) return null
 
-        val docs = ArrayList<Pair<String, String>>()
-        val cfg = settings.current()
-        if (cfg.treeUri != null && (forceVault || (cfg.enabled && cfg.searchInPrompts))) {
-            val treeUri = Uri.parse(cfg.treeUri)
-            for (dir in listOf(DAILY_DIR, MEMORY_DIR, CHATS_DIR, SKILLS_DIR)) {
-                if (docs.size >= MAX_SEARCH_FILES) break
-                val files = fs.listMarkdownFiles(treeUri, listOf(ROOT_DIR, dir))
-                for ((name, uri) in files.takeLast(8)) {
-                    fs.readText(uri)?.let { docs += "$dir/$name" to it }
+        val nowMs = System.currentTimeMillis()
+        val docs = if (nowMs - cachedVaultAtMs < VAULT_CACHE_TTL_MS && cachedVaultDocs.isNotEmpty()) {
+            cachedVaultDocs
+        } else {
+            val fresh = ArrayList<Pair<String, String>>()
+            val cfg = settings.current()
+            if (cfg.treeUri != null && (forceVault || (cfg.enabled && cfg.searchInPrompts))) {
+                val treeUri = Uri.parse(cfg.treeUri)
+                for (dir in listOf(DAILY_DIR, MEMORY_DIR, CHATS_DIR, SKILLS_DIR)) {
+                    if (fresh.size >= MAX_SEARCH_FILES) break
+                    val files = fs.listMarkdownFiles(treeUri, listOf(ROOT_DIR, dir))
+                    for ((name, uri) in files.takeLast(6)) {
+                        fs.readText(uri)?.let { fresh += "$dir/$name" to it }
+                    }
                 }
             }
-        }
-        if (localNotesDir.isDirectory) {
-            localNotesDir.listFiles { f -> f.isFile && f.name.endsWith(".md") }
-                ?.sortedByDescending { it.lastModified() }
-                ?.take(5)
-                ?.forEach { f -> runCatching { docs += "Daily/${f.name}" to f.readText() } }
+            if (localNotesDir.isDirectory) {
+                localNotesDir.listFiles { f -> f.isFile && f.name.endsWith(".md") }
+                    ?.sortedByDescending { it.lastModified() }
+                    ?.take(5)
+                    ?.forEach { f -> runCatching { fresh += "Daily/${f.name}" to f.readText() } }
+            }
+            cachedVaultDocs = fresh
+            cachedVaultAtMs = nowMs
+            fresh
         }
         if (docs.isEmpty()) return null
 
@@ -250,7 +260,8 @@ class ObsidianSyncManager(private val app: MikaApp) {
         private const val MEMORY_DIR = "Memory"
         private const val SKILLS_DIR = "Skills"
         private const val DAILY_DIR = "Daily"
-        private const val MAX_SEARCH_FILES = 32
+        private const val MAX_SEARCH_FILES = 24
+        private const val VAULT_CACHE_TTL_MS = 60_000L
         private const val CONV_THROTTLE_MS = 10_000L
     }
 }

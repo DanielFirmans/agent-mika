@@ -432,10 +432,13 @@ fun ChatScreen(
     val menuHost = remember(selecting) { MessageMenuHost(selecting) { menu = it } }
     val menuOpen = menu != null
     /** 空对话:只有问候和推荐卡片,左右不套消息列表那圈留白,由卡片自己和输入栏对齐。 */
-    val emptyConversation = ui.exchanges.isEmpty() && ui.blocked == null && calls.isEmpty()
+    val slashFeedAll by SlashChatFeed.byConv.collectAsState()
+    val hasSlashCards = slashFeedAll[ui.conversationId ?: "__draft__"].orEmpty().isNotEmpty()
+    val emptyConversation = ui.exchanges.isEmpty() && ui.blocked == null && calls.isEmpty() && !hasSlashCards
     PageBackground {
         CompositionLocalProvider(
             LocalMessageMenu provides menuHost,
+            LocalSlashHost provides slashHost,
             LocalResendEditedTurn provides { idx -> if (vm.editableTurn("u$idx") != null) confirmResendTurn = idx },
         ) {
             LazyColumn(
@@ -472,6 +475,7 @@ fun ChatScreen(
                 }
                 callMarkRows(calls.tail, highlightKey, reduceMotion)
                 deskNeedRows(ui.deskTasks, highlightKey, reduceMotion, vm::answerDeskTask, vm::cancelDeskTask, vm)
+                if (hasSlashCards) item("slash-feed") { SlashFeedSection(ui.conversationId) }
                 if (setupRow == -1) item("phone-setup") { PhoneSetupLine(openPhoneSetup) }
                 ui.blocked?.let { problems ->
                     item("blocked") {
@@ -541,6 +545,13 @@ fun ChatScreen(
                                         ?: flags.executionEngine()) == com.wangzan101.mika.settings.ExecutionEngine.OpenCode,
                                 )
                             }
+                            var memScope by remember(ui.conversationId) {
+                                mutableStateOf(
+                                    com.wangzan101.mika.memory.MemoryScope.parse(
+                                        ui.conversationId?.let { convStore.settings(it).memoryScope },
+                                    ),
+                                )
+                            }
                             ChatMoreMenu(
                                 backdrop,
                                 onNew = { vm.newConversation() },
@@ -562,6 +573,22 @@ fun ChatScreen(
                                     android.widget.Toast.makeText(
                                         context,
                                         if (isOpenCode) "Switched to OpenCode engine" else "Switched to $assistantNickname engine",
+                                        android.widget.Toast.LENGTH_SHORT,
+                                    ).show()
+                                },
+                                scopeLabel = "Context: ${memScope.label}",
+                                onCycleScope = {
+                                    val order = com.wangzan101.mika.memory.MemoryScope.entries
+                                    val next = order[(order.indexOf(memScope) + 1) % order.size]
+                                    val cid = ui.conversationId
+                                    if (cid != null) {
+                                        val cur = convStore.settings(cid)
+                                        convStore.setSettings(cid, cur.copy(memoryScope = next.id))
+                                    }
+                                    memScope = next
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        "Context mode: ${next.label}",
                                         android.widget.Toast.LENGTH_SHORT,
                                     ).show()
                                 },
@@ -596,9 +623,26 @@ fun ChatScreen(
             }
         }
 
-        val slashHost = LocalSlashHost.current
+        val baseSlashHost = LocalSlashHost.current
+        val slashHost = remember(baseSlashHost, check) {
+            baseSlashHost.copy(
+                sendPrompt = { prompt ->
+                    vm.input(prompt)
+                    vm.submitComposer(check) { confirmEditSave = true }
+                },
+            )
+        }
         var slashDialog by remember { mutableStateOf<SlashOutcome.ShowDialog?>(null) }
-        slashDialog?.let { dlg -> SlashResultDialog(dlg) { slashDialog = null } }
+        slashDialog?.let { dlg ->
+            SlashResultDialog(
+                outcome = dlg,
+                onDismiss = { slashDialog = null },
+                onSendToChat = { msg ->
+                    vm.input(msg)
+                    vm.submitComposer(check) { confirmEditSave = true }
+                },
+            )
+        }
         Composer(
             Modifier.align(Alignment.BottomCenter).behindMenu(menuOpen) { lift.value }.onSizeChanged { composerHeight = it.height },
             backdrop = backdrop,
@@ -856,6 +900,24 @@ fun ChatScreen(
                     closeMenu {
                         checklistIncoming = ChecklistSource(ui.conversationId!!, m.key, m.text)
                         showChecklists = true
+                    }
+                }) else null,
+                onKeep = if (m.text.isNotBlank()) ({
+                    closeMenu {
+                        (context.applicationContext as? com.wangzan101.mika.MikaApp)?.remind?.add(
+                            com.wangzan101.mika.obsidian.RemindKind.Keep,
+                            m.text,
+                        )
+                        Toast.makeText(context, "Saved to Keep", Toast.LENGTH_SHORT).show()
+                    }
+                }) else null,
+                onReminded = if (m.text.isNotBlank()) ({
+                    closeMenu {
+                        (context.applicationContext as? com.wangzan101.mika.MikaApp)?.remind?.add(
+                            com.wangzan101.mika.obsidian.RemindKind.Reminded,
+                            m.text,
+                        )
+                        Toast.makeText(context, "Saved to Reminded", Toast.LENGTH_SHORT).show()
                     }
                 }) else null,
                 onCopy = { closeMenu { copyMessage(context, m.text) } },
