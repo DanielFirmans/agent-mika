@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="opencode_title">Mesin OpenCode</string>
+    <string name="opencode_subtitle">Jalankan tugas dengan agen OpenCode di dalam sandbox Mika</string>
+    <string name="opencode_engine_group">Mesin</string>
+    <string name="opencode_not_installed">Belum terpasang</string>
+    <string name="opencode_installing">Memasang…</string>
+    <string name="opencode_ready">Siap</string>
+    <string name="opencode_server">Server</string>
+    <string name="opencode_server_stopped">Berhenti</string>
+    <string name="opencode_server_starting">Mulai…</string>
+    <string name="opencode_server_running">Berjalan</string>
+    <string name="opencode_server_error">Error</string>
+    <string name="opencode_port">Port</string>
+    <string name="opencode_port_note">Server mendengarkan di 127.0.0.1 di dalam sandbox</string>
+    <string name="opencode_install">Pasang OpenCode</string>
+    <string name="opencode_reinstall">Pasang ulang</string>
+    <string name="opencode_start">Mulai server</string>
+    <string name="opencode_stop">Hentikan server</string>
+    <string name="opencode_storage_group">Storage HP</string>
+    <string name="opencode_storage">All files access</string>
+    <string name="opencode_storage_on">Aktif — mesin bisa melihat file HP</string>
+    <string name="opencode_storage_off">Nonaktif — aktifkan supaya mesin bisa melihat file HP</string>
+    <string name="opencode_storage_state_on">Aktif</string>
+    <string name="opencode_storage_state_off">Nonaktif</string>
+    <string name="opencode_note">Mesin berjalan di dalam sandbox komputasi Mika. Dengan All files access aktif, perintah sandbox — termasuk mesin OpenCode — bisa membaca dan menulis storage bersama HP.</string>
+</resources>

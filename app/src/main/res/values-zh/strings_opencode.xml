@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="opencode_title">OpenCode 引擎</string>
+    <string name="opencode_subtitle">用 OpenCode 智能体在 Mika 沙箱里跑任务</string>
+    <string name="opencode_engine_group">引擎</string>
+    <string name="opencode_not_installed">未安装</string>
+    <string name="opencode_installing">安装中…</string>
+    <string name="opencode_ready">就绪</string>
+    <string name="opencode_server">服务器</string>
+    <string name="opencode_server_stopped">已停止</string>
+    <string name="opencode_server_starting">启动中…</string>
+    <string name="opencode_server_running">运行中</string>
+    <string name="opencode_server_error">错误</string>
+    <string name="opencode_port">端口</string>
+    <string name="opencode_port_note">服务器在沙箱里监听 127.0.0.1</string>
+    <string name="opencode_install">安装 OpenCode</string>
+    <string name="opencode_reinstall">重新安装</string>
+    <string name="opencode_start">启动服务器</string>
+    <string name="opencode_stop">停止服务器</string>
+    <string name="opencode_storage_group">手机存储</string>
+    <string name="opencode_storage">所有文件访问</string>
+    <string name="opencode_storage_on">已开启——引擎能看到手机文件</string>
+    <string name="opencode_storage_off">未开启——开启后引擎才能看到手机文件</string>
+    <string name="opencode_storage_state_on">开启</string>
+    <string name="opencode_storage_state_off">关闭</string>
+    <string name="opencode_note">引擎跑在 Mika 的计算沙箱里。开启「所有文件访问」后，沙箱命令（包括 OpenCode 引擎）就能读写手机的共享存储。</string>
+</resources>

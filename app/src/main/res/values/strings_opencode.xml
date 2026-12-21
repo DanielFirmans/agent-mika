@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="opencode_title">OpenCode engine</string>
+    <string name="opencode_subtitle">Run tasks with the OpenCode agent inside Mika\'s sandbox</string>
+    <string name="opencode_engine_group">Engine</string>
+    <string name="opencode_not_installed">Not installed</string>
+    <string name="opencode_installing">Installing…</string>
+    <string name="opencode_ready">Ready</string>
+    <string name="opencode_server">Server</string>
+    <string name="opencode_server_stopped">Stopped</string>
+    <string name="opencode_server_starting">Starting…</string>
+    <string name="opencode_server_running">Running</string>
+    <string name="opencode_server_error">Error</string>
+    <string name="opencode_port">Port</string>
+    <string name="opencode_port_note">The server listens on 127.0.0.1 inside the sandbox</string>
+    <string name="opencode_install">Install OpenCode</string>
+    <string name="opencode_reinstall">Reinstall</string>
+    <string name="opencode_start">Start server</string>
+    <string name="opencode_stop">Stop server</string>
+    <string name="opencode_storage_group">Phone storage</string>
+    <string name="opencode_storage">All files access</string>
+    <string name="opencode_storage_on">On — the engine can see the phone\'s files</string>
+    <string name="opencode_storage_off">Off — turn it on so the engine can see the phone\'s files</string>
+    <string name="opencode_storage_state_on">On</string>
+    <string name="opencode_storage_state_off">Off</string>
+    <string name="opencode_note">The engine runs inside Mika\'s compute sandbox. With All files access granted, sandbox commands — including the OpenCode engine — can read and write the phone\'s shared storage.</string>
+</resources>

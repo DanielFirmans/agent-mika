@@ -1,0 +1,182 @@
+package com.wangzan101.mika.opencode.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.wangzan101.mika.MikaApp
+import com.wangzan101.mika.R
+import com.wangzan101.mika.files.ExternalStorage
+import com.wangzan101.mika.opencode.OpenCodeInstallState
+import com.wangzan101.mika.opencode.OpenCodeServerState
+import com.wangzan101.mika.ui.components.ButtonKind
+import com.wangzan101.mika.ui.components.ButtonSize
+import com.wangzan101.mika.ui.components.GroupCard
+import com.wangzan101.mika.ui.components.GroupLabel
+import com.wangzan101.mika.ui.components.ListRow
+import com.wangzan101.mika.ui.components.MikaButton
+import com.wangzan101.mika.ui.components.PageBackground
+import com.wangzan101.mika.ui.components.RowValue
+import com.wangzan101.mika.ui.components.TopBar
+import com.wangzan101.mika.ui.components.ValueTone
+import com.wangzan101.mika.ui.theme.MikaIcons
+import com.wangzan101.mika.ui.theme.MikaTheme
+import com.wangzan101.mika.ui.theme.MikaType
+import kotlinx.coroutines.launch
+
+/**
+ * OpenCode 引擎的设置页:装没装、server 起没起、端口、手机存储权限。
+ * 引擎本体跑在 Mika 的计算沙箱里(Alpine + musl 版 opencode 二进制);存储那行对应 All files access——
+ * 给了权限,沙箱里的命令(包括 OpenCode 引擎)才看得到 /sdcard。
+ */
+@Composable
+fun OpenCodeScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val app = context.applicationContext as MikaApp
+    val engine = app.openCode
+    val scope = rememberCoroutineScope()
+    val install by engine.runtime.install.collectAsState()
+    val server by engine.server.status.collectAsState()
+    val c = MikaTheme.colors
+    var storageGranted by remember { mutableStateOf(ExternalStorage.isGranted(context)) }
+
+    PageBackground {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.navigationBars)) {
+            TopBar(stringResource(R.string.opencode_title), MikaIcons.Back, onBack, stringResource(R.string.back))
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                GroupLabel(stringResource(R.string.opencode_engine_group))
+                GroupCard {
+                    val installLabel = when (install.state) {
+                        OpenCodeInstallState.NotInstalled -> stringResource(R.string.opencode_not_installed)
+                        OpenCodeInstallState.Installing -> install.step ?: stringResource(R.string.opencode_installing)
+                        OpenCodeInstallState.Ready -> install.version ?: stringResource(R.string.opencode_ready)
+                        OpenCodeInstallState.Error -> stringResource(R.string.opencode_server_error)
+                    }
+                    val installTone = when (install.state) {
+                        OpenCodeInstallState.Ready -> ValueTone.Ok
+                        OpenCodeInstallState.Error -> ValueTone.Bad
+                        else -> ValueTone.Plain
+                    }
+                    ListRow(
+                        MikaIcons.Download,
+                        stringResource(R.string.opencode_title),
+                        subtitle = install.error,
+                        first = true,
+                    ) { RowValue(installLabel, installTone) }
+
+                    val serverLabel = when (server.state) {
+                        OpenCodeServerState.Stopped -> stringResource(R.string.opencode_server_stopped)
+                        OpenCodeServerState.Starting -> stringResource(R.string.opencode_server_starting)
+                        OpenCodeServerState.Running -> server.version ?: stringResource(R.string.opencode_server_running)
+                        OpenCodeServerState.Error -> stringResource(R.string.opencode_server_error)
+                    }
+                    val serverTone = when (server.state) {
+                        OpenCodeServerState.Running -> ValueTone.Ok
+                        OpenCodeServerState.Error -> ValueTone.Bad
+                        else -> ValueTone.Plain
+                    }
+                    ListRow(
+                        MikaIcons.Terminal,
+                        stringResource(R.string.opencode_server),
+                        subtitle = server.error,
+                    ) { RowValue(serverLabel, serverTone) }
+
+                    ListRow(
+                        MikaIcons.Ripple,
+                        stringResource(R.string.opencode_port),
+                        subtitle = stringResource(R.string.opencode_port_note),
+                    ) { RowValue("${engine.settings.port}") }
+                }
+
+                if (install.state == OpenCodeInstallState.Installing) {
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        progress = { install.fraction ?: 0f },
+                        modifier = Modifier.fillMaxWidth().height(4.dp),
+                        color = c.accent,
+                        trackColor = c.hair,
+                    )
+                }
+
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val installing = install.state == OpenCodeInstallState.Installing
+                    val starting = server.state == OpenCodeServerState.Starting
+                    MikaButton(
+                        stringResource(if (install.state == OpenCodeInstallState.Ready) R.string.opencode_reinstall else R.string.opencode_install),
+                        onClick = { scope.launch { runCatching { engine.runtime.install() } } },
+                        modifier = Modifier.weight(1f),
+                        kind = if (install.state == OpenCodeInstallState.Ready) ButtonKind.Secondary else ButtonKind.Primary,
+                        size = ButtonSize.Medium,
+                        enabled = !installing && !starting,
+                    )
+                    if (server.state == OpenCodeServerState.Running || server.state == OpenCodeServerState.Starting) {
+                        MikaButton(
+                            stringResource(R.string.opencode_stop),
+                            onClick = { engine.server.stopServer() },
+                            modifier = Modifier.weight(1f),
+                            kind = ButtonKind.Secondary,
+                            size = ButtonSize.Medium,
+                            enabled = !installing,
+                        )
+                    } else {
+                        MikaButton(
+                            stringResource(R.string.opencode_start),
+                            onClick = { scope.launch { engine.server.ensureServerRunning() } },
+                            modifier = Modifier.weight(1f),
+                            size = ButtonSize.Medium,
+                            enabled = !installing && install.state == OpenCodeInstallState.Ready,
+                        )
+                    }
+                }
+
+                GroupLabel(stringResource(R.string.opencode_storage_group), Modifier.padding(top = 12.dp))
+                GroupCard {
+                    ListRow(
+                        MikaIcons.Folder,
+                        stringResource(R.string.opencode_storage),
+                        subtitle = stringResource(
+                            if (storageGranted) R.string.opencode_storage_on else R.string.opencode_storage_off,
+                        ),
+                        first = true,
+                        onClick = {
+                            runCatching { context.startActivity(ExternalStorage.requestIntent(context)) }
+                            storageGranted = ExternalStorage.isGranted(context)
+                        },
+                    ) {
+                        RowValue(
+                            stringResource(if (storageGranted) R.string.opencode_storage_state_on else R.string.opencode_storage_state_off),
+                            if (storageGranted) ValueTone.Ok else ValueTone.Plain,
+                        )
+                    }
+                }
+
+                Text(
+                    stringResource(R.string.opencode_note),
+                    Modifier.padding(top = 12.dp, start = 4.dp, end = 4.dp, bottom = 16.dp),
+                    style = MikaType.Hint, color = c.ink3,
+                )
+            }
+        }
+    }
+}

@@ -904,6 +904,7 @@ private fun MikaRoot(
                     } else nav.back()
                 },
                 onOpenLocalAi = { nav.push(Route.LocalAi) },
+                onOpenOpenCode = { nav.push(Route.OpenCode) },
                 onSkip = if (inOnboarding) skipOnboarding else null,
             )
         }
@@ -998,6 +999,7 @@ private fun MikaRoot(
                 openPhoneOps = openPhoneOps, onPhoneOpsOpened = { openPhoneOps = false },
                 openPause = openPause, onPauseOpened = { openPause = false },
                 onOpenLocalAi = { nav.push(Route.LocalAi) },
+                onOpenOpenCode = { nav.push(Route.OpenCode) },
                 onOpenObsidian = { nav.push(Route.Obsidian) },
                 onOpenDownloads = { nav.push(Route.Downloads) },
                 onOpenChess = { nav.push(Route.Chess) },
@@ -1017,6 +1019,7 @@ private fun MikaRoot(
         // 设置里点进去的独立页面同样用简约列表样式
         Route.Models -> com.wangzan101.mika.ui.components.PlainListTheme { ModelsScreen(store, onBack = back, onOpenSpeech = { nav.push(Route.SpeechModel) }, onOpenVoice = { nav.push(Route.VoiceModel) }, onOpenImage = { nav.push(Route.ImageModel) }, onOpenVideo = { nav.push(Route.VideoModel) }, onOpenUsage = { nav.push(Route.Usage) }, onOpenVoiceCatalog = { nav.push(Route.VoiceServices) }, onOpenCallMode = { nav.push(Route.CallMode) }, onOpenLocalAi = { nav.push(Route.LocalAi) }) }
         Route.LocalAi -> com.wangzan101.mika.ui.components.PlainListTheme { LocalAiScreen(onBack = back) }
+        Route.OpenCode -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.opencode.ui.OpenCodeScreen(onBack = back) }
         Route.Obsidian -> com.wangzan101.mika.ui.components.PlainListTheme { ObsidianSettingsScreen(onBack = back) }
         Route.Reminders -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.reminders.ui.RemindersScreen(onBack = back) }
         Route.Downloads -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.downloads.ui.DownloadsScreen(onBack = back) }
