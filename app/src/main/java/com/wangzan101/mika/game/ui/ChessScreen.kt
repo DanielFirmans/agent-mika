@@ -151,7 +151,7 @@ private val LEVELS = listOf(
  * New game setup page, History page with mini-boards, and tipping-king Result page.
  */
 @Composable
-fun ChessScreen(onBack: () -> Unit) {
+fun ChessScreen(onBack: () -> Unit, initialPage: String? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val c = MikaTheme.colors
@@ -159,7 +159,7 @@ fun ChessScreen(onBack: () -> Unit) {
         ChessGame.start(scope, ChessStore(File(context.filesDir, "chess-game.json")))
         0
     }
-    var page by remember { mutableStateOf(if (ChessGame.hasGame) null else "new") }
+    var page by remember(initialPage) { mutableStateOf(initialPage ?: if (ChessGame.hasGame) null else "new") }
     val endedBefore = remember { ChessGame.ended }
     var result by remember { mutableStateOf(false) }
     LaunchedEffect(ChessGame.ended) { if (ChessGame.ended != endedBefore) result = true }
@@ -813,6 +813,11 @@ private fun HistoryRow(context: Context, g: ChessEntry, now: Boolean, onOpen: ()
         }
     }
 }
+
+internal fun chessLevelName(level: Int): String = LEVELS[(level - 1).coerceIn(0, 4)].first
+
+internal fun DrawScope.drawGameMiniBoard(context: Context, board: IntArray, flip: Boolean) =
+    drawMiniBoard(context, board, flip)
 
 private fun DrawScope.drawMiniBoard(context: Context, board: IntArray, flip: Boolean) {
     val side = size.width / 8f

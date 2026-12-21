@@ -56,6 +56,9 @@ internal fun ChatMoreMenu(
     onTasks: () -> Unit,
     onCallSettings: () -> Unit,
     onExport: (() -> Unit)? = null,
+    /** Label for the quick execution-engine toggle below Export conversation. */
+    engineLabel: String? = null,
+    onToggleEngine: (() -> Unit)? = null,
     /** 放在顶栏共用的玻璃块里:只画图标,不自带底。 */
     bare: Boolean = false,
 ) {
@@ -77,8 +80,11 @@ internal fun ChatMoreMenu(
             MikaDropdownItem(stringResource(R.string.chat_new), { open = false; onNew() }, icon = MikaIcons.New, modifier = Modifier.testTag("chat-menu-new"))
             MikaDropdownItem(stringResource(R.string.voicecall_records), { open = false; onRecords() }, icon = MikaIcons.Clock, modifier = Modifier.testTag("chat-menu-records"))
             MikaDropdownItem(stringResource(R.string.chat_menu_tasks), { open = false; onTasks() }, icon = MikaIcons.ListChecks, modifier = Modifier.testTag("chat-menu-tasks"))
-            MikaDropdownItem(stringResource(R.string.voicecall_settings), { open = false; onCallSettings() }, icon = MikaIcons.Handset, showDividerBelow = onExport != null, modifier = Modifier.testTag("chat-menu-call-settings"))
-            onExport?.let { export -> MikaDropdownItem(stringResource(R.string.export_conversation), { open = false; export() }, icon = MikaIcons.Share, showDividerBelow = false, modifier = Modifier.testTag("chat-menu-export")) }
+            MikaDropdownItem(stringResource(R.string.voicecall_settings), { open = false; onCallSettings() }, icon = MikaIcons.Handset, showDividerBelow = onExport != null || (engineLabel != null && onToggleEngine != null), modifier = Modifier.testTag("chat-menu-call-settings"))
+            onExport?.let { export -> MikaDropdownItem(stringResource(R.string.export_conversation), { open = false; export() }, icon = MikaIcons.Share, showDividerBelow = engineLabel != null && onToggleEngine != null, modifier = Modifier.testTag("chat-menu-export")) }
+            if (engineLabel != null && onToggleEngine != null) {
+                MikaDropdownItem(engineLabel, { open = false; onToggleEngine() }, icon = MikaIcons.Terminal, showDividerBelow = false, modifier = Modifier.testTag("chat-menu-engine"))
+            }
         }
     }
 }

@@ -658,6 +658,7 @@ private fun MikaRoot(
     var reportRunId by rememberSaveable { mutableStateOf<String?>(null) }
     var playbackScreenshotId by rememberSaveable { mutableStateOf<Int?>(null) }
     var sourceRunId by rememberSaveable { mutableStateOf<String?>(null) }
+    var chessInitialHistory by rememberSaveable { mutableStateOf(false) }
     var sourceLegacyText by rememberSaveable { mutableStateOf<String?>(null) }
     val status by monitor.status.collectAsState()
     val roles by store.roles.collectAsState()
@@ -923,7 +924,7 @@ private fun MikaRoot(
                     val updateBackdrop = if (readyRelease != null) rememberGlassBackdrop() else null
                     Box(Modifier.fillMaxSize().glassSource(updateBackdrop)) {
                         androidx.compose.runtime.CompositionLocalProvider(
-                            com.wangzan101.mika.chat.ui.LocalPlayWhileWaiting provides { nav.push(Route.Chess) },
+                            com.wangzan101.mika.chat.ui.LocalPlayWhileWaiting provides { nav.push(Route.MiniGame) },
                         ) {
                         ChatScreen(
                             vm = app.chat,
@@ -1026,7 +1027,16 @@ private fun MikaRoot(
         Route.Obsidian -> com.wangzan101.mika.ui.components.PlainListTheme { ObsidianSettingsScreen(onBack = back) }
         Route.Reminders -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.reminders.ui.RemindersScreen(onBack = back) }
         Route.Downloads -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.downloads.ui.DownloadsScreen(onBack = back) }
-        Route.Chess -> com.wangzan101.mika.game.ui.ChessScreen(onBack = back)
+        Route.MiniGame -> com.wangzan101.mika.game.ui.GameRoomScreen(
+            onBack = back,
+            onOpenChess = { chessInitialHistory = false; nav.push(Route.Chess) },
+            onOpenChessHistory = { chessInitialHistory = true; nav.push(Route.Chess) },
+            onOpenPong = { nav.push(Route.Pong) },
+        )
+        Route.Chess -> com.wangzan101.mika.game.ui.ChessScreen(
+            onBack = back,
+            initialPage = if (chessInitialHistory) "history" else null,
+        )
         Route.Pong -> com.wangzan101.mika.game.ui.PongScreen(onBack = back)
         Route.VoiceModel -> com.wangzan101.mika.ui.components.PlainListTheme { VoiceModelScreen(store, onBack = back, onOpenServices = { nav.push(Route.VoiceServices) }) }
         Route.VoiceCall -> VoiceCallScreen(voiceCall, onGone = { nav.leave(Route.VoiceCall) })

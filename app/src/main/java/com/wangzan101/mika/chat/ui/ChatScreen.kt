@@ -533,6 +533,14 @@ fun ChatScreen(
                             if (onVoiceCall != null) {
                                 TopBarIcon(MikaIcons.Handset, stringResource(R.string.voicecall_menu), "chat-call", onClick = onVoiceCall)
                             }
+                            val convStore = remember(context) { com.wangzan101.mika.chat.ConversationStore.shared(context) }
+                            val flags = remember(context) { com.wangzan101.mika.settings.FeatureFlags.get(context) }
+                            var isOpenCode by remember(ui.conversationId) {
+                                mutableStateOf(
+                                    (ui.conversationId?.let { convStore.runEngine(it) }?.let { com.wangzan101.mika.settings.ExecutionEngine.parse(it) }
+                                        ?: flags.executionEngine()) == com.wangzan101.mika.settings.ExecutionEngine.OpenCode,
+                                )
+                            }
                             ChatMoreMenu(
                                 backdrop,
                                 onNew = { vm.newConversation() },
@@ -540,6 +548,23 @@ fun ChatScreen(
                                 onTasks = { showTasks = true },
                                 onCallSettings = openCallSettings,
                                 onExport = { showExport = true }.takeIf { ui.conversationId != null && ui.exchanges.isNotEmpty() },
+                                engineLabel = if (isOpenCode) "Engine: OpenCode" else "Engine: Mika",
+                                onToggleEngine = {
+                                    val next = if (isOpenCode) com.wangzan101.mika.settings.ExecutionEngine.Mika else com.wangzan101.mika.settings.ExecutionEngine.OpenCode
+                                    val cid = ui.conversationId
+                                    if (cid != null) {
+                                        val cur = convStore.settings(cid)
+                                        convStore.setSettings(cid, cur.copy(engine = next.name.lowercase()))
+                                    } else {
+                                        flags.setExecutionEngine(next)
+                                    }
+                                    isOpenCode = next == com.wangzan101.mika.settings.ExecutionEngine.OpenCode
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        if (isOpenCode) "Switched to OpenCode engine" else "Switched to Mika engine",
+                                        android.widget.Toast.LENGTH_SHORT,
+                                    ).show()
+                                },
                                 bare = true,
                             )
                         }
