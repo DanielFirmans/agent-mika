@@ -48,6 +48,14 @@ enum class ChatInteractionMode {
     }
 }
 
+/** 任务用哪个引擎跑:[Mika] 自己的智能体(默认);[OpenCode] 沙箱里的 OpenCode server(见 `opencode/`)。 */
+enum class ExecutionEngine {
+    Mika, OpenCode;
+    companion object {
+        fun parse(raw: String?): ExecutionEngine = entries.firstOrNull { it.name == raw } ?: Mika
+    }
+}
+
 /** 功能开关。提速开关存成 [SpeedFlags.describe] 的格式,评测跑器可用参数覆盖。 */
 class FeatureFlags(private val prefs: SharedPreferences) {
     fun scheduledQuietHours(): ScheduledQuietHours {
@@ -709,6 +717,13 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         prefs.edit().putString(CHAT_INTERACTION_MODE, mode.name).commit()
     }
 
+    /** 全局默认引擎:对话自己的设置([com.wangzan101.mika.chat.ConversationSettings.engine])优先于它。 */
+    fun executionEngine(): ExecutionEngine = ExecutionEngine.parse(prefs.getString(EXECUTION_ENGINE, null))
+
+    fun setExecutionEngine(engine: ExecutionEngine) {
+        prefs.edit().putString(EXECUTION_ENGINE, engine.name).commit()
+    }
+
     fun chatInteractionModeChanges(): Flow<ChatInteractionMode> = callbackFlow {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == null || key == CHAT_INTERACTION_MODE) trySend(chatInteractionMode())
@@ -812,6 +827,7 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         private const val VOICE_INPUT_MODE = "voice_input_mode"
         private const val SCREEN_CONTROL_MODE = "screen_control_mode"
         private const val CHAT_INTERACTION_MODE = "chat_interaction_mode"
+        private const val EXECUTION_ENGINE = "execution_engine"
 
         fun get(context: Context) = FeatureFlags(context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
     }

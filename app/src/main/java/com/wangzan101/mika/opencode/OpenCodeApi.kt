@@ -142,7 +142,7 @@ class OpenCodeApi(private val settings: OpenCodeSettings) {
     /** server 健康且密码对时返回版本号;不健康、没起或密码不对为 null。 */
     suspend fun healthVersion(): String? = withContext(Dispatchers.IO) {
         runCatching {
-            healthHttp.newCall(request("/global/health")).execute().use { r ->
+            healthHttp.newCall(request("/global/health").build()).execute().use { r ->
                 if (!r.isSuccessful) return@use null
                 val o = Json.parseToJsonElement(r.body?.string().orEmpty()) as? JsonObject
                 o?.takeIf { (it["healthy"] as? JsonPrimitive)?.contentOrNull == "true" }
@@ -163,7 +163,7 @@ class OpenCodeApi(private val settings: OpenCodeSettings) {
                     modelCount = p["models"]?.jsonObject?.size ?: 0,
                 )
             }.orEmpty()
-        }
+        }.orEmpty()
     }.getOrDefault(emptyList())
 
     // ---------- sessions ----------
@@ -268,23 +268,7 @@ class OpenCodeApi(private val settings: OpenCodeSettings) {
 
     suspend fun questions(directory: String?): List<OpenCodeQuestion> =
         (call("GET", "/question", dir(directory)) as? JsonArray).orEmpty().mapNotNull { e ->
-            val o = e as? JsonObject ?: return@mapNotNull null
-            OpenCodeQuestion(
-                id = o.str("id") ?: return@mapNotNull null,
-                sessionID = o.str("sessionID").orEmpty(),
-                questions = o["questions"]?.jsonArray?.mapNotNull { qe ->
-                    val q = qe as? JsonObject ?: return@mapNotNull null
-                    OpenCodeQuestionItem(
-                        question = q.str("question").orEmpty(),
-                        header = q.str("header").orEmpty(),
-                        options = q["options"]?.jsonArray?.mapNotNull { oe ->
-                            val oo = oe as? JsonObject ?: return@mapNotNull null
-                            OpenCodeOption(oo.str("label").orEmpty(), oo.str("description").orEmpty())
-                        }.orEmpty(),
-                        multiple = (q["multiple"] as? JsonPrimitive)?.contentOrNull == "true",
-                    )
-                }.orEmpty(),
-            )
+            (e as? JsonObject)?.let(::parseQuestion)
         }
 
     /** [answers]:每题一组选中的 label;不答的题给空组。 */
@@ -346,6 +330,24 @@ class OpenCodeApi(private val settings: OpenCodeSettings) {
     }
 
     companion object {
+        /** 一条提问请求(列表接口和 `question.asked` 事件的 properties 是同一个形状)。 */
+        internal fun parseQuestion(o: JsonObject): OpenCodeQuestion? = OpenCodeQuestion(
+            id = o.str("id") ?: return null,
+            sessionID = o.str("sessionID").orEmpty(),
+            questions = o["questions"]?.jsonArray?.mapNotNull { qe ->
+                val q = qe as? JsonObject ?: return@mapNotNull null
+                OpenCodeQuestionItem(
+                    question = q.str("question").orEmpty(),
+                    header = q.str("header").orEmpty(),
+                    options = q["options"]?.jsonArray?.mapNotNull { oe ->
+                        val oo = oe as? JsonObject ?: return@mapNotNull null
+                        OpenCodeOption(oo.str("label").orEmpty(), oo.str("description").orEmpty())
+                    }.orEmpty(),
+                    multiple = (q["multiple"] as? JsonPrimitive)?.contentOrNull == "true",
+                )
+            }.orEmpty(),
+        )
+
         /** 事件 JSON:`{"directory":…,"payload":{"type":…,"properties":{…}}}`;payload 也可能直接在顶层。 */
         internal fun parseEvent(json: String): OpenCodeEvent? {
             val o = runCatching { Json.parseToJsonElement(json) as? JsonObject }.getOrNull() ?: return null

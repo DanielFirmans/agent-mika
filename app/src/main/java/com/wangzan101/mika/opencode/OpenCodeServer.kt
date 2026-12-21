@@ -2,6 +2,7 @@ package com.wangzan101.mika.opencode
 
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.cap.sandbox.AndroidSandbox
+import com.wangzan101.mika.cap.sandbox.SandboxDirs
 import com.wangzan101.mika.cap.sandbox.SandboxState
 import com.wangzan101.mika.core.cap.sandbox.SandboxProcess
 import com.wangzan101.mika.diag.MikaLog
@@ -38,6 +39,7 @@ class OpenCodeServer(private val app: MikaApp, private val runtime: OpenCodeRunt
     }
 
     private val settings = OpenCodeSettings(app)
+    private val dirs by lazy { SandboxDirs(app) }
     private val sandbox by lazy { AndroidSandbox(app, SandboxState.get(app)) }
     private val startMutex = Mutex()
 
@@ -59,6 +61,8 @@ class OpenCodeServer(private val app: MikaApp, private val runtime: OpenCodeRunt
         return@withLock withContext(Dispatchers.IO) {
             _status.update { it.copy(state = OpenCodeServerState.Starting, error = null) }
             try {
+                // 工作区根目录先建出来:挂载的宿主侧目录得存在
+                dirs.work.mkdirs()
                 val port = settings.port
                 val proc = sandbox.openProcess(
                     workspace = OpenCodeRuntime.SERVER_WORKSPACE,
@@ -69,6 +73,8 @@ class OpenCodeServer(private val app: MikaApp, private val runtime: OpenCodeRunt
                         "OPENCODE_DISABLE_AUTOUPDATE" to "true",
                     ),
                     timeoutSec = 0,
+                    // 整个工作区根目录挂进去:会话的 directory(/workspaces/<工作区名>)才够得着各对话的工作区
+                    extraBinds = listOf("-b", "${dirs.work.path}:/workspaces"),
                 )
                 process = proc
                 val deadline = System.currentTimeMillis() + START_TIMEOUT_MS

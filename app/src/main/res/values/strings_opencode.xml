@@ -24,4 +24,8 @@
     <string name="opencode_storage_state_on">On</string>
     <string name="opencode_storage_state_off">Off</string>
     <string name="opencode_note">The engine runs inside Mika\'s compute sandbox. With All files access granted, sandbox commands — including the OpenCode engine — can read and write the phone\'s shared storage.</string>
+    <string name="opencode_default_engine">Use as default engine</string>
+    <string name="opencode_default_engine_note">New tasks run with OpenCode instead of Mika\'s own agent. A conversation can still choose its own engine.</string>
+    <string name="opencode_server_failed">The OpenCode server could not start</string>
+    <string name="opencode_timeout">The OpenCode engine did not finish within an hour, so it stopped</string>
 </resources>

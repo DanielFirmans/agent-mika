@@ -245,9 +245,13 @@ class AndroidSandbox internal constructor(
 
     /**
      * [openProcess] 的限时版:启动器的时限由 [timeoutSec] 定(0 为不限时)。OpenCode 引擎的常驻 server 用不限时,
-     * 免得跑超过一小时被启动器收掉;其余照旧。
+     * 免得跑超过一小时被启动器收掉;[extraBinds] 是追加的挂载(形如 `-b 宿主路径:容器路径`),OpenCode 引擎靠它
+     * 把整个工作区根目录挂进去,server 里的会话才够得着各对话的工作区。其余照旧。
      */
-    suspend fun openProcess(workspace: String, argv: List<String>, cwd: String?, environment: Map<String, String>, timeoutSec: Int): SandboxProcess {
+    suspend fun openProcess(
+        workspace: String, argv: List<String>, cwd: String?, environment: Map<String, String>,
+        timeoutSec: Int, extraBinds: List<String> = emptyList(),
+    ): SandboxProcess {
         val network = (status() as? SandboxStatus.Ready)?.network == true
         val rel = cwd?.takeIf { it.isNotEmpty() }?.let { c ->
             val n = SandboxPaths.normalize(c)?.takeIf(SandboxPaths::isWritable)
@@ -271,11 +275,11 @@ class AndroidSandbox internal constructor(
                 val hostModelsDir = environment[ProcRunner.LOCAL_AI_HOST_DIR_ENV]
                     ?.let(::File)
                     ?.takeIf { it.isDirectory && it.canRead() }
-                val extraBinds = if (hostModelsDir != null) {
+                val extraBinds = (if (hostModelsDir != null) {
                     listOf("-b", "${hostModelsDir.path}:${ProcRunner.LOCAL_AI_CONTAINER_MOUNT}")
                 } else {
                     emptyList()
-                }
+                }) + extraBinds
                 val cleanEnvironment = if (environment.containsKey(ProcRunner.LOCAL_AI_HOST_DIR_ENV)) {
                     environment - ProcRunner.LOCAL_AI_HOST_DIR_ENV
                 } else {

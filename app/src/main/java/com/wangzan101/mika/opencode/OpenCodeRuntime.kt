@@ -165,7 +165,7 @@ class OpenCodeRuntime(private val app: MikaApp) {
         http.newCall(req).execute().use { r ->
             if (!r.isSuccessful) error("Download failed: HTTP ${r.code}")
             val body = r.body ?: error("Download failed: empty body")
-            val total = body.contentLengthLong()
+            val total = body.contentLength()
             dest.outputStream().use { out ->
                 body.byteStream().use { input ->
                     val buf = ByteArray(64 * 1024)
