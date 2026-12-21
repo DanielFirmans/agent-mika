@@ -143,16 +143,16 @@ class OpenCodeRuntime(private val app: MikaApp) {
 
         step("Checking startup", null)
         val out = StringBuilder()
-        val code = sandbox.run(
+        val result = sandbox.run(
             workspace = SERVER_WORKSPACE,
             argv = listOf(GUEST_BIN, "--version"),
             cwd = null,
             timeoutMs = 120_000L,
             onProgress = { out.appendLine(it) },
-        ).exitCode
-        val text = out.toString()
-        if (code != 0 || !Regex("\\d+\\.\\d+\\.\\d+").containsMatchIn(text)) {
-            error("opencode does not start in the sandbox (code $code): ${text.trim().takeLast(300)}")
+        )
+        val text = result.output.ifBlank { out.toString() }
+        if (result.exitCode != 0 || !Regex("\\d+\\.\\d+\\.\\d+").containsMatchIn(text)) {
+            error("opencode does not start in the sandbox (code ${result.exitCode}): ${text.trim().takeLast(300)}")
         }
         OC_VERSION
     }
