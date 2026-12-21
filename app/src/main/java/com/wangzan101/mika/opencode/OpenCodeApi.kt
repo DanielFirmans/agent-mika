@@ -31,11 +31,15 @@ import java.util.concurrent.TimeUnit
 
 class OpenCodeApiException(val code: Int, message: String) : IOException(message)
 
-/** 一个 OpenCode 服务商的简况(设置页显示用;模型选择后面接 picker 时再扩)。 */
+/** 服务商下的一个模型。 */
+data class OpenCodeProviderModel(val id: String, val name: String)
+
+/** 一个 OpenCode 服务商和它连上的模型(设置页的模型选择用)。 */
 data class OpenCodeProvider(
     val id: String,
     val name: String,
     val modelCount: Int,
+    val models: List<OpenCodeProviderModel> = emptyList(),
 )
 
 /** 一个 OpenCode 会话。 */
@@ -151,16 +155,21 @@ class OpenCodeApi(private val settings: OpenCodeSettings) {
         }.getOrNull()
     }
 
-    /** 已连上的服务商(有 key 或订阅的);server 没起或没配过时为空列表。 */
+    /** 已连上的服务商(有 key 或订阅的)和它们的模型;server 没起或没配过时为空列表。 */
     suspend fun providers(): List<OpenCodeProvider> = runCatching {
         (call("GET", "/config/providers") as? JsonObject)?.let { o ->
             o["providers"]?.jsonArray?.mapNotNull { e ->
                 val p = e.jsonObject
                 val id = (p["id"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+                val models = (p["models"] as? JsonObject).orEmpty().mapNotNull { (modelId, info) ->
+                    val name = (info as? JsonObject)?.let { (it["name"] as? JsonPrimitive)?.contentOrNull } ?: modelId
+                    OpenCodeProviderModel(modelId, name)
+                }
                 OpenCodeProvider(
                     id = id,
                     name = (p["name"] as? JsonPrimitive)?.contentOrNull ?: id,
-                    modelCount = p["models"]?.jsonObject?.size ?: 0,
+                    modelCount = models.size,
+                    models = models,
                 )
             }.orEmpty()
         }.orEmpty()
@@ -331,22 +340,25 @@ class OpenCodeApi(private val settings: OpenCodeSettings) {
 
     companion object {
         /** 一条提问请求(列表接口和 `question.asked` 事件的 properties 是同一个形状)。 */
-        internal fun parseQuestion(o: JsonObject): OpenCodeQuestion? = OpenCodeQuestion(
-            id = o.str("id") ?: return null,
-            sessionID = o.str("sessionID").orEmpty(),
-            questions = o["questions"]?.jsonArray?.mapNotNull { qe ->
-                val q = qe as? JsonObject ?: return@mapNotNull null
-                OpenCodeQuestionItem(
-                    question = q.str("question").orEmpty(),
-                    header = q.str("header").orEmpty(),
-                    options = q["options"]?.jsonArray?.mapNotNull { oe ->
-                        val oo = oe as? JsonObject ?: return@mapNotNull null
-                        OpenCodeOption(oo.str("label").orEmpty(), oo.str("description").orEmpty())
-                    }.orEmpty(),
-                    multiple = (q["multiple"] as? JsonPrimitive)?.contentOrNull == "true",
-                )
-            }.orEmpty(),
-        )
+        internal fun parseQuestion(o: JsonObject): OpenCodeQuestion? {
+            val id = o.str("id") ?: return null
+            return OpenCodeQuestion(
+                id = id,
+                sessionID = o.str("sessionID").orEmpty(),
+                questions = o["questions"]?.jsonArray?.mapNotNull { qe ->
+                    val q = qe as? JsonObject ?: return@mapNotNull null
+                    OpenCodeQuestionItem(
+                        question = q.str("question").orEmpty(),
+                        header = q.str("header").orEmpty(),
+                        options = q["options"]?.jsonArray?.mapNotNull { oe ->
+                            val oo = oe as? JsonObject ?: return@mapNotNull null
+                            OpenCodeOption(oo.str("label").orEmpty(), oo.str("description").orEmpty())
+                        }.orEmpty(),
+                        multiple = (q["multiple"] as? JsonPrimitive)?.contentOrNull == "true",
+                    )
+                }.orEmpty(),
+            )
+        }
 
         /** 事件 JSON:`{"directory":…,"payload":{"type":…,"properties":{…}}}`;payload 也可能直接在顶层。 */
         internal fun parseEvent(json: String): OpenCodeEvent? {

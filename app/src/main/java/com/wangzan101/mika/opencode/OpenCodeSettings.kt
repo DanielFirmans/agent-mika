@@ -36,6 +36,20 @@ class OpenCodeSettings(private val sp: SharedPreferences) {
             sp.edit().putString(KEY_VERSION, v).apply()
         }
 
+    /** 引擎默认模型的服务商 id;null 跟随 server 自己的默认配置。 */
+    var modelProvider: String?
+        get() = sp.getString(KEY_MODEL_PROVIDER, null)?.takeIf { it.isNotEmpty() }
+        set(v) {
+            sp.edit().putString(KEY_MODEL_PROVIDER, v).apply()
+        }
+
+    /** 引擎默认模型的 id;和服务商一起用,任一为 null 都跟随 server 默认。 */
+    var modelId: String?
+        get() = sp.getString(KEY_MODEL, null)?.takeIf { it.isNotEmpty() }
+        set(v) {
+            sp.edit().putString(KEY_MODEL, v).apply()
+        }
+
     companion object {
         const val FILE = "opencode_engine"
         const val DEFAULT_PORT = 4517
@@ -45,5 +59,7 @@ class OpenCodeSettings(private val sp: SharedPreferences) {
         private const val KEY_PORT = "port"
         private const val KEY_PASSWORD = "password"
         private const val KEY_VERSION = "installed_version"
+        private const val KEY_MODEL_PROVIDER = "model_provider"
+        private const val KEY_MODEL = "model"
     }
 }

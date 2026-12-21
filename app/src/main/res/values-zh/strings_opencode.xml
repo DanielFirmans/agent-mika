@@ -28,4 +28,8 @@
     <string name="opencode_default_engine_note">新任务用 OpenCode 跑，而不是 Mika 自己的智能体。单个对话仍可自选引擎。</string>
     <string name="opencode_server_failed">OpenCode 服务器无法启动</string>
     <string name="opencode_timeout">OpenCode 引擎一小时内没有完成，已停下</string>
+    <string name="opencode_model">模型</string>
+    <string name="opencode_model_note">引擎使用的模型；选「服务器默认」则由 OpenCode 自己挑</string>
+    <string name="opencode_model_default">服务器默认</string>
+    <string name="opencode_model_none">还没有连接的服务商——请先在 OpenCode 里连接，再打开这个列表</string>
 </resources>

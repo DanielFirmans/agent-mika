@@ -28,4 +28,8 @@
     <string name="opencode_default_engine_note">Tugas baru dijalankan dengan OpenCode, bukan agen Mika sendiri. Tiap percakapan tetap bisa memilih mesinnya sendiri.</string>
     <string name="opencode_server_failed">Server OpenCode tidak bisa dimulai</string>
     <string name="opencode_timeout">Mesin OpenCode tidak selesai dalam satu jam, jadi dihentikan</string>
+    <string name="opencode_model">Model</string>
+    <string name="opencode_model_note">Model yang dipakai mesin; default server berarti OpenCode yang memilih</string>
+    <string name="opencode_model_default">Default server</string>
+    <string name="opencode_model_none">Belum ada provider tersambung — sambungkan satu di OpenCode, lalu buka lagi daftar ini</string>
 </resources>
