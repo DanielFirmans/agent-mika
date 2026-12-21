@@ -937,7 +937,12 @@ class ConversationStore(
                 else -> null
             }
         }
-        ConversationSettings(main, str(o, "effort")?.takeIf(String::isNotEmpty), str(o, "engine")?.takeIf(String::isNotEmpty))
+        ConversationSettings(
+            main,
+            str(o, "effort")?.takeIf(String::isNotEmpty),
+            str(o, "engine")?.takeIf(String::isNotEmpty),
+            str(o, "memoryScope")?.takeIf(String::isNotEmpty),
+        )
     }.getOrDefault(ConversationSettings())
     }
 
@@ -972,6 +977,7 @@ class ConversationStore(
                     }
                     settings.effort?.let { put("effort", it) }
                     settings.engine?.let { put("engine", it) }
+                    settings.memoryScope?.let { put("memoryScope", it) }
                 }
                 AtomicFiles.write(f, json.toString(), durable = false)
                 true

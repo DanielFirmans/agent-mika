@@ -9,6 +9,7 @@ enum class DrawerShortcutId(val tag: String) {
     Teach("drawer-teach"),
     Calls("drawer-calls"),
     QuickCapture("drawer-capture"),
+    Remind("drawer-remind"),
     Reminders("drawer-reminders"),
     GhostMemory("drawer-ghost-memory"),
     GhostPure("drawer-ghost-pure"),

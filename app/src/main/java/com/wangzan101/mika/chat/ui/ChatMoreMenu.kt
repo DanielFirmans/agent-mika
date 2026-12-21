@@ -59,6 +59,9 @@ internal fun ChatMoreMenu(
     /** Label for the quick execution-engine toggle below Export conversation. */
     engineLabel: String? = null,
     onToggleEngine: (() -> Unit)? = null,
+    /** Label for the quick memory/tone scope toggle (Global / Work / Private / Custom). */
+    scopeLabel: String? = null,
+    onCycleScope: (() -> Unit)? = null,
     /** 放在顶栏共用的玻璃块里:只画图标,不自带底。 */
     bare: Boolean = false,
 ) {
@@ -83,7 +86,10 @@ internal fun ChatMoreMenu(
             MikaDropdownItem(stringResource(R.string.voicecall_settings), { open = false; onCallSettings() }, icon = MikaIcons.Handset, showDividerBelow = onExport != null || (engineLabel != null && onToggleEngine != null), modifier = Modifier.testTag("chat-menu-call-settings"))
             onExport?.let { export -> MikaDropdownItem(stringResource(R.string.export_conversation), { open = false; export() }, icon = MikaIcons.Share, showDividerBelow = engineLabel != null && onToggleEngine != null, modifier = Modifier.testTag("chat-menu-export")) }
             if (engineLabel != null && onToggleEngine != null) {
-                MikaDropdownItem(engineLabel, { open = false; onToggleEngine() }, icon = MikaIcons.Terminal, showDividerBelow = false, modifier = Modifier.testTag("chat-menu-engine"))
+                MikaDropdownItem(engineLabel, { open = false; onToggleEngine() }, icon = MikaIcons.Terminal, showDividerBelow = scopeLabel != null && onCycleScope != null, modifier = Modifier.testTag("chat-menu-engine"))
+            }
+            if (scopeLabel != null && onCycleScope != null) {
+                MikaDropdownItem(scopeLabel, { open = false; onCycleScope() }, icon = MikaIcons.Book, showDividerBelow = false, modifier = Modifier.testTag("chat-menu-scope"))
             }
         }
     }

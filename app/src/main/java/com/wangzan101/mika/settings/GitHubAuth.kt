@@ -1,10 +1,15 @@
 package com.wangzan101.mika.settings
 
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -44,7 +49,20 @@ object GitHubAuth {
         data class Failed(val message: String) : State
     }
 
-    fun cancel() { _state.value = State.Idle }
+    private val authScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var activeJob: Job? = null
+
+    fun cancel() {
+        activeJob?.cancel()
+        activeJob = null
+        _state.value = State.Idle
+    }
+
+    /** Start device-code flow on a process-lived scope so opening the browser never cancels sign-in. */
+    fun startSignIn() {
+        activeJob?.cancel()
+        activeJob = authScope.launch { signIn() }
+    }
 
     /** Mulai alur login device code. Panggilan berikutnya menimpa yang sebelumnya. */
     suspend fun signIn() = withContext(Dispatchers.IO) {
@@ -86,6 +104,8 @@ object GitHubAuth {
                 }
             }
             _state.value = State.Failed("Kode kadaluarsa sebelum login diselesaikan di browser")
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             _state.value = State.Failed(e.message ?: e.javaClass.simpleName)
         }

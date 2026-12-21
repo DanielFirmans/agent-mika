@@ -122,6 +122,44 @@ private val GEMINI_STARFIELD: List<StarParticle> = List(22) { idx ->
 /** Antigravity-styled model switcher pill inside the composer bottom bar. */
 @Composable
 fun MainModelChip(ui: MainModelUi, onClick: () -> Unit, onReset: () -> Unit, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val appRef = ctx.applicationContext as? MikaApp
+    val ocServer by (appRef?.openCode?.server?.status?.collectAsState() ?: remember { mutableStateOf(null) })
+    val ocModelId = appRef?.openCode?.settings?.modelId
+    val ocEngineOn = remember(ui.available, ocModelId, ocServer?.state) {
+        com.wangzan101.mika.settings.FeatureFlags.get(ctx).executionEngine() == com.wangzan101.mika.settings.ExecutionEngine.OpenCode
+    }
+    val showOpenCodeChip = !ui.available && appRef != null && (
+        ocEngineOn || ocServer?.state == com.wangzan101.mika.opencode.OpenCodeServerState.Running || !ocModelId.isNullOrBlank()
+        )
+    if (showOpenCodeChip) {
+        val c = MikaTheme.colors
+        val label = ocModelId?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: "OpenCode"
+        Row(
+            modifier
+                .heightIn(min = 34.dp)
+                .clip(CircleShape)
+                .background(c.accentSoft)
+                .border(1.dp, c.accent.copy(alpha = 0.45f), CircleShape)
+                .clickable(onClickLabel = stringResource(R.string.chat_model_switch), onClick = onClick)
+                .padding(horizontal = 10.dp)
+                .testTag("main-model-chip"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(MikaIcons.Terminal, null, Modifier.size(14.dp), tint = c.accent)
+            Text(
+                label,
+                style = MikaType.Caption.copy(fontWeight = FontWeight.Medium),
+                color = c.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 128.dp),
+            )
+            Icon(MikaIcons.Down, null, Modifier.size(12.dp), tint = c.ink3)
+        }
+        return
+    }
     if (!ui.available) return
     val rawLabel = ui.label ?: ui.globalLabel ?: return
     val iconRawId = ui.rawLabel ?: ui.globalRawLabel ?: rawLabel
@@ -411,6 +449,10 @@ fun MainModelSheet(
                                                         appRef.openCode.settings.modelId = model.id
                                                         com.wangzan101.mika.settings.FeatureFlags.get(ctx)
                                                             .setExecutionEngine(com.wangzan101.mika.settings.ExecutionEngine.OpenCode)
+                                                        appRef.chat.ui.value.conversationId?.let { cid ->
+                                                            val cs = com.wangzan101.mika.chat.ConversationStore.shared(ctx)
+                                                            cs.setSettings(cid, cs.settings(cid).copy(engine = com.wangzan101.mika.settings.ExecutionEngine.OpenCode.name.lowercase()))
+                                                        }
                                                         android.widget.Toast.makeText(
                                                             ctx,
                                                             "OpenCode: ${model.name}",

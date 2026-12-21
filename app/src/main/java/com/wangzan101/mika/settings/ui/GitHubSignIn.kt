@@ -23,13 +23,11 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,7 +48,6 @@ import com.wangzan101.mika.ui.components.RowValue
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
-import kotlinx.coroutines.launch
 
 @Composable
 fun GitHubSignInRow(store: GitHubStore, first: Boolean = false, onDone: () -> Unit = {}) {
@@ -87,7 +84,6 @@ private fun GitHubSignInDialog(
 ) {
     val c = MikaTheme.colors
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val state by GitHubAuth.state.collectAsState()
     val account by remember(store) { mutableStateOf(store.account) }
 
@@ -105,12 +101,6 @@ private fun GitHubSignInDialog(
                 when (val s = state) {
                     is GitHubAuth.State.Idle -> {
                         Text(text = stringResource(R.string.github_intro), style = MikaType.Body, color = c.ink2)
-                        SymmetricDialogButtons(
-                            leftLabel = stringResource(R.string.github_cancel),
-                            onLeft = onDismissRequest,
-                            rightLabel = "Login",
-                            onRight = { scope.launch { GitHubAuth.signIn() } },
-                        )
                     }
                     is GitHubAuth.State.Code -> {
                         Text(
@@ -171,15 +161,6 @@ private fun GitHubSignInDialog(
                             CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = c.accent)
                             Text("Waiting for authorization…", style = MikaType.Caption, color = c.ink3)
                         }
-                        SymmetricDialogButtons(
-                            leftLabel = stringResource(R.string.github_cancel),
-                            onLeft = { GitHubAuth.cancel(); onDismissRequest() },
-                            rightLabel = "Open browser",
-                            onRight = {
-                                copyText(context, "github_code", s.userCode, "Code copied: ${s.userCode}")
-                                openDeviceBrowser(context, s.url)
-                            },
-                        )
                     }
                     is GitHubAuth.State.Working -> {
                         Row(
@@ -196,18 +177,6 @@ private fun GitHubSignInDialog(
                             style = MikaType.Body,
                             color = c.ink,
                         )
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(44.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(c.accent)
-                                .clickable { onDismissRequest(); onDone() },
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            Text(stringResource(R.string.github_done), color = c.onAccent, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        }
                     }
                     is GitHubAuth.State.Failed -> {
                         Text(
@@ -215,17 +184,60 @@ private fun GitHubSignInDialog(
                             style = MikaType.Body,
                             color = c.bad,
                         )
-                        SymmetricDialogButtons(
-                            leftLabel = stringResource(R.string.github_cancel),
-                            onLeft = onDismissRequest,
-                            rightLabel = stringResource(R.string.github_retry),
-                            onRight = { scope.launch { GitHubAuth.signIn() } },
-                        )
                     }
                 }
             }
         },
-        confirmButton = {},
+        actions = {
+            when (val s = state) {
+                is GitHubAuth.State.Idle -> SymmetricDialogButtons(
+                    leftLabel = stringResource(R.string.github_cancel),
+                    onLeft = onDismissRequest,
+                    rightLabel = "Login",
+                    onRight = { GitHubAuth.startSignIn() },
+                )
+                is GitHubAuth.State.Code -> SymmetricDialogButtons(
+                    leftLabel = stringResource(R.string.github_cancel),
+                    onLeft = { GitHubAuth.cancel(); onDismissRequest() },
+                    rightLabel = "Open browser",
+                    onRight = {
+                        copyText(context, "github_code", s.userCode, "Code copied: ${s.userCode}")
+                        openDeviceBrowser(context, s.url)
+                    },
+                )
+                is GitHubAuth.State.Working -> Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(c.fill)
+                        .border(1.dp, c.hair, RoundedCornerShape(12.dp))
+                        .clickable { GitHubAuth.cancel(); onDismissRequest() },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Text(stringResource(R.string.github_cancel), style = MikaType.BodyStrong, color = c.ink, maxLines = 1)
+                }
+                GitHubAuth.State.Done -> Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(c.accent)
+                        .clickable { onDismissRequest(); onDone() },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Text(stringResource(R.string.github_done), style = MikaType.BodyStrong, color = c.onAccent, maxLines = 1)
+                }
+                is GitHubAuth.State.Failed -> SymmetricDialogButtons(
+                    leftLabel = stringResource(R.string.github_cancel),
+                    onLeft = onDismissRequest,
+                    rightLabel = stringResource(R.string.github_retry),
+                    onRight = { GitHubAuth.startSignIn() },
+                )
+            }
+        },
     )
 }
 

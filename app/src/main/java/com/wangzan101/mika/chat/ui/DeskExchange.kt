@@ -43,7 +43,7 @@ internal fun LazyListScope.deskExchange(
 ) {
     if (ex.goal.isNotEmpty()) item("u$index") {
         JumpHighlight(highlightKey == "u$index", reduceMotion) {
-            UserBubble(ex.goal, conversationId, key = "u$index", edited = ex.edited, editHistory = ex.editHistory, turnIndex = index)
+            UserBubble(displayUserBubbleText(ex.goal), conversationId, key = "u$index", edited = ex.edited, editHistory = ex.editHistory, turnIndex = index)
         }
     }
     item("r$index") {
@@ -87,17 +87,21 @@ private fun DeskReply(ex: Exchange, key: String, conversationId: String?, reduce
                 style = MikaType.Micro, color = c.ink3, maxLines = 1,
             )
         }
-        val (cleanText, quiz) = remember(text, working) {
-            if (!working && text.contains("[LEARN_QUIZ]", ignoreCase = true)) extractLearnQuiz(text)
-            else text to null
+        val (cleanText, learnMode, quizzes) = remember(text, working) {
+            if (!working && (text.contains("[LEARN_QUIZ]", ignoreCase = true) || text.contains("[LEARN_MODE]", ignoreCase = true))) {
+                extractLearnBlocks(text)
+            } else Triple(text, null, emptyList())
         }
         when {
             text.isNotBlank() && working -> MarkdownText(text, AnswerText.copy(color = c.ink), Modifier.answerPlain(), streaming = true)
             cleanText.isNotBlank() -> AnswerArea(key, cleanText, Modifier.answerPlain()) { MarkdownText(cleanText, AnswerText.copy(color = c.ink)) }
-            quiz == null && working -> Thinking(reduceMotion)
+            learnMode == null && quizzes.isEmpty() && working -> Thinking(reduceMotion)
         }
-        if (quiz != null) {
-            LearnQuizCard(quiz, Modifier.padding(top = 8.dp))
+        if (learnMode != null) {
+            LearnModeCard(learnMode, Modifier.padding(top = 8.dp))
+        }
+        if (quizzes.isNotEmpty()) {
+            LearnQuizDeckCard(quizzes, Modifier.padding(top = 8.dp))
         }
         if (!working && remember(text) { outputRefsParsed(text).hasAttachments }) Box(Modifier.padding(top = 6.dp)) {
             val owner = ex.deskRef ?: conversationId

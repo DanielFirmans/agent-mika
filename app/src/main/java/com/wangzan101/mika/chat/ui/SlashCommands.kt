@@ -21,10 +21,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,25 +34,32 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.cap.sandbox.AndroidSandbox
 import com.wangzan101.mika.cap.sandbox.SandboxState
-import com.wangzan101.mika.chat.ConversationStore
 import com.wangzan101.mika.core.learn.memory.MemoryKind
 import com.wangzan101.mika.core.learn.memory.MemorySource
+import com.wangzan101.mika.downloads.DownloadStatus
 import com.wangzan101.mika.files.ExternalStorage
-import com.wangzan101.mika.settings.ExecutionEngine
-import com.wangzan101.mika.settings.FeatureFlags
+import com.wangzan101.mika.memory.MemoryScope
+import com.wangzan101.mika.obsidian.RemindKind
+import com.wangzan101.mika.obsidian.RemindStore
 import com.wangzan101.mika.settings.McpServerConfig
 import com.wangzan101.mika.ui.components.MikaDialog
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -58,15 +67,49 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import java.util.Locale
+import java.util.UUID
 
-/** Optional navigation hooks provided by MainActivity so slash commands open app screens directly. */
+/** Navigation & prompt hooks provided by MainActivity/ChatScreen for slash commands and interactive cards. */
 data class SlashHostActions(
     val openMemory: () -> Unit = {},
+    val openRemind: () -> Unit = {},
     val openDownloads: () -> Unit = {},
     val openSettings: () -> Unit = {},
+    val sendPrompt: (String) -> Unit = {},
 )
 
 val LocalSlashHost = staticCompositionLocalOf { SlashHostActions() }
+
+/** Inline agent-style confirmation & live progress cards produced by `/download`, `/memory`, `/reminded`, `/keep`. */
+sealed class SlashFeedCard(val cardId: String = UUID.randomUUID().toString().take(10)) {
+    data class DownloadCard(val downloadId: String) : SlashFeedCard()
+    data class MemoryAdded(val memoryId: String?, val scope: MemoryScope, val content: String) : SlashFeedCard()
+    data class MemoryDeleted(val query: String, val removed: List<String>) : SlashFeedCard()
+    data class RemindSaved(val entryId: String, val kind: RemindKind, val content: String, val createdAtMs: Long) : SlashFeedCard()
+}
+
+object SlashChatFeed {
+    private val _byConv = MutableStateFlow<Map<String, List<SlashFeedCard>>>(emptyMap())
+    val byConv: StateFlow<Map<String, List<SlashFeedCard>>> = _byConv.asStateFlow()
+
+    fun add(conversationId: String?, card: SlashFeedCard) {
+        val key = conversationId ?: "__draft__"
+        val cur = _byConv.value
+        val list = cur[key].orEmpty() + card
+        _byConv.value = cur + (key to list.takeLast(12))
+    }
+
+    fun remove(conversationId: String?, cardId: String) {
+        val key = conversationId ?: "__draft__"
+        val cur = _byConv.value
+        val list = cur[key].orEmpty().filterNot { it.cardId == cardId }
+        _byConv.value = if (list.isEmpty()) cur - key else cur + (key to list)
+    }
+
+    fun cardsFor(conversationId: String?): List<SlashFeedCard> =
+        _byConv.value[conversationId ?: "__draft__"].orEmpty()
+}
 
 data class SlashCommandSpec(
     val name: String,
@@ -75,22 +118,20 @@ data class SlashCommandSpec(
     val immediate: Boolean = false,
 )
 
+/** Active slash commands (9 total; /opencode, /mika, /status, /help, /new removed as requested). */
 val SLASH_COMMANDS: List<SlashCommandSpec> = listOf(
-    SlashCommandSpec("opencode", "", "Switch this chat to OpenCode engine", immediate = true),
-    SlashCommandSpec("mika", "", "Switch this chat back to Mika engine", immediate = true),
-    SlashCommandSpec("download", "<link>", "Queue download (add 'audio' for audio only)"),
-    SlashCommandSpec("memory", "<text>", "Save directly to Memory (empty opens Memory Map)"),
-    SlashCommandSpec("learn", "<topic/file>", "Interactive study: explain, mindmap, workflow & quiz"),
+    SlashCommandSpec("download", "[name] <link>", "Live download card (supports 'audio')"),
+    SlashCommandSpec("reminded", "<task>", "Save task to Remind + Obsidian instantly"),
+    SlashCommandSpec("keep", "<note>", "Save note to Remind + Obsidian instantly"),
+    SlashCommandSpec("memory", "[work|private|del] <text>", "Save/delete Memory with inline card"),
+    SlashCommandSpec("learn", "<topic/file>", "Study mode picker, mindmap & quiz deck"),
     SlashCommandSpec("mcp", "<json>", "Add MCP server(s) from JSON config"),
-    SlashCommandSpec("ls", "<path>", "Fast list of /sdcard/<path> in sandbox"),
-    SlashCommandSpec("sh", "<cmd>", "Run shell command directly in sandbox"),
-    SlashCommandSpec("status", "", "Engine, OpenCode, storage, GitHub & model status", immediate = true),
+    SlashCommandSpec("ls", "<path>", "List /sdcard/<path> (Send to chat)"),
+    SlashCommandSpec("sh", "<cmd>", "Run shell command (Send to chat)"),
     SlashCommandSpec("compact", "", "Summarize conversation to save tokens", immediate = true),
-    SlashCommandSpec("new", "", "Start a new chat", immediate = true),
-    SlashCommandSpec("help", "", "Show all slash commands", immediate = true),
 )
 
-/** Clean popup card rendered directly above the composer when typing `/...`. */
+/** Compact popup directly above the composer: strictly max 3 visible rows (126.dp), rest scrollable. */
 @Composable
 internal fun SlashCommandPopup(
     text: String,
@@ -109,42 +150,43 @@ internal fun SlashCommandPopup(
         modifier
             .fillMaxWidth()
             .padding(bottom = 8.dp)
-            .heightIn(max = 260.dp)
+            .heightIn(max = 126.dp)
             .clip(shape)
             .background(c.surface)
             .border(1.dp, c.hair, shape)
-            .verticalScroll(rememberScrollState())
-            .padding(vertical = 4.dp),
+            .verticalScroll(rememberScrollState()),
     ) {
         matches.forEachIndexed { idx, cmd ->
             if (idx > 0) Box(Modifier.fillMaxWidth().height(0.5.dp).background(c.hair.copy(alpha = 0.5f)))
             Row(
                 Modifier
                     .fillMaxWidth()
+                    .height(42.dp)
                     .clickable { onPick(cmd) }
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
                     "/${cmd.name}",
-                    style = MikaType.BodyStrong.copy(fontFamily = FontFamily.Monospace),
+                    style = MikaType.BodyStrong.copy(fontFamily = FontFamily.Monospace, fontSize = 14.sp),
                     color = c.accent,
                     maxLines = 1,
                 )
                 if (cmd.argsHint.isNotEmpty()) {
                     Text(
                         cmd.argsHint,
-                        style = MikaType.Hint.copy(fontFamily = FontFamily.Monospace),
+                        style = MikaType.Hint.copy(fontFamily = FontFamily.Monospace, fontSize = 11.sp),
                         color = c.ink3,
                         maxLines = 1,
                     )
                 }
                 Text(
                     cmd.description,
-                    style = MikaType.Hint,
+                    style = MikaType.Hint.copy(fontSize = 11.5.sp),
                     color = c.ink2,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -156,10 +198,24 @@ sealed interface SlashOutcome {
     data object NotSlash : SlashOutcome
     data object Handled : SlashOutcome
     data class ForwardPrompt(val prompt: String) : SlashOutcome
-    data class ShowDialog(val title: String, val body: String, val monospace: Boolean = false) : SlashOutcome
+    data class ShowDialog(
+        val title: String,
+        val body: String,
+        val monospace: Boolean = false,
+        val sendToChatText: String? = null,
+    ) : SlashOutcome
 }
 
-/** Handles slash commands directly; returns [SlashOutcome.ForwardPrompt] for `/learn` & `/compact`. */
+private const val LEARN_TAG_OPEN = "[LEARN_USER:"
+private const val LEARN_TAG_CLOSE = "]"
+
+/** Strips the hidden `/learn` instruction block so the user chat bubble only displays `/learn <topic>`. */
+fun displayUserBubbleText(raw: String): String {
+    if (!raw.startsWith(LEARN_TAG_OPEN)) return raw
+    val end = raw.indexOf(LEARN_TAG_CLOSE)
+    return if (end > LEARN_TAG_OPEN.length) raw.substring(LEARN_TAG_OPEN.length, end).trim() else raw
+}
+
 suspend fun handleSlashCommand(
     context: Context,
     rawInput: String,
@@ -176,41 +232,31 @@ suspend fun handleSlashCommand(
     val app = context.applicationContext as? MikaApp ?: return SlashOutcome.NotSlash
 
     return when (name) {
-        "opencode" -> {
-            setEngine(context, conversationId, ExecutionEngine.OpenCode)
-            Toast.makeText(context, "Engine: OpenCode", Toast.LENGTH_SHORT).show()
-            SlashOutcome.Handled
-        }
-        "mika" -> {
-            setEngine(context, conversationId, ExecutionEngine.Mika)
-            Toast.makeText(context, "Engine: $assistantNickname", Toast.LENGTH_SHORT).show()
-            SlashOutcome.Handled
-        }
-        "new" -> {
-            onNewChat()
-            SlashOutcome.Handled
-        }
-        "help" -> {
-            val body = SLASH_COMMANDS.joinToString("\n") { cmd ->
-                val sig = if (cmd.argsHint.isNotEmpty()) "/${cmd.name} ${cmd.argsHint}" else "/${cmd.name}"
-                "$sig — ${cmd.description}"
-            }
-            SlashOutcome.ShowDialog("Slash commands", body)
-        }
         "download" -> {
             if (arg.isEmpty()) {
                 host.openDownloads()
                 SlashOutcome.Handled
             } else {
-                val audioOnly = arg.startsWith("audio ", ignoreCase = true)
-                val url = if (audioOnly) arg.substring(6).trim() else arg
-                if (url.isBlank()) {
-                    SlashOutcome.ShowDialog("Download", "Usage: /download <url>\nor /download audio <url>")
+                var rest = arg
+                val audioOnly = rest.startsWith("audio ", ignoreCase = true)
+                if (audioOnly) rest = rest.substring(6).trim()
+                val tokens = rest.split(Regex("\\s+")).filter { it.isNotBlank() }
+                val urlIdx = tokens.indexOfLast { it.startsWith("http://", true) || it.startsWith("https://", true) || it.startsWith("magnet:", true) }
+                if (urlIdx < 0) {
+                    SlashOutcome.ShowDialog("Download", "Usage:\n/download <link>\n/download <nama> <link>\n/download audio <link>\n/download audio <nama> <link>")
                 } else {
-                    runCatching { app.downloads.enqueue(url, audioOnly = audioOnly) }
+                    val url = tokens[urlIdx]
+                    val customName = if (urlIdx > 0) tokens.subList(0, urlIdx).joinToString(" ").trim().takeIf { it.isNotEmpty() } else null
+                    val finalName = customName?.let { n ->
+                        if (n.contains('.')) n else {
+                            val ext = url.substringBefore('?').substringBefore('#').substringAfterLast('.', "").takeIf { it.length in 2..5 && it.all(Char::isLetterOrDigit) }
+                            if (ext != null) "$n.$ext" else n
+                        }
+                    }
+                    runCatching { app.downloads.enqueue(url, preferredName = finalName, audioOnly = audioOnly) }
                         .fold(
-                            onSuccess = {
-                                Toast.makeText(context, if (audioOnly) "Audio download queued" else "Download queued", Toast.LENGTH_SHORT).show()
+                            onSuccess = { item ->
+                                SlashChatFeed.add(conversationId, SlashFeedCard.DownloadCard(item.id))
                                 SlashOutcome.Handled
                             },
                             onFailure = { e -> SlashOutcome.ShowDialog("Download error", e.message ?: "Failed to queue URL") },
@@ -218,25 +264,72 @@ suspend fun handleSlashCommand(
                 }
             }
         }
+        "reminded" -> {
+            if (arg.isEmpty()) {
+                host.openRemind()
+                SlashOutcome.Handled
+            } else {
+                val entry = app.remind.add(RemindKind.Reminded, arg)
+                if (entry != null) {
+                    SlashChatFeed.add(conversationId, SlashFeedCard.RemindSaved(entry.id, entry.kind, entry.content, entry.createdAtMs))
+                }
+                SlashOutcome.Handled
+            }
+        }
+        "keep" -> {
+            if (arg.isEmpty()) {
+                host.openRemind()
+                SlashOutcome.Handled
+            } else {
+                val entry = app.remind.add(RemindKind.Keep, arg)
+                if (entry != null) {
+                    SlashChatFeed.add(conversationId, SlashFeedCard.RemindSaved(entry.id, entry.kind, entry.content, entry.createdAtMs))
+                }
+                SlashOutcome.Handled
+            }
+        }
         "memory" -> {
             if (arg.isEmpty()) {
                 host.openMemory()
                 SlashOutcome.Handled
-            } else {
-                val ok = withContext(Dispatchers.IO) {
-                    app.memory.store().add(
-                        kind = MemoryKind.fact,
-                        content = arg,
-                        keywords = emptyList(),
-                        source = MemorySource("manual", atMs = System.currentTimeMillis()),
-                    ).isSuccess
+            } else if (arg.startsWith("del ", true) || arg.startsWith("delete ", true) || arg.startsWith("hapus ", true)) {
+                val query = arg.substringAfter(' ').trim()
+                if (query.isEmpty()) {
+                    SlashOutcome.ShowDialog("Memory", "Usage: /memory del <keyword>")
+                } else {
+                    val removed = withContext(Dispatchers.IO) {
+                        val store = app.memory.store()
+                        store.reloadIfNeeded()
+                        val matches = store.items.value.filter { it.content.contains(query, ignoreCase = true) }
+                        matches.mapNotNull { item -> if (store.forget(item.id).isSuccess) item.content else null }
+                    }
+                    SlashChatFeed.add(conversationId, SlashFeedCard.MemoryDeleted(query, removed))
+                    SlashOutcome.Handled
                 }
-                Toast.makeText(
-                    context,
-                    if (ok) "Saved to Memory" else "Could not save memory",
-                    Toast.LENGTH_SHORT,
-                ).show()
-                SlashOutcome.Handled
+            } else {
+                val firstWord = arg.substringBefore(' ').lowercase()
+                val (scope, content) = when (firstWord) {
+                    "work" -> MemoryScope.Work to arg.substringAfter(' ', "").trim()
+                    "private" -> MemoryScope.Private to arg.substringAfter(' ', "").trim()
+                    "custom" -> MemoryScope.Custom to arg.substringAfter(' ', "").trim()
+                    "global" -> MemoryScope.Global to arg.substringAfter(' ', "").trim()
+                    else -> MemoryScope.Global to arg
+                }
+                if (content.isEmpty()) {
+                    SlashOutcome.ShowDialog("Memory", "Usage:\n/memory <text> (Global)\n/memory work <text>\n/memory private <text>\n/memory custom <text>\n/memory del <keyword>")
+                } else {
+                    val savedId = withContext(Dispatchers.IO) {
+                        val res = app.memory.store().add(
+                            kind = MemoryKind.fact,
+                            content = content,
+                            keywords = MemoryScope.withScope(emptyList(), scope),
+                            source = MemorySource("manual", atMs = System.currentTimeMillis()),
+                        )
+                        res.getOrNull()?.item?.id
+                    }
+                    SlashChatFeed.add(conversationId, SlashFeedCard.MemoryAdded(savedId, scope, content))
+                    SlashOutcome.Handled
+                }
             }
         }
         "mcp" -> {
@@ -266,60 +359,26 @@ suspend fun handleSlashCommand(
             if (arg.isEmpty()) SlashOutcome.ShowDialog("Shell", "Usage: /sh <command>")
             else runSandboxCmd(app, arg, "$ $arg")
         }
-        "status" -> {
-            val flags = FeatureFlags.get(context)
-            val convStore = ConversationStore.shared(context)
-            val activeEngine = (conversationId?.let { convStore.runEngine(it) }?.let { ExecutionEngine.parse(it) }
-                ?: flags.executionEngine()).name
-            val ocInstall = app.openCode.runtime.install.value.state.name
-            val ocServer = app.openCode.server.status.value.state.name
-            val ocModel = listOfNotNull(app.openCode.settings.modelProvider, app.openCode.settings.modelId).joinToString("/").ifEmpty { "auto / server default" }
-            val storage = if (ExternalStorage.isGranted(context)) "On (/sdcard)" else "Off"
-            val gh = app.github.account?.login?.let { "@$it" } ?: "Not signed in"
-            val mcpCount = app.mcpServers.servers.value.size
-            val body = buildString {
-                appendLine("Engine: $activeEngine")
-                appendLine("OpenCode: $ocInstall · Server: $ocServer")
-                appendLine("OpenCode model: $ocModel")
-                appendLine("All files access: $storage")
-                appendLine("GitHub: $gh")
-                appendLine("MCP servers: $mcpCount")
-            }.trimEnd()
-            SlashOutcome.ShowDialog("Status", body)
-        }
         "compact" -> SlashOutcome.ForwardPrompt(
             "Summarize our entire conversation so far concisely into key decisions, completed items, open tasks, and important file paths or facts so we can continue with minimal context.",
         )
         "learn" -> {
-            val topic = if (arg.isNotEmpty()) arg else "the material/attachment I shared"
+            val topic = if (arg.isNotEmpty()) arg else "materi/file yang saya kirim"
+            val display = if (arg.isNotEmpty()) "/learn $arg" else "/learn"
             SlashOutcome.ForwardPrompt(
                 buildString {
-                    appendLine("[Interactive Study Mode for: $topic]")
-                    appendLine("1. First read/inspect any PDF, text, attachment, or topic I gave.")
-                    appendLine("2. Give a clear short summary, a compact mindmap/workflow diagram, and ask how I want to study (explain deeper, mindmap, workflow, or quiz).")
-                    appendLine("3. Include 1 interactive quiz question wrapped EXACTLY in this format so the app renders boxed A/B/C/D buttons (always put D as 'Belum tahu'):")
-                    appendLine("[LEARN_QUIZ]")
-                    appendLine("Q: <question>")
-                    appendLine("A: <option A>")
-                    appendLine("B: <option B>")
-                    appendLine("C: <option C>")
-                    appendLine("D: Belum tahu")
-                    appendLine("ANS: <A|B|C>")
-                    appendLine("EXP: <clear explanation of the right answer>")
-                    appendLine("[/LEARN_QUIZ]")
+                    appendLine("$LEARN_TAG_OPEN$display$LEARN_TAG_CLOSE")
+                    appendLine("Mode belajar interaktif untuk: $topic")
+                    appendLine("1. Baca/cek dulu materi, PDF, teks, atau lampiran yang saya berikan.")
+                    appendLine("2. Berikan ringkasan sangat singkat (gunakan LaTeX `$$...$$` / `$...$` untuk rumus matematika).")
+                    appendLine("3. JANGAN langsung lempar soal kuis! Tanya dulu mau belajar dengan cara apa menggunakan blok ini persis:")
+                    appendLine("[LEARN_MODE]")
+                    appendLine("TOPIC: $topic")
+                    appendLine("[/LEARN_MODE]")
                 },
             )
         }
         else -> SlashOutcome.NotSlash
-    }
-}
-
-private fun setEngine(context: Context, conversationId: String?, next: ExecutionEngine) {
-    if (conversationId != null) {
-        val store = ConversationStore.shared(context)
-        store.setSettings(conversationId, store.settings(conversationId).copy(engine = next.name.lowercase()))
-    } else {
-        FeatureFlags.get(context).setExecutionEngine(next)
     }
 }
 
@@ -335,7 +394,8 @@ private suspend fun runSandboxCmd(app: MikaApp, cmd: String, title: String): Sla
                 onProgress = {},
             )
             val text = res.output.trim().ifEmpty { "(no output)" }.take(4000)
-            SlashOutcome.ShowDialog("$title  (exit ${res.exitCode})", text, monospace = true)
+            val forChat = "Hasil command `$title` (exit ${res.exitCode}):\n```\n${text.take(2800)}\n```"
+            SlashOutcome.ShowDialog("$title  (exit ${res.exitCode})", text, monospace = true, sendToChatText = forChat)
         }.getOrElse { e ->
             SlashOutcome.ShowDialog("Sandbox error", e.message ?: "Command failed")
         }
@@ -385,7 +445,11 @@ private fun importMcpJson(app: MikaApp, raw: String): String {
 }
 
 @Composable
-internal fun SlashResultDialog(outcome: SlashOutcome.ShowDialog, onDismiss: () -> Unit) {
+internal fun SlashResultDialog(
+    outcome: SlashOutcome.ShowDialog,
+    onDismiss: () -> Unit,
+    onSendToChat: ((String) -> Unit)? = null,
+) {
     val c = MikaTheme.colors
     MikaDialog(
         onDismissRequest = onDismiss,
@@ -399,13 +463,262 @@ internal fun SlashResultDialog(outcome: SlashOutcome.ShowDialog, onDismiss: () -
                 )
             }
         },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("OK", fontWeight = FontWeight.SemiBold) }
+        actions = {
+            if (outcome.sendToChatText != null && onSendToChat != null) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(
+                        Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(12.dp))
+                            .background(c.fill).border(1.dp, c.hair, RoundedCornerShape(12.dp))
+                            .clickable(onClick = onDismiss),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("Close", style = MikaType.BodyStrong, color = c.ink, maxLines = 1) }
+                    Box(
+                        Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(12.dp))
+                            .background(c.accent)
+                            .clickable { val msg = outcome.sendToChatText; onDismiss(); onSendToChat(msg) },
+                        contentAlignment = Alignment.Center,
+                    ) { Text("Send to chat", style = MikaType.BodyStrong, color = c.onAccent, maxLines = 1) }
+                }
+            } else {
+                Box(
+                    Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(12.dp))
+                        .background(c.accent).clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) { Text("OK", style = MikaType.BodyStrong, color = c.onAccent, maxLines = 1) }
+            }
         },
     )
 }
 
-// ---------- Interactive /learn Quiz Card (Mika-styled, stacked A/B/C/D with D = "Belum tahu") ----------
+// ---------- Inline Chat Feed Cards (/download live, /memory, /reminded, /keep) ----------
+
+@Composable
+internal fun SlashFeedSection(conversationId: String?, modifier: Modifier = Modifier) {
+    val all by SlashChatFeed.byConv.collectAsState()
+    val cards = all[conversationId ?: "__draft__"].orEmpty()
+    if (cards.isEmpty()) return
+    Column(modifier.fillMaxWidth().padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        cards.forEach { card ->
+            when (card) {
+                is SlashFeedCard.DownloadCard -> InlineDownloadCard(card, conversationId)
+                is SlashFeedCard.MemoryAdded -> InlineMemoryAddedCard(card, conversationId)
+                is SlashFeedCard.MemoryDeleted -> InlineMemoryDeletedCard(card)
+                is SlashFeedCard.RemindSaved -> InlineRemindSavedCard(card, conversationId)
+            }
+        }
+    }
+}
+
+@Composable
+private fun InlineDownloadCard(card: SlashFeedCard.DownloadCard, conversationId: String?) {
+    val c = MikaTheme.colors
+    val context = LocalContext.current
+    val app = context.applicationContext as? MikaApp ?: return
+    val host = LocalSlashHost.current
+    val dlState by app.downloads.store.state.collectAsState()
+    val item = dlState.items.firstOrNull { it.id == card.downloadId } ?: return
+    val cardShape = RoundedCornerShape(18.dp)
+    val badgeBg = when (item.status) {
+        DownloadStatus.Completed -> c.okSoft
+        DownloadStatus.Failed, DownloadStatus.Cancelled -> c.badSoft
+        DownloadStatus.Paused -> c.warnSoft
+        else -> c.accentSoft
+    }
+    val badgeFg = when (item.status) {
+        DownloadStatus.Completed -> c.ok
+        DownloadStatus.Failed, DownloadStatus.Cancelled -> c.bad
+        DownloadStatus.Paused -> c.warn
+        else -> c.accent
+    }
+    val stats = buildString {
+        append(fmtBytes(item.downloadedBytes))
+        if (item.totalBytes > 0L) append(" / ").append(fmtBytes(item.totalBytes))
+        if (item.speedBytesPerSec > 0L) append(" • ").append(fmtBytes(item.speedBytesPerSec)).append("/s")
+        if (item.segments > 0) append(" • ").append(item.segments).append(" rays")
+    }
+
+    Column(
+        Modifier.fillMaxWidth().clip(cardShape).background(c.surface).border(1.dp, c.hair, cardShape).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(c.accentSoft), contentAlignment = Alignment.Center) {
+                Icon(MikaIcons.Download, null, Modifier.size(20.dp), tint = c.accent)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(item.fileName, style = MikaType.BodyStrong, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${item.sourceKind} • ${item.folderLabel}", style = MikaType.Hint, color = c.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Box(Modifier.clip(CircleShape).background(badgeBg).padding(horizontal = 10.dp, vertical = 4.dp)) {
+                Text(item.status.name, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = badgeFg, maxLines = 1)
+            }
+        }
+        val frac = item.progressFraction
+        if (frac != null) {
+            LinearProgressIndicator(
+                progress = { frac },
+                modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
+                color = badgeFg,
+                trackColor = c.fill,
+            )
+        } else if (item.isActive) {
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
+                color = badgeFg,
+                trackColor = c.fill,
+            )
+        }
+        Text(stats, style = MikaType.Caption, color = c.ink2, maxLines = 1)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(10.dp)).background(c.fill)
+                    .clickable { host.openDownloads() },
+                contentAlignment = Alignment.Center,
+            ) { Text("Inspect", style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.accent, maxLines = 1) }
+            if (item.isActive) {
+                Box(
+                    Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(10.dp)).background(c.surface)
+                        .border(1.dp, c.hair, RoundedCornerShape(10.dp))
+                        .clickable { app.downloads.pause(item.id) },
+                    contentAlignment = Alignment.Center,
+                ) { Text("Pause", style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.ink, maxLines = 1) }
+            } else if (item.status == DownloadStatus.Paused || item.status == DownloadStatus.Failed) {
+                Box(
+                    Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(10.dp)).background(c.accentSoft)
+                        .clickable { app.downloads.resume(item.id) },
+                    contentAlignment = Alignment.Center,
+                ) { Text("Resume", style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.accent, maxLines = 1) }
+            } else {
+                Box(
+                    Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(10.dp)).background(c.fill)
+                        .clickable { app.downloads.openFile(context, item) },
+                    contentAlignment = Alignment.Center,
+                ) { Text("Open", style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.ink, maxLines = 1) }
+            }
+            Box(
+                Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(10.dp)).background(c.badSoft)
+                    .clickable {
+                        if (item.isActive) app.downloads.cancel(item.id)
+                        SlashChatFeed.remove(conversationId, card.cardId)
+                    },
+                contentAlignment = Alignment.Center,
+            ) { Text(if (item.isActive) "Cancel" else "Dismiss", style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.bad, maxLines = 1) }
+        }
+    }
+}
+
+@Composable
+private fun InlineMemoryAddedCard(card: SlashFeedCard.MemoryAdded, conversationId: String?) {
+    val c = MikaTheme.colors
+    val app = LocalContext.current.applicationContext as? MikaApp
+    val host = LocalSlashHost.current
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(c.surface).border(1.dp, c.hair, shape).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(MikaIcons.Check, null, Modifier.size(16.dp), tint = c.ok)
+            Text("Memory added · ${card.scope.label}", style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.ok, modifier = Modifier.weight(1f))
+        }
+        Text(card.content, style = MikaType.Body, color = c.ink)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(10.dp)).background(c.fill)
+                    .clickable { host.openMemory() },
+                contentAlignment = Alignment.Center,
+            ) { Text("Open map", style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.ink, maxLines = 1) }
+            Box(
+                Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(10.dp)).background(c.badSoft)
+                    .clickable {
+                        card.memoryId?.let { id -> runCatching { app?.memory?.store()?.forget(id) } }
+                        SlashChatFeed.remove(conversationId, card.cardId)
+                    },
+                contentAlignment = Alignment.Center,
+            ) { Text("Undo", style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.bad, maxLines = 1) }
+        }
+    }
+}
+
+@Composable
+private fun InlineMemoryDeletedCard(card: SlashFeedCard.MemoryDeleted) {
+    val c = MikaTheme.colors
+    val host = LocalSlashHost.current
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(c.surface).border(1.dp, c.hair, shape).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            if (card.removed.isEmpty()) "No memory matched \"${card.query}\"" else "Memory deleted (${card.removed.size})",
+            style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold),
+            color = if (card.removed.isEmpty()) c.warn else c.ink2,
+        )
+        card.removed.forEach { Text("• $it", style = MikaType.Caption, color = c.ink3) }
+        Box(
+            Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(10.dp)).background(c.fill)
+                .clickable { host.openMemory() },
+            contentAlignment = Alignment.Center,
+        ) { Text("Open map", style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.ink) }
+    }
+}
+
+@Composable
+private fun InlineRemindSavedCard(card: SlashFeedCard.RemindSaved, conversationId: String?) {
+    val c = MikaTheme.colors
+    val app = LocalContext.current.applicationContext as? MikaApp
+    val host = LocalSlashHost.current
+    val isTask = card.kind == RemindKind.Reminded
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(c.surface).border(1.dp, c.hair, shape).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(if (isTask) MikaIcons.ListChecks else MikaIcons.Book, null, Modifier.size(16.dp), tint = c.accent)
+            Text(
+                if (isTask) "Reminded saved" else "Keep saved",
+                style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold),
+                color = c.accent,
+                modifier = Modifier.weight(1f),
+            )
+            Text(RemindStore.formatFullStamp(card.createdAtMs), fontSize = 10.sp, color = c.ink3)
+        }
+        Text(card.content, style = MikaType.Body, color = c.ink)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(10.dp)).background(c.fill)
+                    .clickable { host.openRemind() },
+                contentAlignment = Alignment.Center,
+            ) { Text("Open Remind", style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.ink, maxLines = 1) }
+            Box(
+                Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(10.dp)).background(c.badSoft)
+                    .clickable {
+                        app?.remind?.delete(card.entryId)
+                        SlashChatFeed.remove(conversationId, card.cardId)
+                    },
+                contentAlignment = Alignment.Center,
+            ) { Text("Undo", style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.bad, maxLines = 1) }
+        }
+    }
+}
+
+private fun fmtBytes(bytes: Long): String {
+    if (bytes <= 0L) return "0 B"
+    val kb = bytes / 1024.0
+    val mb = kb / 1024.0
+    val gb = mb / 1024.0
+    return when {
+        gb >= 1.0 -> String.format(Locale.US, "%.1f GB", gb)
+        mb >= 1.0 -> String.format(Locale.US, "%.1f MB", mb)
+        kb >= 1.0 -> String.format(Locale.US, "%.0f KB", kb)
+        else -> "$bytes B"
+    }
+}
+
+// ---------- Interactive /learn Mode Picker & Multi-Question Quiz Deck ----------
+
+data class LearnModePrompt(val topic: String)
 
 data class LearnQuiz(
     val question: String,
@@ -414,48 +727,125 @@ data class LearnQuiz(
     val explanation: String,
 )
 
+private val MODE_BLOCK_REGEX = Regex("""\[LEARN_MODE]\s*(.*?)\s*\[/LEARN_MODE]""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
 private val QUIZ_BLOCK_REGEX = Regex("""\[LEARN_QUIZ]\s*(.*?)\s*\[/LEARN_QUIZ]""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
 
-fun extractLearnQuiz(text: String): Pair<String, LearnQuiz?> {
-    val m = QUIZ_BLOCK_REGEX.find(text) ?: return text to null
-    val raw = m.groupValues[1]
-    var question = ""
-    var ans = ""
-    var exp = ""
-    val opts = linkedMapOf<String, String>()
-    raw.lines().forEach { l ->
-        val line = l.trim()
-        when {
-            line.startsWith("Q:", ignoreCase = true) -> question = line.substring(2).trim()
-            line.startsWith("A:", ignoreCase = true) -> opts["A"] = line.substring(2).trim()
-            line.startsWith("B:", ignoreCase = true) -> opts["B"] = line.substring(2).trim()
-            line.startsWith("C:", ignoreCase = true) -> opts["C"] = line.substring(2).trim()
-            line.startsWith("D:", ignoreCase = true) -> opts["D"] = line.substring(2).trim()
-            line.startsWith("ANS:", ignoreCase = true) -> ans = line.substring(4).trim().uppercase().take(1)
-            line.startsWith("EXP:", ignoreCase = true) -> exp = line.substring(4).trim()
+fun extractLearnBlocks(text: String): Triple<String, LearnModePrompt?, List<LearnQuiz>> {
+    var cleaned = text
+    var modePrompt: LearnModePrompt? = null
+    MODE_BLOCK_REGEX.find(cleaned)?.let { m ->
+        val topicLine = m.groupValues[1].lines().firstOrNull { it.trim().startsWith("TOPIC:", true) }
+        val topic = topicLine?.substringAfter(':')?.trim().orEmpty().ifEmpty { "topik ini" }
+        modePrompt = LearnModePrompt(topic)
+        cleaned = cleaned.replace(m.value, "")
+    }
+    val quizzes = mutableListOf<LearnQuiz>()
+    for (m in QUIZ_BLOCK_REGEX.findAll(cleaned).toList()) {
+        val raw = m.groupValues[1]
+        var question = ""
+        var ans = ""
+        var exp = ""
+        val opts = linkedMapOf<String, String>()
+        raw.lines().forEach { l ->
+            val line = l.trim()
+            when {
+                line.startsWith("Q:", true) -> question = line.substring(2).trim()
+                line.startsWith("A:", true) -> opts["A"] = line.substring(2).trim()
+                line.startsWith("B:", true) -> opts["B"] = line.substring(2).trim()
+                line.startsWith("C:", true) -> opts["C"] = line.substring(2).trim()
+                line.startsWith("D:", true) -> opts["D"] = line.substring(2).trim()
+                line.startsWith("ANS:", true) -> ans = line.substring(4).trim().uppercase().take(1)
+                line.startsWith("EXP:", true) -> exp = line.substring(4).trim()
+            }
+        }
+        opts.putIfAbsent("D", "Belum tahu")
+        if (question.isNotBlank() && opts.size >= 3) {
+            val ordered = listOf("A", "B", "C", "D").mapNotNull { k -> opts[k]?.let { k to it } }
+            quizzes += LearnQuiz(question, ordered, ans, exp)
+            cleaned = cleaned.replace(m.value, "")
         }
     }
-    opts.putIfAbsent("D", "Belum tahu")
-    if (question.isBlank() || opts.size < 3) return text to null
-    val ordered = listOf("A", "B", "C", "D").mapNotNull { k -> opts[k]?.let { k to it } }
-    val cleaned = text.replace(m.value, "").trim()
-    return cleaned to LearnQuiz(question, ordered, ans, exp)
+    return Triple(cleaned.trim(), modePrompt, quizzes)
 }
 
 @Composable
-internal fun LearnQuizCard(quiz: LearnQuiz, modifier: Modifier = Modifier) {
+internal fun LearnModeCard(mode: LearnModePrompt, modifier: Modifier = Modifier) {
     val c = MikaTheme.colors
-    var picked by remember(quiz.question) { mutableStateOf<String?>(null) }
+    val host = LocalSlashHost.current
+    val options = listOf(
+        "A" to ("Jelaskan lebih dalam" to "Jelaskan lebih dalam tentang ${mode.topic} secara bertahap dan mudah dipahami. Gunakan LaTeX untuk rumus matematika."),
+        "B" to ("Mindmap" to "Buatkan mindmap terstruktur yang jelas tentang ${mode.topic}."),
+        "C" to ("Workflow" to "Buatkan workflow langkah-demi-langkah tentang ${mode.topic}."),
+        "D" to ("Mulai Quiz (3 soal)" to buildString {
+            appendLine("Buatkan 3 soal kuis bertingkat tentang ${mode.topic} menggunakan EXACTLY format ini untuk setiap soal (jangan lewatkan [/LEARN_QUIZ]):")
+            appendLine("[LEARN_QUIZ]")
+            appendLine("Q: <pertanyaan>")
+            appendLine("A: <pilihan A>")
+            appendLine("B: <pilihan B>")
+            appendLine("C: <pilihan C>")
+            appendLine("D: Belum tahu")
+            appendLine("ANS: <A|B|C>")
+            appendLine("EXP: <penjelasan singkat dan jelas>")
+            appendLine("[/LEARN_QUIZ]")
+        }),
+    )
     val cardShape = RoundedCornerShape(16.dp)
     Column(
-        modifier
-            .fillMaxWidth()
-            .clip(cardShape)
-            .background(c.surface)
-            .border(1.dp, c.hair, cardShape)
-            .padding(14.dp),
+        modifier.fillMaxWidth().clip(cardShape).background(c.surface).border(1.dp, c.hair, cardShape).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        Text("Mau belajar dengan cara apa?", style = MikaType.BodyStrong, color = c.ink)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            options.forEach { (key, pair) ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.fill)
+                        .border(1.dp, c.hair, RoundedCornerShape(12.dp))
+                        .clickable { host.sendPrompt(pair.second) }
+                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(26.dp).clip(CircleShape).background(c.surface), contentAlignment = Alignment.Center) {
+                        Text(key, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.accent)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Text(pair.first, style = MikaType.Body, color = c.ink, modifier = Modifier.weight(1f))
+                    Icon(MikaIcons.ChevronRight, null, Modifier.size(16.dp), tint = c.ink3)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun LearnQuizDeckCard(quizzes: List<LearnQuiz>, modifier: Modifier = Modifier) {
+    val c = MikaTheme.colors
+    val host = LocalSlashHost.current
+    var qIndex by remember(quizzes) { mutableIntStateOf(0) }
+    val safeIdx = qIndex.coerceIn(0, quizzes.lastIndex)
+    val quiz = quizzes[safeIdx]
+    var picked by remember(safeIdx, quiz.question) { mutableStateOf<String?>(null) }
+    val cardShape = RoundedCornerShape(16.dp)
+
+    Column(
+        modifier.fillMaxWidth().clip(cardShape).background(c.surface).border(1.dp, c.hair, cardShape).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (quizzes.size > 1) "Quiz · ${safeIdx + 1}/${quizzes.size}" else "Quiz",
+                style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold),
+                color = c.accent,
+                modifier = Modifier.weight(1f),
+            )
+            if (quizzes.size > 1 && safeIdx > 0) {
+                Text(
+                    "‹ Prev",
+                    style = MikaType.Caption,
+                    color = c.ink3,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { qIndex = safeIdx - 1 }.padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+        }
         Text(quiz.question, style = MikaType.BodyStrong, color = c.ink, lineHeight = 22.sp)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             quiz.options.forEach { (key, label) ->
@@ -482,19 +872,13 @@ internal fun LearnQuizCard(quiz: LearnQuiz, modifier: Modifier = Modifier) {
                 }
                 val badgeFg = if (isRight || isWrong || isPicked) c.onAccent else c.ink2
                 Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(bg)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(bg)
                         .border(1.dp, edge, RoundedCornerShape(12.dp))
                         .clickable { if (picked == null) picked = key }
                         .padding(horizontal = 12.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(
-                        Modifier.size(26.dp).clip(CircleShape).background(badgeBg),
-                        contentAlignment = Alignment.Center,
-                    ) {
+                    Box(Modifier.size(26.dp).clip(CircleShape).background(badgeBg), contentAlignment = Alignment.Center) {
                         Text(key, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = badgeFg)
                     }
                     Spacer(Modifier.width(10.dp))
@@ -516,16 +900,45 @@ internal fun LearnQuizCard(quiz: LearnQuiz, modifier: Modifier = Modifier) {
                 else -> c.bad
             }
             Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(c.fill)
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.fill)
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(verdict, style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = verdictColor)
                 if (quiz.explanation.isNotBlank()) {
                     Text(quiz.explanation, style = MikaType.Caption, color = c.ink2, lineHeight = 18.sp)
+                }
+            }
+            // Symmetric next action buttons — no manual typing required!
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(10.dp))
+                        .background(c.fill).border(1.dp, c.hair, RoundedCornerShape(10.dp))
+                        .clickable {
+                            host.sendPrompt("Jelaskan lebih dalam konsep dari pertanyaan ini: \"${quiz.question}\" dengan rumus LaTeX jika ada.")
+                        },
+                    contentAlignment = Alignment.Center,
+                ) { Text("Jelaskan lagi", style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.ink, maxLines = 1) }
+                Box(
+                    Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(10.dp))
+                        .background(c.accent)
+                        .clickable {
+                            if (safeIdx < quizzes.lastIndex) {
+                                qIndex = safeIdx + 1
+                            } else {
+                                host.sendPrompt(
+                                    "Lanjut 3 soal kuis berikutnya tentang topik yang sama dengan format [LEARN_QUIZ] ... [/LEARN_QUIZ] (D selalu Belum tahu).",
+                                )
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        if (safeIdx < quizzes.lastIndex) "Soal berikutnya ›" else "Lanjut Quiz ›",
+                        style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold),
+                        color = c.onAccent,
+                        maxLines = 1,
+                    )
                 }
             }
         }

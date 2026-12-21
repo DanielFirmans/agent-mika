@@ -126,7 +126,24 @@ fun MarkdownText(markdown: String, style: TextStyle, modifier: Modifier = Modifi
     val look = LocalMarkdownLook.current
     val colors = MikaTheme.colors
     val body = if (look.bodyInk.isSpecified && style.color == colors.ink) style.copy(color = look.bodyInk) else style
-    MarkdownDocument(markdown, streaming, reportStyle) { blocks ->
+    if (!streaming && MathText.hasMath(markdown)) {
+        val segments = remember(markdown) { MathText.splitDisplay(markdown) }
+        if (segments.any { it is MathText.Segment.DisplayMath }) {
+            Column(modifier, verticalArrangement = Arrangement.spacedBy(if (reportStyle) 12.dp else 6.dp)) {
+                segments.forEach { seg ->
+                    when (seg) {
+                        is MathText.Segment.Markdown -> MarkdownDocument(seg.text, streaming = false, reportStyle = reportStyle) { blocks ->
+                            MarkdownBlocks(blocks, body, Modifier, gap = if (reportStyle) 16 else look.gap)
+                        }
+                        is MathText.Segment.DisplayMath -> MathDisplayBlock(seg.latex, body.color)
+                    }
+                }
+            }
+            return
+        }
+    }
+    val processed = remember(markdown, streaming) { if (!streaming && MathText.hasMath(markdown)) MathText.inlineToReadable(markdown) else markdown }
+    MarkdownDocument(processed, streaming, reportStyle) { blocks ->
         MarkdownBlocks(blocks, body, modifier, gap = if (reportStyle) 16 else look.gap)
     }
 }

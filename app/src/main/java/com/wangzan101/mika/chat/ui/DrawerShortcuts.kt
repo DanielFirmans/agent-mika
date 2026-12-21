@@ -61,6 +61,7 @@ internal fun DrawerShortcuts(
     onTeach: () -> Unit,
     onCalls: () -> Unit,
     onQuickCapture: () -> Unit,
+    onRemind: () -> Unit = {},
     onReminders: () -> Unit,
     onGhostMemory: () -> Unit,
     onGhostPure: () -> Unit,
@@ -84,6 +85,7 @@ internal fun DrawerShortcuts(
         DrawerShortcutId.Teach -> onTeach()
         DrawerShortcutId.Calls -> onCalls()
         DrawerShortcutId.QuickCapture -> onQuickCapture()
+        DrawerShortcutId.Remind -> onRemind()
         DrawerShortcutId.Reminders -> onReminders()
         DrawerShortcutId.GhostMemory -> onGhostMemory()
         DrawerShortcutId.GhostPure -> onGhostPure()
@@ -155,6 +157,7 @@ private fun shortcutIcon(id: DrawerShortcutId): ImageVector = when (id) {
     DrawerShortcutId.Teach -> MikaIcons.Hand
     DrawerShortcutId.Calls -> MikaIcons.Handset
     DrawerShortcutId.QuickCapture -> MikaIcons.New
+    DrawerShortcutId.Remind -> MikaIcons.ListChecks
     DrawerShortcutId.Reminders -> MikaIcons.Bell
     DrawerShortcutId.GhostMemory -> MikaIcons.Eye
     DrawerShortcutId.GhostPure -> MikaIcons.EyeOff
@@ -173,6 +176,7 @@ private fun shortcutLabel(id: DrawerShortcutId, assistantNickname: String): Stri
     DrawerShortcutId.Teach -> stringResource(R.string.teach_title_named, assistantNickname)
     DrawerShortcutId.Calls -> stringResource(R.string.drawer_calls)
     DrawerShortcutId.QuickCapture -> stringResource(R.string.drawer_quick_capture)
+    DrawerShortcutId.Remind -> "Remind"
     DrawerShortcutId.Reminders -> stringResource(R.string.reminders_title)
     DrawerShortcutId.GhostMemory -> stringResource(R.string.ghost_mode_short)
     DrawerShortcutId.GhostPure -> stringResource(R.string.ghost_pure_short)

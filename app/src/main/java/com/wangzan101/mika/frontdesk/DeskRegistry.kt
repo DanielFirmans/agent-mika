@@ -52,6 +52,7 @@ class DeskRegistry(
     private val tasks: DeskTaskPort,
     private val sink: DeskSink,
     private val memory: suspend (String) -> String?,
+    private val scopedMemory: (suspend (conversationId: String, text: String) -> String?)? = null,
     /** 用户的小应用，每个一行名字和用处（按用户这句话排）；没有、总开关关着时为 null。 */
     private val miniApps: suspend (String) -> String? = { null },
     private val clock: () -> Long = System::currentTimeMillis,
@@ -80,11 +81,37 @@ class DeskRegistry(
                 { app.memory.settings().switches.value.useMemory },
                 { app.memory.store().let { it.reloadIfNeeded(); it.items.value } },
             ).recall(text)
+            val remind = app.remind.formatForDesk()
             val vault = if (app.obsidian.canSearchVault()) {
                 withContext(Dispatchers.IO) { app.obsidian.searchVault(text, maxChars = 900) }
             } else null
             listOfNotNull(
                 mem,
+                remind,
+                vault?.let { "Obsidian Vault:\n$it" },
+            ).joinToString("\n\n").ifBlank { null }
+        },
+        scopedMemory = { convId, text ->
+            val activeScope = com.wangzan101.mika.memory.MemoryScope.parse(app.conversations.settings(convId).memoryScope)
+            val mem = AppDeskMemory(
+                { app.memory.settings().switches.value.useMemory },
+                { app.memory.store().let { it.reloadIfNeeded(); it.items.value } },
+                filter = { item ->
+                    com.wangzan101.mika.memory.MemoryScope.visibleIn(
+                        com.wangzan101.mika.memory.MemoryScope.ofKeywords(item.keywords),
+                        activeScope,
+                    )
+                },
+            ).recall(text)
+            val tone = com.wangzan101.mika.memory.MemoryScope.toneDirective(activeScope)
+            val remind = app.remind.formatForDesk()
+            val vault = if (app.obsidian.canSearchVault()) {
+                withContext(Dispatchers.IO) { app.obsidian.searchVault(text, maxChars = 900) }
+            } else null
+            listOfNotNull(
+                tone,
+                mem,
+                remind,
                 vault?.let { "Obsidian Vault:\n$it" },
             ).joinToString("\n\n").ifBlank { null }
         },
@@ -117,9 +144,14 @@ class DeskRegistry(
     /** 每次调模型前给前台备的背景:这条会话的任务板、这句话的相关记忆和用户的小应用。Pure Ghost 模式不注入任何记忆、Obsidian 或小应用。 */
     fun background(conversationId: String): DeskBackground {
         val pureGhost = conversations.ghostMode(conversationId) == com.wangzan101.mika.chat.GhostMode.Pure
+        val memLookup: suspend (String) -> String? = when {
+            pureGhost -> { _ -> null }
+            scopedMemory != null -> { text -> scopedMemory.invoke(conversationId, text) }
+            else -> memory
+        }
         return deskBackground(
             { desk(conversationId).active.value },
-            if (pureGhost) ({ null }) else memory,
+            memLookup,
             if (pureGhost) ({ null }) else miniApps,
         )
     }

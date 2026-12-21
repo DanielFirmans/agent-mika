@@ -274,6 +274,11 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
         com.wangzan101.mika.obsidian.ObsidianSyncManager(this)
     }
 
+    /** Fast local index for `/reminded` & `/keep` mirrored asynchronously into Obsidian. */
+    val remind: com.wangzan101.mika.obsidian.RemindStore by lazy {
+        com.wangzan101.mika.obsidian.RemindStore(this)
+    }
+
     /** Push notifications + full-screen ("bandel") alarms at zero AI quota. */
     val reminders: com.wangzan101.mika.reminders.ReminderManager by lazy {
         com.wangzan101.mika.reminders.ReminderManager(this)
