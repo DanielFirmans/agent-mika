@@ -124,7 +124,7 @@ private val IconRedo: ImageVector = ImageVector.Builder("redo", 24.dp, 24.dp, 24
         stroke = SolidColor(Color.Black),
         strokeLineWidth = 1.8f,
         strokeLineCap = StrokeCap.Round,
-        strokeJoin = StrokeJoin.Round,
+        strokeLineJoin = StrokeJoin.Round,
     )
 }.build()
 
