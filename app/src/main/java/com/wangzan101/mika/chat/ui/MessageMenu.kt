@@ -21,12 +21,16 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -147,9 +151,17 @@ internal fun MessageMenu(
     onReminded: (() -> Unit)? = null,
 ) {
     var pickingRemind by remember(target.key) { mutableStateOf(false) }
+    val isUser = target.from == QuoteMessage.From.You
     LongPressMenu(
         target.bounds, progress, pane = stringResource(R.string.chat_message_actions), tag = "message-menu",
-        entries = if (pickingRemind) {
+        entries = if (isUser) {
+            // Exact cl0udly long-press menu for user messages: Copy, Select text, Edit
+            buildList {
+                add(MenuEntry(stringResource(R.string.chat_copy), MikaIcons.Copy, "message-menu-copy", onClick = onCopy))
+                add(MenuEntry(stringResource(R.string.chat_select_text), MikaIcons.SelectText, "message-menu-select", onClick = onSelect))
+                onEdit?.let { add(MenuEntry(stringResource(R.string.chat_edit_message), MikaIcons.Edit, "message-menu-edit", onClick = it)) }
+            }
+        } else if (pickingRemind) {
             buildList {
                 onKeep?.let { add(MenuEntry("Keep (Save note)", MikaIcons.Book, "message-menu-keep", onClick = it)) }
                 onReminded?.let { add(MenuEntry("Reminded (Save task)", MikaIcons.ListChecks, "message-menu-reminded", onClick = it)) }
@@ -172,8 +184,8 @@ internal fun MessageMenu(
             }
         },
         onDismiss = onDismiss,
-        alignEnd = target.from == QuoteMessage.From.You,
-        showPanel = false,
+        alignEnd = isUser,
+        showPanel = isUser,
         lifted = target.lifted,
     )
 }
@@ -222,15 +234,54 @@ internal object ReplySpeaker {
 internal fun MessageActionBar(
     markdown: String,
     plainText: String,
+    msgKey: String = "",
     modifier: Modifier = Modifier,
 ) {
     val c = MikaTheme.colors
     val context = androidx.compose.ui.platform.LocalContext.current
     val app = context.applicationContext as? com.wangzan101.mika.MikaApp
     val host = LocalSlashHost.current
+    val scope = rememberCoroutineScope()
     var moreOpen by remember { mutableStateOf(false) }
     var remindSub by remember { mutableStateOf(false) }
     var showSelect by remember { mutableStateOf(false) }
+    val cid = app?.chat?.ui?.value?.conversationId
+    val markVer by MessageMarksStore.version.collectAsState()
+    val turnIdx = remember(msgKey) { msgKey.removePrefix("r").toIntOrNull() }
+    val turnExchange = remember(app, turnIdx, moreOpen) {
+        if (turnIdx != null) app?.chat?.ui?.value?.exchanges?.getOrNull(turnIdx) else null
+    }
+    val currentActiveModel = remember(app, cid) {
+        val oc = app?.openCode?.settings?.modelSelection?.value?.second
+        val isOc = app?.let {
+            val per = cid?.let { id -> com.wangzan101.mika.chat.ConversationStore.shared(context).runEngine(id) }
+            val eng = if (per != null) com.wangzan101.mika.settings.ExecutionEngine.parse(per)
+            else com.wangzan101.mika.settings.FeatureFlags.get(context).executionEngine()
+            eng == com.wangzan101.mika.settings.ExecutionEngine.OpenCode
+        } == true
+        if (isOc && !oc.isNullOrBlank()) oc else app?.chat?.ui?.value?.mainModel?.rawLabel ?: app?.chat?.ui?.value?.mainModel?.globalRawLabel
+    }
+    // Persist each reply's original timestamp & model name once so switching models never rewrites older headers.
+    LaunchedEffect(cid, msgKey) {
+        if (!cid.isNullOrBlank() && msgKey.isNotBlank()) {
+            val origAt = turnExchange?.atMs?.takeIf { it > 0L }
+                ?: turnExchange?.startedAt?.takeIf { it > 0L }
+                ?: System.currentTimeMillis()
+            MessageMarksStore.ensureMeta(context, cid, msgKey, origAt, currentActiveModel)
+        }
+    }
+    val meta = remember(cid, msgKey, markVer, moreOpen) { MessageMarksStore.get(context, cid, msgKey) }
+    val headerTime = remember(meta.atMs, turnExchange?.atMs) {
+        val ms = meta.atMs.takeIf { it > 0L } ?: turnExchange?.atMs?.takeIf { it > 0L } ?: System.currentTimeMillis()
+        val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(ms))
+        val today = java.util.Calendar.getInstance()
+        val day = java.util.Calendar.getInstance().apply { timeInMillis = ms }
+        val sameDay = today.get(java.util.Calendar.YEAR) == day.get(java.util.Calendar.YEAR) &&
+            today.get(java.util.Calendar.DAY_OF_YEAR) == day.get(java.util.Calendar.DAY_OF_YEAR)
+        if (sameDay) "Today, $time"
+        else java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(ms))
+    }
+    val modelLabel = meta.model?.takeIf { it.isNotBlank() } ?: currentActiveModel
     val shareText = {
         runCatching {
             val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
@@ -239,20 +290,6 @@ internal fun MessageActionBar(
             }
             context.startActivity(android.content.Intent.createChooser(intent, "Share"))
         }
-    }
-    val modelLabel = remember(app, moreOpen) {
-        val oc = app?.openCode?.settings?.modelSelection?.value?.second
-        val isOc = app?.let {
-            val cid = it.chat.ui.value.conversationId
-            val per = cid?.let { id -> com.wangzan101.mika.chat.ConversationStore.shared(context).runEngine(id) }
-            val eng = if (per != null) com.wangzan101.mika.settings.ExecutionEngine.parse(per)
-            else com.wangzan101.mika.settings.FeatureFlags.get(context).executionEngine()
-            eng == com.wangzan101.mika.settings.ExecutionEngine.OpenCode
-        } == true
-        if (isOc && !oc.isNullOrBlank()) oc else app?.chat?.ui?.value?.mainModel?.rawLabel ?: app?.chat?.ui?.value?.mainModel?.globalRawLabel
-    }
-    val headerTime = remember(moreOpen) {
-        "Today, " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
     }
     val panelBg = if (c.isDark) androidx.compose.ui.graphics.Color(0xFF141518) else c.surface
     val panelEdge = if (c.isDark) androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f) else c.hair
@@ -275,10 +312,10 @@ internal fun MessageActionBar(
                 tonalElevation = 0.dp,
                 shadowElevation = 14.dp,
                 border = androidx.compose.foundation.BorderStroke(0.9.dp, panelEdge),
-                modifier = Modifier.width(268.dp),
+                modifier = Modifier.widthIn(min = 240.dp, max = 280.dp),
             ) {
                 androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
-                    // Header: timestamp + model name (exact cl0udly style)
+                    // Header: original timestamp + original model name
                     androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
                         Text(headerTime, fontSize = androidx.compose.ui.unit.TextUnit(13f, androidx.compose.ui.unit.TextUnitType.Sp), color = c.ink3)
                         if (!modelLabel.isNullOrBlank()) {
@@ -288,19 +325,41 @@ internal fun MessageActionBar(
                     Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 4.dp).height(0.8.dp).background(panelEdge))
 
                     if (remindSub) {
-                        MsgMenuRow("Keep (Save note)", MikaIcons.Book) {
+                        val isKept = !meta.keepId.isNullOrBlank()
+                        val isRem = !meta.remindedId.isNullOrBlank()
+                        MsgMenuRow(if (isKept) "Unkeep (Remove note)" else "Keep (Save note)", MikaIcons.Book, tint = if (isKept) c.accent else null) {
                             moreOpen = false
-                            app?.remind?.add(com.wangzan101.mika.obsidian.RemindKind.Keep, markdown)
-                            Toast.makeText(context, "Saved to Keep", Toast.LENGTH_SHORT).show()
+                            if (isKept) {
+                                app?.remind?.delete(meta.keepId!!)
+                                MessageMarksStore.update(context, cid, msgKey) { it.copy(keepId = null) }
+                                Toast.makeText(context, "Removed from Keep", Toast.LENGTH_SHORT).show()
+                            } else {
+                                val created = app?.remind?.add(com.wangzan101.mika.obsidian.RemindKind.Keep, markdown)
+                                if (created != null) {
+                                    MessageMarksStore.update(context, cid, msgKey) { it.copy(keepId = created.id) }
+                                }
+                                Toast.makeText(context, "Saved to Keep", Toast.LENGTH_SHORT).show()
+                            }
                         }
-                        MsgMenuRow("Reminded (Save task)", MikaIcons.ListChecks) {
+                        MsgMenuRow(if (isRem) "Remove from Reminded" else "Reminded (Save task)", MikaIcons.ListChecks, tint = if (isRem) c.accent else null) {
                             moreOpen = false
-                            app?.remind?.add(com.wangzan101.mika.obsidian.RemindKind.Reminded, markdown)
-                            Toast.makeText(context, "Saved to Reminded", Toast.LENGTH_SHORT).show()
+                            if (isRem) {
+                                app?.remind?.delete(meta.remindedId!!)
+                                MessageMarksStore.update(context, cid, msgKey) { it.copy(remindedId = null) }
+                                Toast.makeText(context, "Removed from Reminded", Toast.LENGTH_SHORT).show()
+                            } else {
+                                val created = app?.remind?.add(com.wangzan101.mika.obsidian.RemindKind.Reminded, markdown)
+                                if (created != null) {
+                                    MessageMarksStore.update(context, cid, msgKey) { it.copy(remindedId = created.id) }
+                                }
+                                Toast.makeText(context, "Saved to Reminded", Toast.LENGTH_SHORT).show()
+                            }
                         }
                         Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp).height(0.8.dp).background(panelEdge))
                         MsgMenuRow("‹ Back", MikaIcons.Back) { remindSub = false }
                     } else {
+                        val isPinnedChapter = !meta.chapterTitle.isNullOrBlank()
+                        val isSavedMemory = !meta.memoryId.isNullOrBlank()
                         MsgMenuRow("Copy", MikaIcons.Copy) { moreOpen = false; copyMessage(context, plainText) }
                         MsgMenuRow("Copy as Markdown", MikaIcons.Code) { moreOpen = false; copyMessage(context, markdown) }
                         MsgMenuRow("Select text", MikaIcons.SelectText) { moreOpen = false; showSelect = true }
@@ -308,46 +367,80 @@ internal fun MessageActionBar(
                             moreOpen = false
                             app?.chat?.quote(QuoteMessage.From.Mika, plainText.take(400))
                         }
-                        MsgMenuRow("Pin as chapter", MikaIcons.Pin) {
+                        MsgMenuRow(if (isPinnedChapter) "Remove chapter" else "Pin as chapter", MikaIcons.Pin, tint = if (isPinnedChapter) c.accent else null) {
                             moreOpen = false
-                            app?.remind?.add(com.wangzan101.mika.obsidian.RemindKind.Keep, "# Chapter\n$markdown")
-                            Toast.makeText(context, "Pinned to chapters (Keep)", Toast.LENGTH_SHORT).show()
+                            if (isPinnedChapter) {
+                                MessageMarksStore.update(context, cid, msgKey) { it.copy(chapterTitle = null) }
+                                Toast.makeText(context, "Chapter removed", Toast.LENGTH_SHORT).show()
+                            } else {
+                                val chTitle = plainText.lineSequence().firstOrNull { it.isNotBlank() }?.take(60) ?: "Chapter"
+                                MessageMarksStore.update(context, cid, msgKey) { it.copy(chapterTitle = chTitle) }
+                                Toast.makeText(context, "Pinned as chapter", Toast.LENGTH_SHORT).show()
+                            }
                         }
                         MsgMenuRow("Retry", MikaIcons.Refresh) {
                             moreOpen = false
-                            val lastGoal = app?.chat?.ui?.value?.exchanges?.lastOrNull { it.goal.isNotBlank() }?.goal
-                            host.sendPrompt(lastGoal ?: "Ulangi jawaban terakhir dengan lebih jelas.")
+                            val goal = turnExchange?.goal?.takeIf { it.isNotBlank() }
+                                ?: app?.chat?.ui?.value?.exchanges?.lastOrNull { it.goal.isNotBlank() }?.goal
+                            host.sendPrompt(goal ?: "Ulangi jawaban terakhir dengan lebih jelas.")
                         }
-                        MsgMenuRow("Retry with deeper thinking", MikaIcons.Snowflake) {
+                        MsgMenuRow("Retry deeper thinking", MikaIcons.Snowflake) {
                             moreOpen = false
-                            val lastGoal = app?.chat?.ui?.value?.exchanges?.lastOrNull { it.goal.isNotBlank() }?.goal
-                            host.sendPrompt("${lastGoal ?: "Ulangi jawaban terakhir"}\n\n(Pikirkan lebih mendalam dan jelaskan langkah demi langkah.)")
+                            val goal = turnExchange?.goal?.takeIf { it.isNotBlank() }
+                                ?: app?.chat?.ui?.value?.exchanges?.lastOrNull { it.goal.isNotBlank() }?.goal
+                            host.sendPrompt("${goal ?: "Ulangi jawaban terakhir"}\n\n(Pikirkan lebih mendalam dan jelaskan langkah demi langkah.)")
                         }
                         MsgMenuRow("Undo from here", MikaIcons.Undo) {
                             moreOpen = false
-                            val lastGoal = app?.chat?.ui?.value?.exchanges?.lastOrNull { it.goal.isNotBlank() }?.goal
-                            if (!lastGoal.isNullOrBlank()) app?.chat?.input(lastGoal)
+                            val goal = turnExchange?.goal?.takeIf { it.isNotBlank() }
+                                ?: app?.chat?.ui?.value?.exchanges?.lastOrNull { it.goal.isNotBlank() }?.goal
+                            if (!goal.isNullOrBlank()) app?.chat?.input(displayUserBubbleText(goal))
+                            if (!cid.isNullOrBlank() && msgKey.isNotBlank()) {
+                                MessageMarksStore.update(context, cid, msgKey) { it.copy(hidden = true) }
+                            }
                             Toast.makeText(context, "Restored prompt to composer", Toast.LENGTH_SHORT).show()
                         }
                         MsgMenuRow("Fork from here", MikaIcons.Branch) {
                             moreOpen = false
-                            Toast.makeText(context, "Use top-right ⋮ › More › Fork", Toast.LENGTH_SHORT).show()
+                            val vm = app?.chat
+                            val exactTurn = vm?.branchTurn(msgKey) ?: turnIdx
+                            if (vm != null && exactTurn != null && exactTurn >= 0) {
+                                scope.launch {
+                                    val forked = vm.branchFrom(exactTurn)
+                                    if (forked != null) {
+                                        vm.openConversation(forked)
+                                        Toast.makeText(context, "Forked from this message", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        Toast.makeText(context, "Could not fork from this message", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }
                         }
                         MsgMenuRow("Keep / Reminded ›", MikaIcons.Book) { remindSub = true }
-                        MsgMenuRow("Save to Memory", MikaIcons.Spark) {
+                        MsgMenuRow(if (isSavedMemory) "Unsave from Memory" else "Save to Memory", MikaIcons.Spark, tint = if (isSavedMemory) c.accent else null) {
                             moreOpen = false
-                            app?.memory?.store()?.add(
-                                kind = com.wangzan101.mika.core.learn.memory.MemoryKind.fact,
-                                content = plainText.take(240),
-                                keywords = emptyList(),
-                                source = com.wangzan101.mika.core.learn.memory.MemorySource("manual", atMs = System.currentTimeMillis()),
-                            )
-                            Toast.makeText(context, "Saved to Memory", Toast.LENGTH_SHORT).show()
+                            if (isSavedMemory) {
+                                app?.memory?.store()?.forget(meta.memoryId!!)
+                                MessageMarksStore.update(context, cid, msgKey) { it.copy(memoryId = null) }
+                                Toast.makeText(context, "Removed from Memory", Toast.LENGTH_SHORT).show()
+                            } else {
+                                val res = app?.memory?.store()?.add(
+                                    kind = com.wangzan101.mika.core.learn.memory.MemoryKind.fact,
+                                    content = plainText.take(240),
+                                    keywords = emptyList(),
+                                    source = com.wangzan101.mika.core.learn.memory.MemorySource("manual", atMs = System.currentTimeMillis()),
+                                )
+                                res?.getOrNull()?.item?.id?.let { id ->
+                                    MessageMarksStore.update(context, cid, msgKey) { it.copy(memoryId = id) }
+                                }
+                                Toast.makeText(context, "Saved to Memory", Toast.LENGTH_SHORT).show()
+                            }
                         }
                         MsgMenuRow("Share", MikaIcons.Share) { moreOpen = false; shareText() }
                         MsgMenuRow("Delete message", MikaIcons.Trash, tint = c.bad) {
                             moreOpen = false
-                            Toast.makeText(context, "Long-press chat or use Delete in top-right ⋮", Toast.LENGTH_SHORT).show()
+                            MessageMarksStore.update(context, cid, msgKey) { it.copy(hidden = true) }
+                            Toast.makeText(context, "Message removed", Toast.LENGTH_SHORT).show()
                         }
                     }
                 }

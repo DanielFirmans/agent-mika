@@ -129,7 +129,7 @@ fun MainModelChip(ui: MainModelUi, onClick: () -> Unit, onReset: () -> Unit, mod
     val ocModelId = ocSel.second
     val chatUiState by (appRef?.chat?.ui?.collectAsState() ?: remember { mutableStateOf(null) })
     val store = remember(ctx) { com.wangzan101.mika.chat.ConversationStore.shared(ctx) }
-    val storeTick by store.changes.collectAsState(initial = "")
+    val storeTick by store.version.collectAsState()
     val flags = remember(ctx) { com.wangzan101.mika.settings.FeatureFlags.get(ctx) }
     val globalEngine by remember(flags) { flags.executionEngineChanges() }.collectAsState(flags.executionEngine())
     val activeCid = chatUiState?.conversationId
@@ -286,7 +286,7 @@ fun MainModelSheet(
     val ocSel by (appRef?.openCode?.settings?.modelSelection?.collectAsState() ?: remember { mutableStateOf(null to null) })
     val sheetChatUi by (appRef?.chat?.ui?.collectAsState() ?: remember { mutableStateOf(null) })
     val sheetStore = remember(ctx) { com.wangzan101.mika.chat.ConversationStore.shared(ctx) }
-    val sheetStoreTick by sheetStore.changes.collectAsState(initial = "")
+    val sheetStoreTick by sheetStore.version.collectAsState()
     val sheetFlags = remember(ctx) { com.wangzan101.mika.settings.FeatureFlags.get(ctx) }
     val sheetGlobalEngine by remember(sheetFlags) { sheetFlags.executionEngineChanges() }.collectAsState(sheetFlags.executionEngine())
     val isCurrentlyOpenCode = remember(sheetChatUi?.conversationId, sheetStoreTick, sheetGlobalEngine) {

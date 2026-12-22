@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -46,8 +48,35 @@ internal fun LazyListScope.deskExchange(
             UserBubble(displayUserBubbleText(ex.goal), conversationId, key = "u$index", edited = ex.edited, editHistory = ex.editHistory, turnIndex = index)
         }
     }
+    if (ex.deskTasks.isNotEmpty()) item("dt$index") {
+        val ctx = LocalContext.current
+        val app = ctx.applicationContext as? com.wangzan101.mika.MikaApp
+        val taskId = ex.deskTasks.first()
+        val liveRun = app?.taskState?.runs?.value?.firstOrNull { it.conversationId == taskId }
+        if (liveRun != null) {
+            val acts by liveRun.activities.collectAsState()
+            val items = acts.filter { it.kind == "thought" || it.command != null }
+            if (items.isNotEmpty()) {
+                CommandGroupCard(
+                    commands = emptyList(),
+                    activities = items,
+                    active = true,
+                    stopped = false,
+                    runId = liveRun.runId.value,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
+            }
+        }
+    }
     item("r$index") {
-        JumpHighlight(highlightKey == "r$index", reduceMotion) { DeskReply(ex, "r$index", conversationId, reduceMotion, joinedAbove, joinedBelow) }
+        val ctx = LocalContext.current
+        val markVer by MessageMarksStore.version.collectAsState()
+        val hidden = remember(conversationId, markVer, index) {
+            MessageMarksStore.get(ctx, conversationId, "r$index").hidden
+        }
+        if (!hidden) {
+            JumpHighlight(highlightKey == "r$index", reduceMotion) { DeskReply(ex, "r$index", conversationId, reduceMotion, joinedAbove, joinedBelow) }
+        }
     }
     // 汇报那一行带着后台任务导出的文件(存到「下载/Mika」的),和任务卡片下面一样出文件卡片
     // 汇报那一行带着后台任务建的、写进的小应用：和任务卡片下面一样出小应用卡片和「已记进… · 撤销」
@@ -121,7 +150,7 @@ val LocalPlayWhileWaiting = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /** 还没开口:小云抬眼看着上面飘起的想法泡泡,旁边「在想」后面的点依次变多。 */
 @Composable
-private fun Thinking(reduceMotion: Boolean) {
+internal fun Thinking(reduceMotion: Boolean) {
     val c = MikaTheme.colors
     val dots = if (reduceMotion) 1 else rememberThinkingFrame(420, enabled = true).value % 4
     val onPlay = LocalPlayWhileWaiting.current
