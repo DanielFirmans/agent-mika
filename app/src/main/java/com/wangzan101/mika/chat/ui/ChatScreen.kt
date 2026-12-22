@@ -12,6 +12,7 @@ import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -22,12 +23,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
@@ -576,9 +579,8 @@ fun ChatScreen(
                             Modifier
                                 .fillMaxSize()
                                 .clip(CircleShape)
-                                .background(c.surface.copy(alpha = if (c.isDark) 0.90f else 0.92f))
                                 .clickable { if (ui.conversationId != null) showRename = true }
-                                .padding(horizontal = 16.dp),
+                                .padding(start = 22.dp, end = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
@@ -604,11 +606,11 @@ fun ChatScreen(
                     }
                     GlassSurface(backdrop = backdrop, modifier = Modifier.height(48.dp), shape = CircleShape) {
                         Row(
-                            Modifier.background(c.surface.copy(alpha = if (c.isDark) 0.90f else 0.92f)).padding(horizontal = 4.dp),
+                            Modifier.fillMaxHeight().padding(horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Box(
-                                Modifier.size(40.dp).clip(CircleShape)
+                                Modifier.fillMaxHeight().width(42.dp).clip(CircleShape)
                                     .clickable(role = Role.Button, onClickLabel = stringResource(R.string.chat_usage_title)) {
                                         if (ui.conversationId != null) showUsage = true
                                     }
@@ -618,7 +620,7 @@ fun ChatScreen(
                                 if (ui.conversationId != null) {
                                     ChatUsageRing(ui.conversationId, size = 19.dp, stroke = 2.2.dp)
                                 } else {
-                                    Box(Modifier.size(19.dp).background(c.hair.copy(alpha = 0.25f), CircleShape))
+                                    Box(Modifier.size(19.dp).border(2.2.dp, c.hair.copy(alpha = 0.55f), CircleShape))
                                 }
                             }
                             ChatMoreMenu(

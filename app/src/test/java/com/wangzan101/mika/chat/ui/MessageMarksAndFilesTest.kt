@@ -40,4 +40,15 @@ class MessageMarksAndFilesTest {
         assertTrue(files.any { it.endsWith("notes.md") })
         assertTrue(files.any { it.endsWith("OpenCodeApi.kt") })
     }
+
+    @Test fun dedupActivitiesReplacesRunningCommandInPlace() {
+        val running = RunEvent.Activity(1L, 1, "command", "bash", "ls", "running…", callId = "p1", failed = false, command = "ls", output = null)
+        val thought = RunEvent.Activity(2L, 1, "thought", "Thought", null, null, callId = null, failed = false, command = null, output = "hmm")
+        val done = RunEvent.Activity(3L, 1, "command", "bash", "ls", "exit 0, 0.2s", callId = "p1", failed = false, command = "ls", output = "README.md")
+        val result = dedupActivities(listOf(running, thought, done))
+        assertEquals(2, result.size)
+        assertEquals("exit 0, 0.2s", result[0].effect)
+        assertEquals("README.md", result[0].output)
+        assertEquals("thought", result[1].kind)
+    }
 }
