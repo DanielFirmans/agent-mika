@@ -6,9 +6,11 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
+import com.wangzan101.mika.diag.MikaLog
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -56,6 +58,8 @@ data class OpenCodeMessage(
     val parts: List<OpenCodePart>,
     val errorName: String?,
     val errorMessage: String?,
+    val completedAt: Long? = null,
+    val hasPendingTool: Boolean = false,
 )
 
 /** 消息的一个部件:原文留着(OpenCode 一直在加新部件类型,严格模型会被撑爆)。 */
@@ -253,19 +257,28 @@ class OpenCodeApi(private val settings: OpenCodeSettings) {
                 val o = e as? JsonObject ?: return@mapNotNull null
                 val info = o["info"] as? JsonObject ?: return@mapNotNull null
                 val error = info["error"] as? JsonObject
+                val parts = (o["parts"] as? JsonArray).orEmpty().mapNotNull { p ->
+                    val po = p as? JsonObject ?: return@mapNotNull null
+                    OpenCodePart(
+                        type = po.str("type").orEmpty(),
+                        text = po.str("text").orEmpty(),
+                        raw = po,
+                    )
+                }
+                val completedAt = ((info["time"] as? JsonObject)?.get("completed") as? JsonPrimitive)
+                    ?.contentOrNull?.toLongOrNull()
+                val hasPendingTool = parts.any { part ->
+                    part.type == "tool" &&
+                        ((part.raw["state"] as? JsonObject)?.str("status") in setOf("pending", "running"))
+                }
                 OpenCodeMessage(
                     id = info.str("id") ?: return@mapNotNull null,
                     role = info.str("role").orEmpty(),
-                    parts = (o["parts"] as? JsonArray).orEmpty().mapNotNull { p ->
-                        val po = p as? JsonObject ?: return@mapNotNull null
-                        OpenCodePart(
-                            type = po.str("type").orEmpty(),
-                            text = po.str("text").orEmpty(),
-                            raw = po,
-                        )
-                    },
+                    parts = parts,
                     errorName = error?.str("name"),
                     errorMessage = error?.let { it.obj("data")?.str("message") ?: it.str("message") },
+                    completedAt = completedAt,
+                    hasPendingTool = hasPendingTool,
                 )
             }
 
@@ -335,23 +348,27 @@ class OpenCodeApi(private val settings: OpenCodeSettings) {
      * `/global/event` 的全局事件流(SSE):所有会话的事都在里面,按 [OpenCodeEvent.type] 分。
      * 断了自动按退避重连;调用方取消协程即停。
      */
-    fun events(): Flow<OpenCodeEvent> = flow {
+    fun events(onOpen: (() -> Unit)? = null): Flow<OpenCodeEvent> = flow {
         var backoff = 500L
         while (currentCoroutineContext().isActive) {
             var opened = false
             try {
-                withContext(Dispatchers.IO) {
-                    val req = request("/global/event").header("Accept", "text/event-stream").build()
-                    val job = currentCoroutineContext().job
-                    val call = streamHttp.newCall(req)
-                    job.invokeOnCompletion { call.cancel() }
+                val req = request("/global/event").header("Accept", "text/event-stream").build()
+                val job = currentCoroutineContext().job
+                val call = streamHttp.newCall(req)
+                val reg = job.invokeOnCompletion { call.cancel() }
+                try {
                     call.execute().use { r ->
-                        if (!r.isSuccessful) return@withContext
+                        if (!r.isSuccessful) {
+                            MikaLog.w("OpenCodeApi", "SSE /global/event HTTP ${r.code}")
+                            return@use
+                        }
                         opened = true
                         backoff = 500L
-                        val src = r.body?.source() ?: return@withContext
+                        onOpen?.invoke()
+                        val src = r.body?.source() ?: return@use
                         val data = StringBuilder()
-                        while (true) {
+                        while (currentCoroutineContext().isActive) {
                             val line = src.readUtf8Line() ?: break
                             when {
                                 line.isEmpty() -> if (data.isNotEmpty()) {
@@ -362,18 +379,18 @@ class OpenCodeApi(private val settings: OpenCodeSettings) {
                             }
                         }
                     }
+                } finally {
+                    reg.dispose()
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
-                // 断线:退避重连
+            } catch (e: Exception) {
+                MikaLog.w("OpenCodeApi", "SSE /global/event error", e)
             }
-            if (!opened) {
-                delay(backoff)
-                backoff = (backoff * 2).coerceAtMost(8_000L)
-            }
+            delay(if (opened) 250L else backoff)
+            if (!opened) backoff = (backoff * 2).coerceAtMost(8_000L)
         }
-    }
+    }.flowOn(Dispatchers.IO)
 
     companion object {
         /** 一条提问请求(列表接口和 `question.asked` 事件的 properties 是同一个形状)。 */

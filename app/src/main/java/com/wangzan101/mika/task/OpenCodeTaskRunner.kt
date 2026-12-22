@@ -26,6 +26,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -88,6 +89,7 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
     val side = a.side
     val stateFlow = MutableStateFlow<TaskState>(TaskState.Running(1, ""))
     val finished = CompletableDeferred<Unit>()
+    val sseReady = CompletableDeferred<Unit>()
 
     // 事件流协程写、等待方读:用 atomic 保证看得见
     val failure = AtomicReference<String?>(null)
@@ -136,9 +138,14 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
         }
     }
 
+    val priorAssistantIds = if (hadSession) {
+        runCatching { api.messages(session.id, dir, limit = 30).filter { it.role == "assistant" }.map { it.id }.toSet() }
+            .getOrDefault(emptySet())
+    } else emptySet()
+
     // 事件流:只认这个会话的事
     val eventsJob = side.launch {
-        api.events().collect { e ->
+        api.events(onOpen = { if (!sseReady.isCompleted) sseReady.complete(Unit) }).collect { e ->
             val props = e.props
             val sid = props.strOrNull("sessionID")
                 ?: (props["info"] as? JsonObject)?.strOrNull("sessionID")
@@ -292,8 +299,23 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                     stateFlow.value = TaskState.Running(1, "")
                 }
                 "session.idle" -> {
-                    // 目标已发出、助手也回过话才算完;不然只是会话刚建好时的空闲
-                    if (prompted.get() && roleByMessage.containsValue("assistant") && !finished.isCompleted) finished.complete(Unit)
+                    // 目标已发出、助手也回过话才算完;如果重连丢了 message.updated 就兜底查一次会话消息
+                    if (prompted.get() && !finished.isCompleted) {
+                        if (roleByMessage.containsValue("assistant")) {
+                            finished.complete(Unit)
+                        } else {
+                            side.launch {
+                                val msg = runCatching {
+                                    api.messages(session.id, dir, limit = 10).lastOrNull { it.role == "assistant" && it.id !in priorAssistantIds }
+                                }.getOrNull()
+                                if (msg != null && !finished.isCompleted) {
+                                    val err = msg.errorMessage ?: msg.errorName
+                                    if (err != null) failure.set(err)
+                                    finished.complete(Unit)
+                                }
+                            }
+                        }
+                    }
                 }
                 "session.error" -> {
                     val err = props["error"] as? JsonObject
@@ -314,6 +336,8 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
         "[System note: Phone shared storage is directly mounted at /sdcard (and /storage/emulated/0). For reading/listing phone files, use a single fast shell command (ls/cat/find) directly on /sdcard instead of opening any app or screen.]"
     } else null
     val promptText = if (!hadSession) seedFromTurns(priorTurns, shownGoal, storageHint) else shownGoal
+    // Wait briefly for SSE /global/event to open so early message.updated/delta events aren't missed.
+    withTimeoutOrNull(2_000L) { sseReady.await() }
     val send = runCatching { api.promptAsync(session.id, dir, api.textParts(promptText), modelProvider, modelId) }
 
     val result: TaskState = if (send.isFailure) {
@@ -322,13 +346,34 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
         TaskState.Failed(tr(R.string.task_error, send.exceptionOrNull()?.message ?: "?"), FailKind.Model)
     } else {
         prompted.set(true)
-        // 等收尾;期间把插进来的话也发给会话(接着这个会话聊)
+        // 等收尾;期间把插进来的话也发给会话,并每 2s 兜底轮询一次防止 SSE 漏掉完成/报错事件
         val deadline = System.currentTimeMillis() + OPENCODE_RUN_TIMEOUT_MS
+        var pollTicks = 0
         while (!finished.isCompleted && System.currentTimeMillis() < deadline && !inbox.wasCancelled) {
             delay(500)
             val steers = inbox.takeSteers()
             if (steers.isNotEmpty()) {
                 runCatching { steers.forEach { api.promptAsync(session.id, dir, api.textParts(it.text), modelProvider, modelId) } }
+            }
+            if (++pollTicks % 4 == 0 && !finished.isCompleted) {
+                val msg = runCatching {
+                    api.messages(session.id, dir, limit = 10).lastOrNull { it.role == "assistant" && it.id !in priorAssistantIds }
+                }.getOrNull()
+                if (msg != null) {
+                    val err = msg.errorMessage ?: msg.errorName
+                    if (err != null) {
+                        failure.set(err)
+                        if (!finished.isCompleted) finished.complete(Unit)
+                    } else {
+                        val txt = msg.parts.filter { it.type == "text" }.joinToString("") { it.text }.trim()
+                        if (txt.isNotEmpty() && previewText().isNullOrEmpty()) {
+                            stateFlow.value = TaskState.Running(stepNo, "", preview = txt)
+                        }
+                        if (msg.completedAt != null && !msg.hasPendingTool && !finished.isCompleted) {
+                            finished.complete(Unit)
+                        }
+                    }
+                }
             }
         }
         val timedOut = !finished.isCompleted && !inbox.wasCancelled
@@ -342,9 +387,16 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
             timedOut -> TaskState.Failed(tr(R.string.opencode_timeout), FailKind.TimeLimit)
             failure.get() != null -> TaskState.Failed(tr(R.string.task_error, failure.get() ?: "?"), FailKind.Model)
             else -> {
-                val text = api.lastAssistantText(session.id, dir)
-                if (text != null) TaskState.Succeeded(text, verified = false, reviewed = false)
-                else TaskState.Failed(tr(R.string.task_error, "no answer"), FailKind.Model)
+                val lastMsg = runCatching {
+                    api.messages(session.id, dir, limit = 20).lastOrNull { it.role == "assistant" && it.id !in priorAssistantIds }
+                }.getOrNull()
+                val err = lastMsg?.errorMessage ?: lastMsg?.errorName
+                val text = lastMsg?.parts?.filter { it.type == "text" }?.joinToString("") { it.text }?.trim()?.takeIf { it.isNotEmpty() }
+                when {
+                    text != null -> TaskState.Succeeded(text, verified = false, reviewed = false)
+                    err != null -> TaskState.Failed(tr(R.string.task_error, err), FailKind.Model)
+                    else -> TaskState.Failed(tr(R.string.task_error, "no answer"), FailKind.Model)
+                }
             }
         }
     }
