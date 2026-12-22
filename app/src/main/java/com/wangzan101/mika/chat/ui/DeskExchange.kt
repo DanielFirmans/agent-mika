@@ -52,9 +52,11 @@ internal fun LazyListScope.deskExchange(
         val ctx = LocalContext.current
         val app = ctx.applicationContext as? com.wangzan101.mika.MikaApp
         val taskId = ex.deskTasks.first()
-        val liveRun = app?.taskState?.runs?.value?.firstOrNull { it.conversationId == taskId }
+        val runsState = app?.taskState?.runs?.collectAsState()
+        val liveRun = runsState?.value?.firstOrNull { it.conversationId == taskId }
         if (liveRun != null) {
             val acts by liveRun.activities.collectAsState()
+            val liveRunId by liveRun.runId.collectAsState()
             val items = acts.filter { it.kind == "thought" || it.command != null }
             if (items.isNotEmpty()) {
                 CommandGroupCard(
@@ -62,7 +64,7 @@ internal fun LazyListScope.deskExchange(
                     activities = items,
                     active = true,
                     stopped = false,
-                    runId = liveRun.runId.value,
+                    runId = liveRunId,
                     modifier = Modifier.padding(bottom = 6.dp),
                 )
             }

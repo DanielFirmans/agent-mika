@@ -245,21 +245,23 @@ internal fun MessageActionBar(
     var moreOpen by remember { mutableStateOf(false) }
     var remindSub by remember { mutableStateOf(false) }
     var showSelect by remember { mutableStateOf(false) }
-    val cid = app?.chat?.ui?.value?.conversationId
+    val chatUi = app?.chat?.ui?.collectAsState()?.value
+    val ocSelection = app?.openCode?.settings?.modelSelection?.collectAsState()?.value
+    val cid = chatUi?.conversationId
     val markVer by MessageMarksStore.version.collectAsState()
     val turnIdx = remember(msgKey) { msgKey.removePrefix("r").toIntOrNull() }
-    val turnExchange = remember(app, turnIdx, moreOpen) {
-        if (turnIdx != null) app?.chat?.ui?.value?.exchanges?.getOrNull(turnIdx) else null
+    val turnExchange = remember(chatUi, turnIdx, moreOpen) {
+        if (turnIdx != null) chatUi?.exchanges?.getOrNull(turnIdx) else null
     }
-    val currentActiveModel = remember(app, cid) {
-        val oc = app?.openCode?.settings?.modelSelection?.value?.second
+    val currentActiveModel = remember(chatUi, ocSelection, cid) {
+        val oc = ocSelection?.second
         val isOc = app?.let {
             val per = cid?.let { id -> com.wangzan101.mika.chat.ConversationStore.shared(context).runEngine(id) }
             val eng = if (per != null) com.wangzan101.mika.settings.ExecutionEngine.parse(per)
             else com.wangzan101.mika.settings.FeatureFlags.get(context).executionEngine()
             eng == com.wangzan101.mika.settings.ExecutionEngine.OpenCode
         } == true
-        if (isOc && !oc.isNullOrBlank()) oc else app?.chat?.ui?.value?.mainModel?.rawLabel ?: app?.chat?.ui?.value?.mainModel?.globalRawLabel
+        if (isOc && !oc.isNullOrBlank()) oc else chatUi?.mainModel?.rawLabel ?: chatUi?.mainModel?.globalRawLabel
     }
     // Persist each reply's original timestamp & model name once so switching models never rewrites older headers.
     LaunchedEffect(cid, msgKey) {
