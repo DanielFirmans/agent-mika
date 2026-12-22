@@ -605,6 +605,15 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }.distinctUntilChanged()
 
+    /** Show text label pills next to icons in the expanded floating capsule menu (default true). */
+    fun capsuleMenuLabels(): Boolean = prefs.getBoolean(CAPSULE_MENU_LABELS, true)
+
+    fun setCapsuleMenuLabels(on: Boolean) {
+        prefs.edit().putBoolean(CAPSULE_MENU_LABELS, on).commit()
+    }
+
+    fun capsuleMenuLabelsChanges(): Flow<Boolean> = booleanChanges(CAPSULE_MENU_LABELS, ::capsuleMenuLabels)
+
     /** Whether invoking the default digital assistant automatically attaches a screenshot (default false). */
     fun assistantAutoAttachScreen(): Boolean = prefs.getBoolean(ASSISTANT_AUTO_ATTACH_SCREEN, false)
 
@@ -841,6 +850,7 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         private const val CAPSULE_SLOTS = "capsule_slots"
         private const val CAPSULE_HOLD_TO_TALK = "capsule_hold_to_talk"
         private const val CAPSULE_MENU_STYLE = "capsule_menu_style"
+        private const val CAPSULE_MENU_LABELS = "capsule_menu_labels"
         private const val ASSISTANT_AUTO_ATTACH_SCREEN = "assistant_auto_attach_screen"
         private const val APP_FONT = "app_font"
         private const val CUSTOM_FONT_VERSION = "custom_font_version"

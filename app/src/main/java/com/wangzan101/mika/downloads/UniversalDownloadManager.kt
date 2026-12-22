@@ -104,8 +104,12 @@ class UniversalDownloadManager(private val app: MikaApp) {
         return true
     }
 
-    fun remove(id: String) {
+    fun remove(id: String, deleteFile: Boolean = false) {
+        val item = store.current().items.firstOrNull { it.id == id }
         cancel(id)
+        if (deleteFile && item != null) {
+            runCatching { DownloadDestination.deleteFile(app, item) }
+        }
         store.removeItem(id)
     }
 

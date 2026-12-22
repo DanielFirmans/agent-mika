@@ -260,8 +260,11 @@ internal fun Composer(
             SlashCommandPopup(
                 text = text,
                 onPick = { cmd ->
-                    val next = if (cmd.immediate && cmd.argsHint.isEmpty()) "/${cmd.name}" else "/${cmd.name} "
-                    fieldValue = TextFieldValue(next, TextRange(next.length))
+                    val spaceIdx = text.indexOf(' ')
+                    val trailing = if (spaceIdx >= 0) text.substring(spaceIdx + 1).trimStart() else ""
+                    val prefix = if (cmd.immediate && cmd.argsHint.isEmpty() && trailing.isEmpty()) "/${cmd.name}" else "/${cmd.name} "
+                    val next = prefix + trailing
+                    fieldValue = TextFieldValue(next, TextRange(prefix.length))
                     onText(next)
                 },
             )

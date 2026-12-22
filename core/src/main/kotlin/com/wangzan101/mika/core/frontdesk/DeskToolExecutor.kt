@@ -32,6 +32,7 @@ class DeskToolExecutor(
     private val clock: () -> Long,
     private val conversationId: String,
     private val onDispatched: (DeskTaskEntry) -> Unit = {},
+    private val saveMemory: (suspend (content: String, kind: String) -> Result<String>)? = null,
 ) {
     /** 查重和登记要连着做,否则同一句话并发派两次会都派出去。 */
     private val dispatching = Mutex()
@@ -45,7 +46,31 @@ class DeskToolExecutor(
         DeskTools.ANSWER -> withVerifiedTask(args) { id, words -> accepted(tasks.answer(id, words)) }
         DeskTools.CANCEL -> cancel(args)
         DeskTools.READ_RESULT -> readResult(args)
+        DeskTools.SAVE_MEMORY -> saveMemoryDirect(args)
         else -> status("unsupported")
+    }
+
+    private suspend fun saveMemoryDirect(args: JsonObject): JsonObject {
+        val saver = saveMemory ?: return status("unsupported")
+        val content = args.scalar("content")?.trim().orEmpty()
+        if (content.isEmpty()) return status("empty_content")
+        val kind = args.scalar("kind")?.trim().orEmpty().ifEmpty { "fact" }
+        val res = saver(content, kind)
+        return res.fold(
+            onSuccess = { id ->
+                buildJsonObject {
+                    put("status", "saved")
+                    put("id", id)
+                    put("content", content.take(200))
+                }
+            },
+            onFailure = { err ->
+                buildJsonObject {
+                    put("status", "error")
+                    put("reason", err.message ?: "rejected")
+                }
+            },
+        )
     }
 
     /**

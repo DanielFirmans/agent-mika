@@ -78,10 +78,12 @@ internal fun CapsuleController.ArcOverlay() {
     if (!arcOpen) return
     val frame = arcFrame ?: return
     val view = LocalView.current
+    val showLabels = remember(context) { com.wangzan101.mika.settings.FeatureFlags.get(context).capsuleMenuLabels() }
     MikaTheme(reduceMotion = animationsOff(context)) {
         ArcContent(
             arcItems, frame, closing = arcClosing, onItem = ::onArcItem, onItemLong = ::onArcItemLong,
             onClose = { closeArc() }, onClosed = ::arcClosed, onShown = { focusFirstArcEntry(view) },
+            showLabels = showLabels,
         )
     }
 }
@@ -101,6 +103,7 @@ internal fun ArcContent(
     items: List<ArcItem>, frame: ArcFrame, onItem: (ArcItem) -> Unit, onClose: () -> Unit,
     closing: Boolean = false, onClosed: () -> Unit = {}, onShown: () -> Unit = {},
     onItemLong: ((ArcItem) -> Unit)? = null,
+    showLabels: Boolean = true,
 ) {
     if (items.isEmpty() || items.size != frame.spots.size) return
     val still = MikaTheme.reduceMotion
@@ -150,7 +153,7 @@ internal fun ArcContent(
                 items.forEachIndexed { i, item ->
                     val spot = frame.spots[i]
                     ArcEntry(
-                        item, labelFirst = right, order = i, close = close, onClick = { tap(item) },
+                        item, labelFirst = right, showLabel = showLabels, order = i, close = close, onClick = { tap(item) },
                         onRegion = longPick?.takeIf { item.isAskScreen() }?.let { handler ->
                             { if (!shut) handler(item) }
                         },
@@ -202,7 +205,7 @@ internal fun ArcContent(
  * 「问这一屏」另有长按:整行都能长按,到点立刻开框选(和相机按钮一样),之后松手不再算短按,也不把这一下交给外面收起扇形。 */
 @Composable
 private fun ArcEntry(
-    item: ArcItem, labelFirst: Boolean, order: Int, close: CustomAccessibilityAction,
+    item: ArcItem, labelFirst: Boolean, showLabel: Boolean, order: Int, close: CustomAccessibilityAction,
     onClick: () -> Unit, onRegion: (() -> Unit)?, modifier: Modifier,
 ) {
     val text = arcLabel(item)
@@ -227,9 +230,9 @@ private fun ArcEntry(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(LABEL_GAP),
     ) {
-        if (labelFirst) ArcLabel(text, tone, Modifier.weight(1f, fill = false))
+        if (showLabel && labelFirst) ArcLabel(text, tone, Modifier.weight(1f, fill = false))
         ArcButton(arcIcon(item), tone)
-        if (!labelFirst) ArcLabel(text, tone, Modifier.weight(1f, fill = false))
+        if (showLabel && !labelFirst) ArcLabel(text, tone, Modifier.weight(1f, fill = false))
     }
 }
 

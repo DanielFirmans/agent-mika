@@ -84,6 +84,17 @@ class OpenCodeSettings(private val sp: SharedPreferences) {
             _modelSelection.value = _modelSelection.value.first to v?.takeIf { it.isNotEmpty() }
         }
 
+    private val _keepAliveState = MutableStateFlow(sp.getBoolean(KEY_KEEP_ALIVE, false))
+    val keepAliveState: StateFlow<Boolean> = _keepAliveState.asStateFlow()
+
+    /** Keep `opencode serve` running with auto-start on launch and 30s health watchdog. */
+    var keepServerAlive: Boolean
+        get() = _keepAliveState.value
+        set(v) {
+            sp.edit().putBoolean(KEY_KEEP_ALIVE, v).apply()
+            _keepAliveState.value = v
+        }
+
     fun setModel(providerId: String?, model: String?) {
         val p = providerId?.takeIf { it.isNotEmpty() }
         val m = model?.takeIf { it.isNotEmpty() }
@@ -100,6 +111,7 @@ class OpenCodeSettings(private val sp: SharedPreferences) {
         private const val KEY_PORT = "port"
         private const val KEY_PASSWORD = "password"
         private const val KEY_PERMISSION_MODE = "permission_mode"
+        private const val KEY_KEEP_ALIVE = "keep_server_alive"
         private const val KEY_VERSION = "installed_version"
         private const val KEY_MODEL_PROVIDER = "model_provider"
         private const val KEY_MODEL = "model"

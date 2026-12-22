@@ -57,6 +57,7 @@ class DeskRegistry(
     private val miniApps: suspend (String) -> String? = { null },
     private val clock: () -> Long = System::currentTimeMillis,
     context: CoroutineContext = Dispatchers.Default,
+    private val saveMemory: (suspend (conversationId: String, content: String, kind: String) -> Result<String>)? = null,
 ) {
     constructor(app: MikaApp) : this(app, CoroutineScope(SupervisorJob() + Dispatchers.Default))
 
@@ -118,6 +119,24 @@ class DeskRegistry(
             ).joinToString("\n\n").ifBlank { null }
         },
         miniApps = { said -> withContext(Dispatchers.IO) { MiniApps.get(app).deskIndex(said) } },
+        saveMemory = { cid, content, kindRaw ->
+            withContext(Dispatchers.IO) {
+                val clean = content.replace(Regex("\\s+"), " ").trim()
+                    .take(com.wangzan101.mika.core.learn.memory.MemoryStore.MAX_CONTENT)
+                val kind = when (kindRaw.lowercase()) {
+                    "preference" -> com.wangzan101.mika.core.learn.memory.MemoryKind.preference
+                    "procedure" -> com.wangzan101.mika.core.learn.memory.MemoryKind.procedure
+                    else -> com.wangzan101.mika.core.learn.memory.MemoryKind.fact
+                }
+                val memScope = com.wangzan101.mika.memory.MemoryScope.parse(app.conversations.settings(cid).memoryScope)
+                app.memory.store().add(
+                    kind = kind,
+                    content = clean,
+                    keywords = com.wangzan101.mika.memory.MemoryScope.withScope(emptyList(), memScope),
+                    source = com.wangzan101.mika.core.learn.memory.MemorySource("manual", atMs = System.currentTimeMillis()),
+                ).map { it.item.id }
+            }
+        },
     )
 
     private val root = SupervisorJob()
@@ -140,7 +159,18 @@ class DeskRegistry(
      */
     fun executor(conversationId: String, words: DeskWords): DeskToolExecutor {
         val entry = entry(conversationId)
-        return DeskToolExecutor(tasks, entry.ledger, words, clock, conversationId) { entry.desk.track(it.taskId, it.title) }
+        val saver: (suspend (String, String) -> Result<String>)? = saveMemory?.let { fn ->
+            { content, kind -> fn(conversationId, content, kind) }
+        }
+        return DeskToolExecutor(
+            tasks,
+            entry.ledger,
+            words,
+            clock,
+            conversationId,
+            onDispatched = { entry.desk.track(it.taskId, it.title) },
+            saveMemory = saver,
+        )
     }
 
     /** 每次调模型前给前台备的背景:这条会话的任务板、这句话的相关记忆和用户的小应用。Pure Ghost 模式不注入任何记忆、Obsidian 或小应用。 */

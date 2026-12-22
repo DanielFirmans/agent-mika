@@ -51,4 +51,20 @@ class MessageMarksAndFilesTest {
         assertEquals("README.md", result[0].output)
         assertEquals("thought", result[1].kind)
     }
+
+    @Test fun humanizeOpenCodeErrorStripsStackAndUuid() {
+        val raw = "ProviderModelNotFoundError: Model not found: mika-ab7edaf8-6a81-41a1-94e3-6ac861668231/nvidia/nemotron-3.5-lightning-30b-a3b.\n" +
+            "at <anonymous> (/\$bunfs/root/chunk-rsyg7fmm.js:2:64514)\n" +
+            "at SessionPrompt.getModel (/\$bunfs/root/chunk-sbpdmbhg.js:50:11031)"
+        val clean = com.wangzan101.mika.task.humanizeOpenCodeError(raw)
+        assertTrue(!clean.contains("bunfs"))
+        assertTrue(!clean.contains("ab7edaf8"))
+        assertTrue(clean.contains("nvidia/nemotron-3.5-lightning-30b-a3b"))
+    }
+
+    @Test fun displayUserBubbleTextHidesCompactAndDeeperThinking() {
+        assertEquals("/compact", displayUserBubbleText(buildCompactPrompt()))
+        assertEquals("haloo", displayUserBubbleText("haloo\n\n(Pikirkan lebih mendalam dan jelaskan langkah demi langkah.)"))
+        assertEquals("/learn math", displayUserBubbleText("[LEARN_USER:/learn math]\nMode belajar..."))
+    }
 }

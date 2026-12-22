@@ -267,7 +267,9 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
     val localAi: com.wangzan101.mika.localai.LocalAiManager by lazy { com.wangzan101.mika.localai.LocalAiManager(this) }
 
     /** OpenCode 引擎:沙箱里的 `opencode serve` + HTTP 客户端(设置页和后面的引擎路由用)。 */
-    val openCode: com.wangzan101.mika.opencode.OpenCodeEngine by lazy { com.wangzan101.mika.opencode.OpenCodeEngine(this) }
+    val openCode: com.wangzan101.mika.opencode.OpenCodeEngine by lazy {
+        com.wangzan101.mika.opencode.OpenCodeEngine(this).also { it.server.startWatchdog() }
+    }
 
     /** Obsidian local vault mirror, quick capture, and zero-quota vault search. */
     val obsidian: com.wangzan101.mika.obsidian.ObsidianSyncManager by lazy {

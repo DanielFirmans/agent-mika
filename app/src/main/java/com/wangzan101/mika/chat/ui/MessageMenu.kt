@@ -422,20 +422,35 @@ internal fun MessageActionBar(
                         MsgMenuRow(if (isSavedMemory) "Unsave from Memory" else "Save to Memory", MikaIcons.Spark, tint = if (isSavedMemory) c.accent else null) {
                             moreOpen = false
                             if (isSavedMemory) {
-                                app?.memory?.store()?.forget(meta.memoryId!!)
+                                val res = app?.memory?.store()?.forget(meta.memoryId!!)
                                 MessageMarksStore.update(context, cid, msgKey) { it.copy(memoryId = null) }
-                                Toast.makeText(context, "Removed from Memory", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    if (res?.isSuccess == true) "Removed from Memory" else "Removed link from message",
+                                    Toast.LENGTH_SHORT,
+                                ).show()
                             } else {
+                                val cleanText = plainText.replace(Regex("\\s+"), " ").trim()
+                                    .take(com.wangzan101.mika.core.learn.memory.MemoryStore.MAX_CONTENT)
+                                val scopeTag = cid?.let {
+                                    com.wangzan101.mika.memory.MemoryScope.parse(
+                                        com.wangzan101.mika.chat.ConversationStore.shared(context).settings(it).memoryScope,
+                                    )
+                                } ?: com.wangzan101.mika.memory.MemoryScope.Global
                                 val res = app?.memory?.store()?.add(
                                     kind = com.wangzan101.mika.core.learn.memory.MemoryKind.fact,
-                                    content = plainText.take(240),
-                                    keywords = emptyList(),
+                                    content = cleanText,
+                                    keywords = com.wangzan101.mika.memory.MemoryScope.withScope(emptyList(), scopeTag),
                                     source = com.wangzan101.mika.core.learn.memory.MemorySource("manual", atMs = System.currentTimeMillis()),
                                 )
-                                res?.getOrNull()?.item?.id?.let { id ->
-                                    MessageMarksStore.update(context, cid, msgKey) { it.copy(memoryId = id) }
+                                val savedId = res?.getOrNull()?.item?.id
+                                if (savedId != null) {
+                                    MessageMarksStore.update(context, cid, msgKey) { it.copy(memoryId = savedId) }
+                                    Toast.makeText(context, "Saved to Memory", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    val reason = res?.exceptionOrNull()?.message ?: "Could not save"
+                                    Toast.makeText(context, "Memory not saved: $reason", Toast.LENGTH_SHORT).show()
                                 }
-                                Toast.makeText(context, "Saved to Memory", Toast.LENGTH_SHORT).show()
                             }
                         }
                         MsgMenuRow("Share", MikaIcons.Share) { moreOpen = false; shareText() }
