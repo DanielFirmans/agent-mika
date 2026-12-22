@@ -108,13 +108,14 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
     val abortedByUs = AtomicBoolean(false)
     val prompted = AtomicBoolean(false)
     val roleByMessage = HashMap<String, String>()
+    val partTypes = java.util.concurrent.ConcurrentHashMap<String, String>()
     val previews = LinkedHashMap<String, StringBuilder>()
     val thoughts = LinkedHashMap<String, StringBuilder>()
     val emittedTools = HashSet<String>()
+    val emittedRunningTools = HashSet<String>()
     val emittedThoughtActivities = HashSet<String>()
     val toolStartMs = java.util.concurrent.ConcurrentHashMap<String, Long>()
     val emittedUsageByMsg = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, Int>>()
-    val emittedThinking = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     var stepNo = 1
 
     fun emitPlanActivity(todos: JsonArray?) {
@@ -251,12 +252,14 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                     // 只播助手的话:用户消息的回显(角色还没记下来或记成 user)不进预览
                     if (roleByMessage[mid] != "assistant") return@collect
                     val pid = part.strOrNull("id") ?: return@collect
+                    if (ptype.isNotBlank()) partTypes[pid] = ptype
                     when (ptype) {
                         "text" -> {
                             previews[pid] = StringBuilder(part.strOrNull("text").orEmpty())
                             stateFlow.value = TaskState.Running(stepNo, "", preview = previewText())
                         }
                         "reasoning" -> {
+                            previews.remove(pid)
                             val t = part.strOrNull("text").orEmpty()
                             if (t.isNotBlank()) {
                                 thoughts[pid] = StringBuilder(t)
@@ -295,7 +298,24 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                                 ?: inputObj?.strOrNull("pattern")
                             val label = if (toolName.isNotBlank()) toolName else "command"
                             if (status == "running") {
-                                toolStartMs.putIfAbsent(pid, System.currentTimeMillis())
+                                val now = System.currentTimeMillis()
+                                toolStartMs.putIfAbsent(pid, now)
+                                if (emittedRunningTools.add(pid)) {
+                                    emitEvent(
+                                        RunEvent.Activity(
+                                            atMs = now,
+                                            step = stepNo,
+                                            kind = if (cmd != null && (toolName == "bash" || toolName == "shell")) "command" else "tool",
+                                            label = label,
+                                            target = cmd?.take(120),
+                                            effect = "running…",
+                                            callId = pid,
+                                            failed = false,
+                                            command = cmd?.take(400),
+                                            output = null,
+                                        ),
+                                    )
+                                }
                                 stateFlow.value = TaskState.Running(stepNo, cmd?.let { "$label: ${it.take(60)}" } ?: label, preview = previewText())
                             } else if ((status == "completed" || status == "error") && emittedTools.add(pid)) {
                                 val outText = stateObj.strOrNull("output") ?: stateObj.strOrNull("error")
@@ -310,6 +330,7 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                                         label = label,
                                         target = cmd?.take(120),
                                         effect = if (status == "error") "failed, $durTag" else "exit 0, $durTag",
+                                        callId = pid,
                                         failed = status == "error",
                                         command = cmd?.take(400),
                                         output = outText?.take(2000)?.let { Redactor.text(it) },
@@ -326,14 +347,18 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                     val mid = props.strOrNull("messageID") ?: return@collect
                     if (roleByMessage[mid] != "assistant") return@collect
                     val pid = props.strOrNull("partID") ?: return@collect
-                    when (field) {
-                        "text" -> {
-                            previews.getOrPut(pid) { StringBuilder() }.append(props.strOrNull("delta").orEmpty())
-                            stateFlow.value = TaskState.Running(stepNo, "", preview = previewText())
-                        }
-                        "reasoning" -> {
-                            thoughts.getOrPut(pid) { StringBuilder() }.append(props.strOrNull("delta").orEmpty())
+                    val delta = props.strOrNull("delta").orEmpty()
+                    // OpenCode SSE uses field="text" for reasoning parts too; check partTypes so thoughts never leak to draft.
+                    val isReasoning = field == "reasoning" || partTypes[pid] == "reasoning" || pid in thoughts
+                    when {
+                        isReasoning -> {
+                            previews.remove(pid)
+                            thoughts.getOrPut(pid) { StringBuilder() }.append(delta)
                             stateFlow.value = TaskState.Running(stepNo, "Thinking…", preview = previewText())
+                        }
+                        field == "text" && partTypes[pid] == "text" -> {
+                            previews.getOrPut(pid) { StringBuilder() }.append(delta)
+                            stateFlow.value = TaskState.Running(stepNo, "", preview = previewText())
                         }
                     }
                 }

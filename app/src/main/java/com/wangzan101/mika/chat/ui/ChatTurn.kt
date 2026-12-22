@@ -137,7 +137,9 @@ internal fun LazyListScope.exchange(
     // 插话:干活中作为右侧一步插进步骤里(见 [StepLine]);没在跑步骤(结束了、或在写总结)时收成紧跟
     // 用户消息下面的一条弱化小字,和前面的主对话区分主从。撤回的插话不显示。
     val steers = ex.steers.filterNot { it.state == SteerState.Withdrawn }
-    if (active && !answering) {
+    val hasLiveTimeline = ex.activities.any { it.kind == "thought" || it.command != null || it.kind == "plan" } ||
+        ex.thoughts.isNotEmpty() || ex.stepActions.isNotEmpty()
+    if (active && (!answering || hasLiveTimeline)) {
         item("s$index") { WorkBlock(ex, steers.map { it.text }, reduceMotion, backgroundNote, vm::openConversation, openRun) }
     } else {
         steers.forEach { n ->
@@ -418,7 +420,7 @@ private fun WorkedSummary(ex: Exchange, openRun: (String) -> Unit) {
     val label = if (elapsed != null) pluralStringResource(R.plurals.chat_worked_summary, steps, elapsed, steps)
         else pluralStringResource(R.plurals.chat_steps_only, steps, steps)
     val cmdActions = remember(ex.stepActions) { ex.stepActions.values.flatten().filter { it.command != null } }
-    val timelineItems = remember(ex.activities) { ex.activities.filter { it.kind == "thought" || it.command != null } }
+    val timelineItems = remember(ex.activities) { dedupActivities(ex.activities.filter { it.kind == "thought" || it.command != null }) }
     val latestPlan = remember(ex.activities) { ex.activities.lastOrNull { it.kind == "plan" && !it.output.isNullOrBlank() } }
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
         if (timelineItems.isNotEmpty() || cmdActions.isNotEmpty() || ex.thoughts.isNotEmpty()) {
@@ -514,7 +516,7 @@ internal fun WorkBlock(
         }
         ex.goals?.let { GoalChecklistRow(it, ex.runId) }
         val liveCmds = remember(ex.stepActions) { ex.stepActions.values.flatten().filter { it.command != null } }
-        val liveTimeline = remember(ex.activities) { ex.activities.filter { it.kind == "thought" || it.command != null } }
+        val liveTimeline = remember(ex.activities) { dedupActivities(ex.activities.filter { it.kind == "thought" || it.command != null }) }
         val livePlan = remember(ex.activities) { ex.activities.lastOrNull { it.kind == "plan" && !it.output.isNullOrBlank() } }
         if (liveTimeline.isNotEmpty() || liveCmds.isNotEmpty() || ex.thoughts.isNotEmpty()) {
             CommandGroupCard(
@@ -899,6 +901,23 @@ private fun PlanCard(
  * Level 2: chronological list of thoughts & commands (`$cmd` truncated + `›` + red warning triangle when failed)
  * Level 3: `$ cmd` box + dark monospace output box + green/red status dot (`● exit 0, X.Xs` / `failed`).
  */
+internal fun dedupActivities(list: List<RunEvent.Activity>): List<RunEvent.Activity> {
+    if (list.isEmpty()) return list
+    val out = ArrayList<RunEvent.Activity>(list.size)
+    val indexByCall = HashMap<String, Int>()
+    for (act in list) {
+        val cid = act.callId
+        val prev = if (cid != null) indexByCall[cid] else null
+        if (prev != null) {
+            out[prev] = act
+        } else {
+            if (cid != null) indexByCall[cid] = out.size
+            out += act
+        }
+    }
+    return out
+}
+
 @Composable
 internal fun CommandGroupCard(
     commands: List<StepAction>,
@@ -1015,6 +1034,9 @@ internal fun CommandGroupCard(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f),
                                     )
+                                    if (sa.effect == "running…") {
+                                        TerminalCursorBlink(Modifier.size(13.dp), color = c.accent)
+                                    }
                                     Icon(
                                         MikaIcons.Chevron,
                                         null,
@@ -1148,6 +1170,13 @@ private fun TerminalAction(a: StepAction, modifier: Modifier = Modifier) {
                 Text(out, style = TerminalText, color = if (a.failed) c.bad else c.ink2)
             }
             a.failed -> Text(ChatCopy.actionLine(a), style = TerminalText, color = c.bad)
+            a.effect == "running…" -> Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                TerminalCursorBlink(Modifier.size(13.dp), color = c.accent)
+                Text("Running…", style = TerminalText, color = c.accent)
+            }
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,

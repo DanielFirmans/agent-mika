@@ -65,6 +65,11 @@ class OpenCodeServer(private val app: MikaApp, private val runtime: OpenCodeRunt
             }
         }
         return@withLock withContext(Dispatchers.IO) {
+            // Reuse an already-healthy server left alive across app restarts (avoids EADDRINUSE exit 1).
+            api.healthVersion()?.let { ver ->
+                _status.update { it.copy(state = OpenCodeServerState.Running, version = ver, error = null) }
+                return@withContext true
+            }
             _status.update { it.copy(state = OpenCodeServerState.Starting, error = null) }
             try {
                 // 工作区根目录先建出来:挂载的宿主侧目录得存在
@@ -72,41 +77,65 @@ class OpenCodeServer(private val app: MikaApp, private val runtime: OpenCodeRunt
                 runCatching { com.wangzan101.mika.settings.GitHubSandbox.sync(dirs, app.github.account) }
                 val port = settings.port
                 val ghToken = app.github.account?.token?.takeIf { it.isNotBlank() }
-                val env = buildMap<String, String> {
-                    put("OPENCODE_SERVER_PASSWORD", settings.password)
-                    put("OPENCODE_DISABLE_AUTOUPDATE", "true")
-                    put("GIT_CONFIG_NOSYSTEM", "1")
-                    if (ghToken != null) {
-                        put("GH_TOKEN", ghToken)
-                        put("GITHUB_TOKEN", ghToken)
+                val providersConfig = buildProvidersConfigJson()
+                val logFile = java.io.File(dirs.work, ".opencode-serve.log")
+
+                suspend fun attemptStart(withProvidersConfig: Boolean): Pair<String?, String?> {
+                    runCatching { logFile.writeText("") }
+                    val env = buildMap<String, String> {
+                        put("OPENCODE_SERVER_PASSWORD", settings.password)
+                        put("OPENCODE_DISABLE_AUTOUPDATE", "true")
+                        put("GIT_CONFIG_NOSYSTEM", "1")
+                        if (ghToken != null) {
+                            put("GH_TOKEN", ghToken)
+                            put("GITHUB_TOKEN", ghToken)
+                        }
+                        if (withProvidersConfig && providersConfig != null) {
+                            put("OPENCODE_CONFIG_CONTENT", providersConfig)
+                        }
                     }
-                    buildProvidersConfigJson()?.let { put("OPENCODE_CONFIG_CONTENT", it) }
+                    val cmd = "pkill -f '[o]pencode serve.*--port $port' >/dev/null 2>&1 || true; " +
+                        "sleep 0.2; " +
+                        "exec ${OpenCodeRuntime.GUEST_BIN} serve --hostname $HOST --port $port >/workspaces/.opencode-serve.log 2>&1"
+                    val proc = sandbox.openProcess(
+                        workspace = OpenCodeRuntime.SERVER_WORKSPACE,
+                        argv = listOf("/bin/sh", "-c", cmd),
+                        cwd = null,
+                        environment = env,
+                        timeoutSec = 0,
+                        // 整个工作区根目录挂进去:会话的 directory(/workspaces/<工作区名>)才够得着各对话的工作区
+                        extraBinds = listOf("-b", "${dirs.work.path}:/workspaces"),
+                    )
+                    process = proc
+                    val deadline = System.currentTimeMillis() + START_TIMEOUT_MS
+                    while (System.currentTimeMillis() < deadline) {
+                        val code = proc.awaitExit(50)
+                        if (code != null) {
+                            val tail = runCatching {
+                                logFile.readLines().map { it.trim() }.lastOrNull { it.isNotEmpty() }?.take(180)
+                            }.getOrNull()
+                            return null to (tail?.let { "opencode serve exited ($code): $it" } ?: "opencode serve exited ($code)")
+                        }
+                        val ver = api.healthVersion()
+                        if (ver != null) return ver to null
+                        delay(400)
+                    }
+                    stopProcessLocked()
+                    return null to "The server did not answer within ${START_TIMEOUT_MS / 1000}s"
                 }
-                val proc = sandbox.openProcess(
-                    workspace = OpenCodeRuntime.SERVER_WORKSPACE,
-                    argv = listOf("/bin/sh", "-c", "exec ${OpenCodeRuntime.GUEST_BIN} serve --hostname $HOST --port $port"),
-                    cwd = null,
-                    environment = env,
-                    timeoutSec = 0,
-                    // 整个工作区根目录挂进去:会话的 directory(/workspaces/<工作区名>)才够得着各对话的工作区
-                    extraBinds = listOf("-b", "${dirs.work.path}:/workspaces"),
-                )
-                process = proc
-                val deadline = System.currentTimeMillis() + START_TIMEOUT_MS
-                var version: String? = null
-                while (System.currentTimeMillis() < deadline) {
-                    val code = proc.awaitExit(50)
-                    if (code != null) {
-                        _status.update { it.copy(state = OpenCodeServerState.Error, error = "opencode serve exited ($code)") }
-                        return@withContext false
-                    }
-                    version = api.healthVersion()
-                    if (version != null) break
-                    delay(400)
+
+                var (version, errMsg) = attemptStart(withProvidersConfig = providersConfig != null)
+                // If OpenCode rejected the generated provider config JSON, retry once with clean defaults.
+                if (version == null && providersConfig != null && errMsg?.startsWith("opencode serve exited") == true) {
+                    MikaLog.w(TAG, "OpenCode serve failed with OPENCODE_CONFIG_CONTENT ($errMsg); retrying without it")
+                    stopProcessLocked()
+                    val retry = attemptStart(withProvidersConfig = false)
+                    version = retry.first
+                    errMsg = retry.second ?: errMsg
                 }
                 if (version == null) {
                     stopProcessLocked()
-                    _status.update { it.copy(state = OpenCodeServerState.Error, error = "The server did not answer within ${START_TIMEOUT_MS / 1000}s") }
+                    _status.update { it.copy(state = OpenCodeServerState.Error, error = errMsg ?: "Start failed") }
                     false
                 } else {
                     _status.update { it.copy(state = OpenCodeServerState.Running, version = version, error = null) }

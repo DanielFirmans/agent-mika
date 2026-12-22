@@ -104,7 +104,7 @@ internal fun ChatMoreMenu(
     Box {
         if (bare) {
             Box(
-                Modifier.size(width = 40.dp, height = MikaSize.IconButton)
+                Modifier.size(width = 42.dp, height = 48.dp)
                     .clip(CircleShape)
                     .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = label) {
                         moreExpanded = false; ghostExpanded = false; open = true
