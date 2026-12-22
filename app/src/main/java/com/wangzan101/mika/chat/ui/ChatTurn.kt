@@ -44,6 +44,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -127,7 +128,7 @@ internal fun LazyListScope.exchange(
             UserBubble(ex.goal, conversationId, key = "u$index", edited = ex.edited, editHistory = ex.editHistory, turnIndex = index)
         }
     }
-    if (ex.thoughts.isNotEmpty()) item("t$index") { ThoughtBlocks(ex.thoughts, ex.runId) }
+    // Thought lives inside CommandGroupCard; avoid rendering a duplicate ThoughtBlocks pill outside.
     val paused = ex.status is ExchangeStatus.Paused || ex.status is ExchangeStatus.WaitingUnlock ||
         ex.status is ExchangeStatus.NeedsTakeover || ex.status is ExchangeStatus.NeedsConfirmation ||
         ex.status is ExchangeStatus.NeedsInput || ex.status is ExchangeStatus.Queued
@@ -150,8 +151,15 @@ internal fun LazyListScope.exchange(
     }
     ex.draft?.takeIf(String::isNotBlank)?.let { draft -> item("d$index") { DraftText(draft, ex.waitingForModel) } }
     item("r$index") {
-        JumpHighlight(highlightKey == "r$index", reduceMotion) {
-            StatusCard(ex.status, stage, vm, ex.recordedRun, "r$index", conversationId = conversationId, recover = recover)
+        val ctx = LocalContext.current
+        val markVer by MessageMarksStore.version.collectAsState()
+        val hidden = remember(conversationId, markVer, index) {
+            MessageMarksStore.get(ctx, conversationId, "r$index").hidden
+        }
+        if (!hidden) {
+            JumpHighlight(highlightKey == "r$index", reduceMotion) {
+                StatusCard(ex.status, stage, vm, ex.recordedRun, "r$index", conversationId = conversationId, recover = recover)
+            }
         }
     }
     // 这一轮结束后留在后台运行的那一页:还开着是绿色一行(能关),关了是一句原因
@@ -376,7 +384,7 @@ internal fun AnswerArea(key: String, answer: String, modifier: Modifier, content
             },
         ) { content() }
         if (plain.isNotBlank()) {
-            MessageActionBar(markdown = answer, plainText = plain)
+            MessageActionBar(markdown = answer, plainText = plain, msgKey = key)
         }
     }
 }
@@ -482,20 +490,27 @@ internal fun WorkBlock(
     val paused = ChatCopy.paused(ex.status)
     val elapsed = rememberElapsed(ex.startedAt)
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 24.dp),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            BreathingDot(paused, reduceMotion)
-            Text(
-                ChatCopy.progressLine(ex),
-                // 等手机座位时点这一行去占着手机的那个对话
-                Modifier.weight(1f).then(ex.seatHolder?.let { id -> Modifier.clickable(role = Role.Button) { openConversation(id) } } ?: Modifier),
-                style = NowText, color = c.ink,
-                maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
-            if (elapsed != null) Text(ChatCopy.clock(elapsed), style = ClockText, color = c.ink3)
+        if (!paused) {
+            Thinking(reduceMotion)
+            if (elapsed != null) {
+                Text(ChatCopy.clock(elapsed), style = ClockText, color = c.ink3, modifier = Modifier.padding(top = 4.dp))
+            }
+        } else {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 24.dp),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                BreathingDot(paused, reduceMotion)
+                Text(
+                    ChatCopy.progressLine(ex),
+                    // 等手机座位时点这一行去占着手机的那个对话
+                    Modifier.weight(1f).then(ex.seatHolder?.let { id -> Modifier.clickable(role = Role.Button) { openConversation(id) } } ?: Modifier),
+                    style = NowText, color = c.ink,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+                if (elapsed != null) Text(ChatCopy.clock(elapsed), style = ClockText, color = c.ink3)
+            }
         }
         ex.goals?.let { GoalChecklistRow(it, ex.runId) }
         val liveCmds = remember(ex.stepActions) { ex.stepActions.values.flatten().filter { it.command != null } }
@@ -885,7 +900,7 @@ private fun PlanCard(
  * Level 3: `$ cmd` box + dark monospace output box + green/red status dot (`● exit 0, X.Xs` / `failed`).
  */
 @Composable
-private fun CommandGroupCard(
+internal fun CommandGroupCard(
     commands: List<StepAction>,
     thoughts: List<String> = emptyList(),
     activities: List<RunEvent.Activity> = emptyList(),

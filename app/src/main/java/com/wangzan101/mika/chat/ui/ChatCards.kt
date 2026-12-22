@@ -172,7 +172,6 @@ internal fun StatusCard(
                     }
                 }
             }
-            AnswerActions(status.answer, key, vm)
         }
         is ExchangeStatus.Failed -> Column(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -199,7 +198,6 @@ internal fun StatusCard(
                             }
                         }
                     }
-                    AnswerActions(summary, key, vm)
                 }
             }
             RecoveryActions(runId, recover)

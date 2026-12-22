@@ -223,7 +223,6 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                         val prev = emittedUsageByMsg[mid]
                         if ((tokIn > 0 || totalOut > 0) && prev != (tokIn to totalOut)) {
                             emittedUsageByMsg[mid] = tokIn to totalOut
-                            val thinkingNow = thoughtText()?.take(2000)
                             val modelName = info.strOrNull("modelID") ?: oc.settings.modelId
                             val now = System.currentTimeMillis()
                             emitEvent(
@@ -239,7 +238,7 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                                     model = modelName,
                                     role = "main",
                                     repliedAtMs = now,
-                                    thinking = thinkingNow,
+                                    thinking = null,
                                 ),
                             )
                         }
@@ -264,24 +263,6 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                                 stateFlow.value = TaskState.Running(stepNo, "Thinking…", preview = previewText())
                                 val now = System.currentTimeMillis()
                                 val ended = ((part["time"] as? JsonObject)?.get("end") as? JsonPrimitive)?.contentOrNull != null
-                                if (emittedThinking.add(pid)) {
-                                    emitEvent(
-                                        com.wangzan101.mika.core.run.record.RunEvent.ModelReply(
-                                            atMs = now,
-                                            step = stepNo,
-                                            text = "",
-                                            tool = null,
-                                            argsJson = null,
-                                            inputTokens = null,
-                                            outputTokens = null,
-                                            cachedTokens = null,
-                                            model = oc.settings.modelId,
-                                            role = "main",
-                                            repliedAtMs = now,
-                                            thinking = t.take(2000),
-                                        ),
-                                    )
-                                }
                                 if (ended && emittedThoughtActivities.add(pid)) {
                                     emitEvent(
                                         RunEvent.Activity(
@@ -519,7 +500,7 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
         when (result) {
             is TaskState.Succeeded -> h.event(
                 RunEvent.ModelReply(now, stepNo, RunEvent.clip(Redactor.text(result.answer)), null, null,
-                    null, null, null, repliedAtMs = now, thinking = thoughtText()?.let { Redactor.text(it) }),
+                    null, null, null, model = oc.settings.modelId, repliedAtMs = now, thinking = null),
             )
             is TaskState.Failed -> h.event(RunEvent.State(now, "opencode_error", Redactor.text(result.reason)))
             TaskState.Cancelled -> h.event(RunEvent.State(now, "opencode_cancelled", ""))

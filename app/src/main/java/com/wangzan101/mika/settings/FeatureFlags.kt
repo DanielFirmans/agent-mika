@@ -52,7 +52,7 @@ enum class ChatInteractionMode {
 enum class ExecutionEngine {
     Mika, OpenCode;
     companion object {
-        fun parse(raw: String?): ExecutionEngine = entries.firstOrNull { it.name == raw } ?: Mika
+        fun parse(raw: String?): ExecutionEngine = entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: Mika
     }
 }
 

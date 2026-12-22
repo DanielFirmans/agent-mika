@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
@@ -66,10 +67,10 @@ internal fun ChatMoreMenu(
     onRename: () -> Unit = {},
     pinned: Boolean = false,
     onTogglePin: () -> Unit = {},
+    chapterCount: Int = 0,
+    onChapters: () -> Unit = {},
     replySections: Boolean = false,
     onToggleReplySections: () -> Unit = {},
-    onGit: () -> Unit = {},
-    onChanges: () -> Unit = {},
     onFiles: () -> Unit = {},
     onSaveMemory: () -> Unit = {},
     onCall: (() -> Unit)? = null,
@@ -131,7 +132,7 @@ internal fun ChatMoreMenu(
             tonalElevation = 0.dp,
             shadowElevation = 14.dp,
             border = androidx.compose.foundation.BorderStroke(0.9.dp, panelEdge),
-            modifier = Modifier.width(268.dp),
+            modifier = Modifier.widthIn(min = 240.dp, max = 280.dp),
         ) {
             Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
                 // Top 3 symmetric quick-action tiles: New chat | Rename | Pin
@@ -144,13 +145,14 @@ internal fun ChatMoreMenu(
                     QuickTile(MikaIcons.Pin, if (pinned) "Unpin" else "Pin", Modifier.weight(1f), active = pinned) { open = false; onTogglePin() }
                 }
 
-                // Primary cl0udly items (no dividers between rows)
+                // Primary cl0udly items (no dividers between rows; Git & Changes removed per user request)
+                if (chapterCount > 0) {
+                    Cl0udlyMenuRow("Chapters ($chapterCount)", MikaIcons.Pin) { open = false; onChapters() }
+                }
                 Cl0udlyMenuRow(
-                    if (replySections) "Replies without sections" else "Split replies into sections",
+                    if (replySections) "No sections" else "Section cards",
                     MikaIcons.Sections,
                 ) { open = false; onToggleReplySections() }
-                Cl0udlyMenuRow("Git", MikaIcons.Branch) { open = false; onGit() }
-                Cl0udlyMenuRow("Changes", MikaIcons.Diff) { open = false; onChanges() }
                 Cl0udlyMenuRow("Files", MikaIcons.FileDoc) { open = false; onFiles() }
                 Cl0udlyMenuRow("Save to memory", MikaIcons.Spark) { open = false; onSaveMemory() }
                 if (engineLabel != null && onToggleEngine != null) {
