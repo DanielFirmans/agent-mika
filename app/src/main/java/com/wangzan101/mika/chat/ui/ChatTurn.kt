@@ -308,7 +308,7 @@ internal fun UserBubble(
 
 @Composable
 private fun UserBubbleText(words: String) {
-    Text(words, Modifier.padding(horizontal = 13.dp, vertical = 9.dp), style = BubbleText, color = MikaTheme.colors.ink)
+    Text(displayUserBubbleText(words), Modifier.padding(horizontal = 13.dp, vertical = 9.dp), style = BubbleText, color = MikaTheme.colors.ink)
 }
 
 /** 长按抬起的那条消息:[color] 底、带阴影;太长时(最高半屏)只露开头,下面裁掉。 */
@@ -365,14 +365,19 @@ private fun SteerStepPill(text: String) {
 @Composable
 internal fun AnswerArea(key: String, answer: String, modifier: Modifier, content: @Composable () -> Unit) {
     val plain = remember(answer) { MarkdownModel.toPlainText(answer) }
-    MessageArea(
-        key, QuoteMessage.From.Mika, plain, "selectable-answer", modifier,
-        lifted = {
-            LiftedMessage(MikaShapes.AnswerBubble, MikaTheme.colors.surface) {
-                MarkdownText(answer, AnswerText.copy(color = MikaTheme.colors.ink), Modifier.padding(horizontal = 14.dp, vertical = 12.dp), streaming = false)
-            }
-        },
-    ) { content() }
+    Column(Modifier.fillMaxWidth()) {
+        MessageArea(
+            key, QuoteMessage.From.Mika, plain, "selectable-answer", modifier,
+            lifted = {
+                LiftedMessage(MikaShapes.AnswerBubble, MikaTheme.colors.surface) {
+                    MarkdownText(answer, AnswerText.copy(color = MikaTheme.colors.ink), Modifier.padding(horizontal = 14.dp, vertical = 12.dp), streaming = false)
+                }
+            },
+        ) { content() }
+        if (plain.isNotBlank()) {
+            MessageActionBar(markdown = answer, plainText = plain)
+        }
+    }
 }
 
 /** 同一句话下面几条回复之间的距离。 */
@@ -415,9 +420,10 @@ private fun WorkedSummary(ex: Exchange, openRun: (String) -> Unit) {
         }
         if (expanded) {
             val cmdActions = remember(ex.stepActions) { ex.stepActions.values.flatten().filter { it.command != null } }
-            if (cmdActions.isNotEmpty()) {
+            if (cmdActions.isNotEmpty() || ex.thoughts.isNotEmpty()) {
                 CommandGroupCard(
                     commands = cmdActions,
+                    thoughts = ex.thoughts,
                     active = false,
                     stopped = ex.status is ExchangeStatus.Cancelled,
                     runId = ex.runId,
@@ -486,9 +492,10 @@ internal fun WorkBlock(
         }
         ex.goals?.let { GoalChecklistRow(it, ex.runId) }
         val liveCmds = remember(ex.stepActions) { ex.stepActions.values.flatten().filter { it.command != null } }
-        if (liveCmds.isNotEmpty()) {
+        if (liveCmds.isNotEmpty() || ex.thoughts.isNotEmpty()) {
             CommandGroupCard(
                 commands = liveCmds,
+                thoughts = ex.thoughts,
                 active = true,
                 stopped = false,
                 runId = ex.runId,
@@ -787,6 +794,7 @@ private fun WarningTriangleIcon(modifier: Modifier = Modifier, color: Color = Mi
 @Composable
 private fun CommandGroupCard(
     commands: List<StepAction>,
+    thoughts: List<String> = emptyList(),
     active: Boolean,
     stopped: Boolean,
     runId: String?,
@@ -795,11 +803,20 @@ private fun CommandGroupCard(
     val c = MikaTheme.colors
     var groupOpen by rememberSaveable(runId, "cmd-group") { mutableStateOf(active) }
     val failedCount = commands.count { it.failed }
-    val summary = when {
-        commands.size == 1 && failedCount == 1 -> "Ran a command, failed"
-        commands.size == 1 -> "Ran a command"
-        failedCount > 0 -> "Ran ${commands.size} commands, $failedCount failed"
-        else -> "Ran ${commands.size} commands"
+    val summary = buildString {
+        if (thoughts.isNotEmpty()) append("Thought")
+        if (commands.isNotEmpty()) {
+            if (isNotEmpty()) append(", ")
+            append(
+                when {
+                    commands.size == 1 && failedCount == 1 -> if (isEmpty()) "Ran a command, failed" else "ran a command, failed"
+                    commands.size == 1 -> if (isEmpty()) "Ran a command" else "ran a command"
+                    failedCount > 0 -> if (isEmpty()) "Ran ${commands.size} commands, $failedCount failed" else "ran ${commands.size} commands, $failedCount failed"
+                    else -> if (isEmpty()) "Ran ${commands.size} commands" else "ran ${commands.size} commands"
+                },
+            )
+        }
+        if (isEmpty()) append("Working")
     }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
@@ -828,9 +845,40 @@ private fun CommandGroupCard(
                     .background(c.surface)
                     .border(1.dp, c.hair, shape),
             ) {
+                var rowCount = 0
+                thoughts.filter { it.isNotBlank() }.forEachIndexed { tIdx, thought ->
+                    var thoughtOpen by rememberSaveable(runId, "th-$tIdx") { mutableStateOf(false) }
+                    if (rowCount++ > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.hair.copy(alpha = 0.6f)))
+                    Column(Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { thoughtOpen = !thoughtOpen }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text("Thought", style = DoneText.copy(fontWeight = FontWeight.Medium), color = c.ink2, modifier = Modifier.weight(1f))
+                            Icon(
+                                MikaIcons.Chevron,
+                                null,
+                                Modifier.size(12.dp).rotate(if (thoughtOpen) 90f else 0f),
+                                tint = c.ink3,
+                            )
+                        }
+                        if (thoughtOpen) {
+                            Text(
+                                thought.trim(),
+                                style = MikaType.Caption.copy(lineHeight = 18.sp),
+                                color = c.ink3,
+                                modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+                            )
+                        }
+                    }
+                }
                 commands.forEachIndexed { idx, a ->
                     var cmdOpen by rememberSaveable(runId, "cmd-$idx") { mutableStateOf(active && idx == commands.lastIndex) }
-                    if (idx > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.hair.copy(alpha = 0.6f)))
+                    if (rowCount++ > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.hair.copy(alpha = 0.6f)))
                     Column(Modifier.fillMaxWidth()) {
                         Row(
                             Modifier
@@ -920,8 +968,10 @@ private fun TerminalAction(a: StepAction, modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Box(Modifier.size(6.dp).background(if (a.failed) c.bad else c.ok, CircleShape))
+            val statusLabel = a.effect?.takeIf { it.startsWith("exit ") || it.startsWith("failed") }
+                ?: if (a.failed) "failed" else "exit 0"
             Text(
-                if (a.failed) "failed" else "exit 0",
+                statusLabel,
                 style = TerminalText.copy(fontSize = 11.sp),
                 color = if (a.failed) c.bad else c.ink3,
             )

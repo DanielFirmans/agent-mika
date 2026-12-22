@@ -180,6 +180,7 @@ class ChatViewModel(
     private val voiceFailed: (String) -> Unit = {},
     /** 项目分组列表与删项目入口;为 null 时仅按普通对话显示。 */
     internal val projectStore: ProjectStore? = null,
+    internal val openCodeEngineActive: (String) -> Boolean = { false },
     internal val projectDeletionImpact: (String) -> ProjectDeleteImpact = { ProjectDeleteImpact(0, 0, 0) },
     internal val removeProject: suspend (String) -> Unit = {},
     internal val workspaceResolver: WorkspaceResolver? = null,

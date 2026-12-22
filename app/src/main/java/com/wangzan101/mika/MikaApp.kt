@@ -767,6 +767,12 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
                 .stateIn(scope, SharingStarted.Eagerly, voiceSettings.state.value.let { it.enabled && it.autoRead }),
             voicePlayback = voicePlayer.state,
             speakText = { text -> speak(text) },
+            openCodeEngineActive = { id ->
+                val per = runCatching { conversations.runEngine(id) }.getOrNull()
+                val eng = if (per != null) com.wangzan101.mika.settings.ExecutionEngine.parse(per)
+                else FeatureFlags.get(this).executionEngine()
+                eng == com.wangzan101.mika.settings.ExecutionEngine.OpenCode
+            },
             stopVoice = { voicePlayer.stop() },
             voiceFailed = voicePlayer::fail,
             projectStore = projects,

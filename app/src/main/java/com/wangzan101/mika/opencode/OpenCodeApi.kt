@@ -107,6 +107,12 @@ class OpenCodeApi(private val settings: OpenCodeSettings) {
     /** 健康检查专用:超时短,卡住的请求不拖住下一次轮询。 */
     private val healthHttp by lazy { http.newBuilder().callTimeout(3, TimeUnit.SECONDS).build() }
 
+    /** Provider/model lookup timeout: never hang the UI for 60s. */
+    private val providersHttp by lazy { http.newBuilder().callTimeout(8, TimeUnit.SECONDS).build() }
+
+    @Volatile var cachedProviders: List<OpenCodeProvider> = emptyList()
+        private set
+
     /** 事件流专用:server 每 10 秒一个心跳,30 秒没动静就当断线重连。 */
     private val streamHttp by lazy { http.newBuilder().readTimeout(30, TimeUnit.SECONDS).build() }
 
@@ -155,25 +161,56 @@ class OpenCodeApi(private val settings: OpenCodeSettings) {
         }.getOrNull()
     }
 
-    /** 已连上的服务商(有 key 或订阅的)和它们的模型;server 没起或没配过时为空列表。 */
-    suspend fun providers(): List<OpenCodeProvider> = runCatching {
-        (call("GET", "/config/providers") as? JsonObject)?.let { o ->
-            o["providers"]?.jsonArray?.mapNotNull { e ->
-                val p = e.jsonObject
-                val id = (p["id"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
-                val models = (p["models"] as? JsonObject).orEmpty().mapNotNull { (modelId, info) ->
-                    val name = (info as? JsonObject)?.let { (it["name"] as? JsonPrimitive)?.contentOrNull } ?: modelId
-                    OpenCodeProviderModel(modelId, name)
-                }
-                OpenCodeProvider(
-                    id = id,
-                    name = (p["name"] as? JsonPrimitive)?.contentOrNull ?: id,
-                    modelCount = models.size,
-                    models = models,
-                )
-            }.orEmpty()
-        }.orEmpty()
-    }.getOrDefault(emptyList())
+    /** Fetches providers with short timeout, tries `/config/providers` then `/provider`, caches on success, and surfaces real errors. */
+    suspend fun providersResult(): Result<List<OpenCodeProvider>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val primary = runCatching { fetchJson(providersHttp, "/config/providers") }.getOrNull()
+            var list = parseProviders(primary)
+            if (list.isEmpty()) {
+                val alt = fetchJson(providersHttp, "/provider")
+                list = parseProviders(alt)
+            }
+            if (list.isNotEmpty()) cachedProviders = list
+            list
+        }
+    }
+
+    /** 已连上的服务商(有 key 或订阅的)和它们的模型;server 没起或没配过时返回最近缓存或空列表。 */
+    suspend fun providers(): List<OpenCodeProvider> =
+        providersResult().getOrElse { cachedProviders }
+
+    private fun fetchJson(client: OkHttpClient, path: String): JsonElement? =
+        client.newCall(request(path).get().build()).execute().use { r ->
+            val text = r.body?.string().orEmpty()
+            if (!r.isSuccessful) throw OpenCodeApiException(r.code, errorText(text, r.code))
+            runCatching { Json.parseToJsonElement(text) }.getOrNull()
+        }
+
+    private fun parseProviders(el: JsonElement?): List<OpenCodeProvider> {
+        val o = el as? JsonObject ?: return emptyList()
+        val arr = (o["providers"] as? JsonArray)
+            ?: (o["all"] as? JsonArray)?.let { all ->
+                val connected = (o["connected"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.toSet()
+                if (connected.isNullOrEmpty()) all
+                else JsonArray(all.filter { ((it as? JsonObject)?.str("id")) in connected })
+            }
+            ?: return emptyList()
+        return arr.mapNotNull { e ->
+            val p = e as? JsonObject ?: return@mapNotNull null
+            val id = p.str("id") ?: return@mapNotNull null
+            val models = (p["models"] as? JsonObject).orEmpty().mapNotNull { (modelId, info) ->
+                val name = (info as? JsonObject)?.str("name") ?: modelId
+                OpenCodeProviderModel(modelId, name)
+            }
+            if (models.isEmpty()) return@mapNotNull null
+            OpenCodeProvider(
+                id = id,
+                name = p.str("name") ?: id,
+                modelCount = models.size,
+                models = models,
+            )
+        }
+    }
 
     // ---------- sessions ----------
 
