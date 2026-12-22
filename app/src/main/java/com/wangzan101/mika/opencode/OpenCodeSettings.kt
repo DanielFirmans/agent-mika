@@ -2,7 +2,21 @@ package com.wangzan101.mika.opencode
 
 import android.content.Context
 import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.security.SecureRandom
+
+enum class OpenCodePermissionMode(val id: String, val label: String, val summary: String) {
+    Ask("ask", "Ask", "Always ask before running commands or editing files"),
+    Auto("auto", "Auto", "Allow read-only tools automatically, ask for edits/commands"),
+    Turbo("turbo", "Turbo", "Auto-approve all permissions without stopping");
+
+    companion object {
+        fun parse(id: String?): OpenCodePermissionMode =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: Turbo
+    }
+}
 
 /**
  * OpenCode 引擎的本地设置(SharedPreferences):监听端口、server 密码、已安装的版本。
@@ -36,11 +50,30 @@ class OpenCodeSettings(private val sp: SharedPreferences) {
             sp.edit().putString(KEY_VERSION, v).apply()
         }
 
+    private val _modelSelection = MutableStateFlow(
+        sp.getString(KEY_MODEL_PROVIDER, null)?.takeIf { it.isNotEmpty() } to
+            sp.getString(KEY_MODEL, null)?.takeIf { it.isNotEmpty() },
+    )
+    /** Reactive (providerId, modelId) pair so chat model chip & picker update immediately. */
+    val modelSelection: StateFlow<Pair<String?, String?>> = _modelSelection.asStateFlow()
+
+    private val _permissionState = MutableStateFlow(OpenCodePermissionMode.parse(sp.getString(KEY_PERMISSION_MODE, null)))
+    val permissionState: StateFlow<OpenCodePermissionMode> = _permissionState.asStateFlow()
+
+    /** Permission handling mode for OpenCode `permission.asked` events. */
+    var permissionMode: OpenCodePermissionMode
+        get() = _permissionState.value
+        set(v) {
+            sp.edit().putString(KEY_PERMISSION_MODE, v.id).apply()
+            _permissionState.value = v
+        }
+
     /** 引擎默认模型的服务商 id;null 跟随 server 自己的默认配置。 */
     var modelProvider: String?
         get() = sp.getString(KEY_MODEL_PROVIDER, null)?.takeIf { it.isNotEmpty() }
         set(v) {
             sp.edit().putString(KEY_MODEL_PROVIDER, v).apply()
+            _modelSelection.value = v?.takeIf { it.isNotEmpty() } to _modelSelection.value.second
         }
 
     /** 引擎默认模型的 id;和服务商一起用,任一为 null 都跟随 server 默认。 */
@@ -48,7 +81,15 @@ class OpenCodeSettings(private val sp: SharedPreferences) {
         get() = sp.getString(KEY_MODEL, null)?.takeIf { it.isNotEmpty() }
         set(v) {
             sp.edit().putString(KEY_MODEL, v).apply()
+            _modelSelection.value = _modelSelection.value.first to v?.takeIf { it.isNotEmpty() }
         }
+
+    fun setModel(providerId: String?, model: String?) {
+        val p = providerId?.takeIf { it.isNotEmpty() }
+        val m = model?.takeIf { it.isNotEmpty() }
+        sp.edit().putString(KEY_MODEL_PROVIDER, p).putString(KEY_MODEL, m).apply()
+        _modelSelection.value = p to m
+    }
 
     companion object {
         const val FILE = "opencode_engine"
@@ -58,6 +99,7 @@ class OpenCodeSettings(private val sp: SharedPreferences) {
         const val PASSWORD_LENGTH = 32
         private const val KEY_PORT = "port"
         private const val KEY_PASSWORD = "password"
+        private const val KEY_PERMISSION_MODE = "permission_mode"
         private const val KEY_VERSION = "installed_version"
         private const val KEY_MODEL_PROVIDER = "model_provider"
         private const val KEY_MODEL = "model"

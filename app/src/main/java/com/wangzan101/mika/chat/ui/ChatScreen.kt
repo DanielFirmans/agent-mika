@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -62,8 +63,10 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.R
 import com.wangzan101.mika.core.frontdesk.DeskTaskPhase
@@ -76,6 +79,9 @@ import com.wangzan101.mika.settings.RecommendedTask
 import com.wangzan101.mika.settings.TaskTemplate
 import com.wangzan101.mika.settings.RecommendedTaskStore
 import com.wangzan101.mika.ui.components.ActionSheet
+import com.wangzan101.mika.ui.components.ButtonKind
+import com.wangzan101.mika.ui.components.ButtonSize
+import com.wangzan101.mika.ui.components.MikaButton
 import com.wangzan101.mika.ui.components.SheetAction
 import com.wangzan101.mika.ui.components.MikaDialog
 import com.wangzan101.mika.ui.components.PageBackground
@@ -502,39 +508,84 @@ fun ChatScreen(
 
         // 状态栏和顶栏后面从页面底色淡出到透明:往上滚的内容不和时间、电量叠在一起
         val topFade = MikaTheme.colors.bg.let { bg -> remember(bg) { Brush.verticalGradient(0f to bg, 0.4f to bg, 1f to bg.copy(alpha = 0f)) } }
+        val convStore = remember(context) { com.wangzan101.mika.chat.ConversationStore.shared(context) }
+        val convTick by convStore.changes.collectAsState(initial = "")
+        val flags = remember(context) { com.wangzan101.mika.settings.FeatureFlags.get(context) }
+        val globalEngine by remember(flags) { flags.executionEngineChanges() }.collectAsState(flags.executionEngine())
+        val isOpenCode = remember(ui.conversationId, convTick, globalEngine) {
+            (ui.conversationId?.let { convStore.runEngine(it) }?.let { com.wangzan101.mika.settings.ExecutionEngine.parse(it) }
+                ?: globalEngine) == com.wangzan101.mika.settings.ExecutionEngine.OpenCode
+        }
+        val memScope = remember(ui.conversationId, convTick) {
+            com.wangzan101.mika.memory.MemoryScope.parse(ui.conversationId?.let { convStore.settings(it).memoryScope })
+        }
+        val memDisabled = remember(ui.conversationId, convTick) {
+            ui.conversationId?.let { convStore.settings(it).memoryDisabled } == true
+        }
+        val isPinned = remember(ui.conversationId, convTick) {
+            ui.conversationId?.let { convStore.pinnedAt(it) != null } == true
+        }
+        val chatTitle = remember(ui.conversationId, convTick, ui.exchanges.size, assistantNickname) {
+            ui.conversationId?.let { convStore.title(it)?.takeIf { t -> t.isNotBlank() } }
+                ?: ChatCopy.title(ui.exchanges).takeIf { it.isNotBlank() }
+                ?: assistantNickname
+        }
+        var replySections by remember { mutableStateOf(flags.replySections()) }
+        var showRename by remember { mutableStateOf(false) }
+        var showGit by remember { mutableStateOf(false) }
+        var showChanges by remember { mutableStateOf(false) }
+        var showFiles by remember { mutableStateOf(false) }
+        var showTimeline by remember { mutableStateOf(false) }
+        var showDeleteConfirm by remember { mutableStateOf(false) }
+
         Column(Modifier.behindMenu(menuOpen) { lift.value }.background(topFade).onSizeChanged { topHeight = it.height }) {
-            // 悬浮玻璃三块:左组(菜单、新对话) / 标题 / 右组(通话、更多),不铺一整条
+            // Exact cl0udly top bar: Left = ☰ circle + [Title / USN] pill | Right = [Usage ring | ⋮] joined pill
             Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars)) {
-                // 标题按整行居中,不跟着两边挤
-                Box(
-                    Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    // 左右各一块玻璃,组里几个图标共用这一块底:左边菜单 + 新对话,右边通话 + 更多
-                    GlassSurface(backdrop = backdrop, modifier = Modifier.align(Alignment.CenterStart), shape = TopBarShape) {
-                        Row(Modifier.padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                            // 别的对话里还有任务在跑(并行时):菜单右上角一个小圆点,侧栏「进行中」里能切过去
-                            if (!adaptive.hasNavigation || screenDocked) {
-                                TopBarIcon(MikaIcons.Menu, stringResource(R.string.chat_menu), "chat-menu", badge = others.isNotEmpty(), onClick = onOpenDrawer)
+                    if (!adaptive.hasNavigation || screenDocked) {
+                        GlassSurface(backdrop = backdrop, shape = CircleShape) {
+                            TopBarIcon(MikaIcons.MenuLeft, stringResource(R.string.chat_menu), "chat-menu", badge = others.isNotEmpty(), onClick = onOpenDrawer)
+                        }
+                    }
+                    GlassSurface(backdrop = backdrop, modifier = Modifier.weight(1f, fill = false), shape = CircleShape) {
+                        Row(
+                            Modifier
+                                .clip(CircleShape)
+                                .clickable { if (ui.conversationId != null) showRename = true }
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Column(Modifier.weight(1f, fill = false)) {
+                                Text(
+                                    chatTitle,
+                                    fontSize = 14.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = c.ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    assistantNickname,
+                                    fontSize = 11.5.sp,
+                                    color = c.ink3,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
-                            TopBarIcon(MikaIcons.New, stringResource(R.string.chat_new), "chat-new") { vm.newConversation() }
-                            GhostModeTopBarButton(
-                                mode = ui.ghostMode,
-                                onSelectMode = vm::switchGhostMode,
-                                onExit = vm::exitGhostMode,
-                            )
+                            Icon(MikaIcons.ChevronDown, null, Modifier.size(14.dp), tint = c.ink3)
                         }
                     }
-                    GlassSurface(backdrop = backdrop, modifier = Modifier.align(Alignment.Center), shape = TopBarShape) {
-                        Row(Modifier.clip(TopBarShape).height(MikaSize.IconButton + 4.dp).padding(horizontal = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text(assistantNickname, style = MikaType.Title.copy(fontWeight = WordmarkWeight), color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    GlassSurface(backdrop = backdrop, modifier = Modifier.align(Alignment.CenterEnd), shape = TopBarShape) {
-                        Row(Modifier.padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.weight(1f))
+                    GlassSurface(backdrop = backdrop, shape = CircleShape) {
+                        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (ui.conversationId != null) {
                                 Box(
-                                    Modifier.size(MikaSize.IconButton).clip(CircleShape)
+                                    Modifier.size(40.dp).clip(CircleShape)
                                         .clickable(role = Role.Button, onClickLabel = stringResource(R.string.chat_usage_title)) { showUsage = true }
                                         .testTag("chat-usage-title"),
                                     contentAlignment = Alignment.Center,
@@ -542,30 +593,31 @@ fun ChatScreen(
                                     ChatUsageRing(ui.conversationId, size = 19.dp, stroke = 2.2.dp)
                                 }
                             }
-                            // 语音通话是整段对话的事,入口放顶栏,不挤在输入框里
-                            if (onVoiceCall != null) {
-                                TopBarIcon(MikaIcons.Handset, stringResource(R.string.voicecall_menu), "chat-call", onClick = onVoiceCall)
-                            }
-                            val convStore = remember(context) { com.wangzan101.mika.chat.ConversationStore.shared(context) }
-                            val flags = remember(context) { com.wangzan101.mika.settings.FeatureFlags.get(context) }
-                            var isOpenCode by remember(ui.conversationId) {
-                                mutableStateOf(
-                                    (ui.conversationId?.let { convStore.runEngine(it) }?.let { com.wangzan101.mika.settings.ExecutionEngine.parse(it) }
-                                        ?: flags.executionEngine()) == com.wangzan101.mika.settings.ExecutionEngine.OpenCode,
-                                )
-                            }
-                            var memScope by remember(ui.conversationId) {
-                                mutableStateOf(
-                                    com.wangzan101.mika.memory.MemoryScope.parse(
-                                        ui.conversationId?.let { convStore.settings(it).memoryScope },
-                                    ),
-                                )
-                            }
                             ChatMoreMenu(
-                                backdrop,
+                                backdrop = backdrop,
                                 onNew = { vm.newConversation() },
+                                onRename = { if (ui.conversationId != null) showRename = true },
+                                pinned = isPinned,
+                                onTogglePin = {
+                                    ui.conversationId?.let { cid ->
+                                        convStore.setPinned(cid, !isPinned)
+                                        Toast.makeText(context, if (!isPinned) "Pinned chat" else "Unpinned chat", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                replySections = replySections,
+                                onToggleReplySections = {
+                                    replySections = !replySections
+                                    flags.setReplySections(replySections)
+                                    Toast.makeText(context, if (replySections) "Replies split into sections" else "Replies without sections", Toast.LENGTH_SHORT).show()
+                                },
+                                onGit = { showGit = true },
+                                onChanges = { showChanges = true },
+                                onFiles = { showFiles = true },
+                                onSaveMemory = {
+                                    vm.send("Update my memory from this conversation: save what is lasting and worth remembering about me and my projects, briefly.", check)
+                                },
+                                onCall = onVoiceCall,
                                 onRecords = { showRecords = true },
-                                onTasks = { showTasks = true },
                                 onCallSettings = openCallSettings,
                                 onExport = { showExport = true }.takeIf { ui.conversationId != null && ui.exchanges.isNotEmpty() },
                                 engineLabel = if (isOpenCode) "Engine: OpenCode" else "Engine: $assistantNickname",
@@ -578,11 +630,10 @@ fun ChatScreen(
                                     } else {
                                         flags.setExecutionEngine(next)
                                     }
-                                    isOpenCode = next == com.wangzan101.mika.settings.ExecutionEngine.OpenCode
-                                    android.widget.Toast.makeText(
+                                    Toast.makeText(
                                         context,
-                                        if (isOpenCode) "Switched to OpenCode engine" else "Switched to $assistantNickname engine",
-                                        android.widget.Toast.LENGTH_SHORT,
+                                        if (next == com.wangzan101.mika.settings.ExecutionEngine.OpenCode) "Switched to OpenCode engine" else "Switched to $assistantNickname engine",
+                                        Toast.LENGTH_SHORT,
                                     ).show()
                                 },
                                 scopeLabel = "Context: ${memScope.label}",
@@ -594,13 +645,47 @@ fun ChatScreen(
                                         val cur = convStore.settings(cid)
                                         convStore.setSettings(cid, cur.copy(memoryScope = next.id))
                                     }
-                                    memScope = next
-                                    android.widget.Toast.makeText(
-                                        context,
-                                        "Context mode: ${next.label}",
-                                        android.widget.Toast.LENGTH_SHORT,
-                                    ).show()
+                                    Toast.makeText(context, "Context mode: ${next.label}", Toast.LENGTH_SHORT).show()
                                 },
+                                memoryEnabled = !memDisabled,
+                                onToggleMemory = {
+                                    ui.conversationId?.let { cid ->
+                                        val cur = convStore.settings(cid)
+                                        convStore.setSettings(cid, cur.copy(memoryDisabled = !cur.memoryDisabled))
+                                        Toast.makeText(context, if (cur.memoryDisabled) "Memory is on in this chat" else "Memory is off in this chat", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                ghostMode = ui.ghostMode,
+                                onSelectGhost = vm::switchGhostMode,
+                                onExitGhost = vm::exitGhostMode,
+                                onTimeline = { showTimeline = true },
+                                onFork = if (ui.conversationId != null && ui.exchanges.isNotEmpty()) {
+                                    {
+                                        scope.launch {
+                                            val forked = vm.branchFrom(ui.exchanges.lastIndex)
+                                            if (forked != null) vm.openConversation(forked)
+                                        }
+                                    }
+                                } else null,
+                                onCompact = { vm.send("/compact", check) },
+                                onRestartServer = {
+                                    (context.applicationContext as? com.wangzan101.mika.MikaApp)?.let { a ->
+                                        a.openCode.server.stopServer()
+                                        scope.launch {
+                                            kotlinx.coroutines.delay(900)
+                                            a.openCode.server.ensureServerRunning()
+                                        }
+                                        Toast.makeText(context, "Restarting OpenCode server…", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                onArchive = if (ui.conversationId != null) {
+                                    {
+                                        vm.archiveConversation(ui.conversationId)
+                                        vm.newConversation()
+                                        Toast.makeText(context, "Conversation archived", Toast.LENGTH_SHORT).show()
+                                    }
+                                } else null,
+                                onDelete = if (ui.conversationId != null) { { showDeleteConfirm = true } } else null,
                                 bare = true,
                             )
                         }
@@ -827,6 +912,37 @@ fun ChatScreen(
         val items = remember(ui.exchanges, ui.deskTasks) { deskTaskItems(ui.exchanges, ui.deskTasks) }
         val titles by produceState(emptyMap<String, String>(), items) { value = vm.deskTaskTitles(items.map { it.taskId }) }
         DeskTasksSheet(items, titles, onPick = { showTasks = false; openDeskTask(it.taskId) }, onDismiss = { showTasks = false })
+    }
+    if (showGit) ChatGitSheet(onDismiss = { showGit = false })
+    if (showChanges) ChatChangesSheet(onDismiss = { showChanges = false })
+    if (showFiles) ChatFilesSheet(onDismiss = { showFiles = false })
+    if (showTimeline) ChatTimelineSheet(ui.exchanges, onDismiss = { showTimeline = false })
+    if (showRename && ui.conversationId != null) {
+        RenameChatDialog(
+            initialTitle = chatTitle,
+            onSave = { newTitle -> vm.renameConversation(ui.conversationId, newTitle) },
+            onDismiss = { showRename = false },
+        )
+    }
+    if (showDeleteConfirm && ui.conversationId != null) {
+        MikaDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text("Delete conversation?") },
+            text = { Text("This will permanently remove this chat and its history.") },
+            actions = {
+                MikaButton("Cancel", onClick = { showDeleteConfirm = false }, modifier = Modifier.weight(1f), kind = ButtonKind.Secondary, size = ButtonSize.Medium)
+                MikaButton(
+                    "Delete",
+                    onClick = {
+                        showDeleteConfirm = false
+                        vm.deleteConversation(ui.conversationId)
+                        vm.newConversation()
+                    },
+                    modifier = Modifier.weight(1f),
+                    size = ButtonSize.Medium,
+                )
+            },
+        )
     }
 
         if (!screenDocked) AgentPip(

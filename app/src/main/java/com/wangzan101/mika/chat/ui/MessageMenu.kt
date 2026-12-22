@@ -217,7 +217,7 @@ internal object ReplySpeaker {
     }
 }
 
-/** cl0udly-style horizontal action bar rendered below each assistant reply: Copy · Share · Sound · Retry · ⋮. */
+/** cl0udly-style horizontal action bar rendered below each assistant reply: Copy · Share · Sound · ⋮ (large cl0udly menu). */
 @Composable
 internal fun MessageActionBar(
     markdown: String,
@@ -230,80 +230,111 @@ internal fun MessageActionBar(
     val host = LocalSlashHost.current
     var moreOpen by remember { mutableStateOf(false) }
     var remindSub by remember { mutableStateOf(false) }
+    var showSelect by remember { mutableStateOf(false) }
     val shareText = {
         runCatching {
             val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                 type = "text/plain"
-                putExtra(android.content.Intent.EXTRA_TEXT, plainText)
+                putExtra(android.content.Intent.EXTRA_TEXT, markdown)
             }
             context.startActivity(android.content.Intent.createChooser(intent, "Share"))
         }
     }
+    val modelLabel = remember(app, moreOpen) {
+        val oc = app?.openCode?.settings?.modelSelection?.value?.second
+        val isOc = app?.let {
+            val cid = it.chat.ui.value.conversationId
+            val per = cid?.let { id -> com.wangzan101.mika.chat.ConversationStore.shared(context).runEngine(id) }
+            val eng = if (per != null) com.wangzan101.mika.settings.ExecutionEngine.parse(per)
+            else com.wangzan101.mika.settings.FeatureFlags.get(context).executionEngine()
+            eng == com.wangzan101.mika.settings.ExecutionEngine.OpenCode
+        } == true
+        if (isOc && !oc.isNullOrBlank()) oc else app?.chat?.ui?.value?.mainModel?.rawLabel ?: app?.chat?.ui?.value?.mainModel?.globalRawLabel
+    }
+    val headerTime = remember(moreOpen) {
+        "Today, " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+    }
+    val panelBg = if (c.isDark) androidx.compose.ui.graphics.Color(0xFF141518) else c.surface
+    val panelEdge = if (c.isDark) androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f) else c.hair
 
     Row(
-        modifier.padding(top = 4.dp),
+        modifier.padding(top = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
     ) {
         ActionBarIcon(MikaIcons.Copy, "Copy") { copyMessage(context, plainText) }
         ActionBarIcon(MikaIcons.Share, "Share") { shareText() }
         ActionBarIcon(MikaIcons.Sound, "Read aloud") { ReplySpeaker.toggle(context, plainText) }
-        ActionBarIcon(MikaIcons.Refresh, "Retry") {
-            host.sendPrompt(plainText.take(0).ifEmpty { "Ulangi jawaban terakhir dengan lebih jelas." })
-        }
         Box {
-            ActionBarIcon(MikaIcons.More, "More") { remindSub = false; moreOpen = true }
-            com.wangzan101.mika.ui.components.MikaDropdownMenu(moreOpen, { moreOpen = false }, minWidth = 220.dp) {
-                if (remindSub) {
-                    com.wangzan101.mika.ui.components.MikaDropdownItem(
-                        "Keep (Save note)",
-                        {
+            ActionBarIcon(MikaIcons.MoreVertical, "More") { remindSub = false; moreOpen = true }
+            androidx.compose.material3.DropdownMenu(
+                expanded = moreOpen,
+                onDismissRequest = { moreOpen = false },
+                shape = RoundedCornerShape(18.dp),
+                containerColor = panelBg,
+                tonalElevation = 0.dp,
+                shadowElevation = 14.dp,
+                border = androidx.compose.foundation.BorderStroke(0.9.dp, panelEdge),
+                modifier = Modifier.width(268.dp),
+            ) {
+                androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
+                    // Header: timestamp + model name (exact cl0udly style)
+                    androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        Text(headerTime, fontSize = androidx.compose.ui.unit.TextUnit(13f, androidx.compose.ui.unit.TextUnitType.Sp), color = c.ink3)
+                        if (!modelLabel.isNullOrBlank()) {
+                            Text(modelLabel, fontSize = androidx.compose.ui.unit.TextUnit(13f, androidx.compose.ui.unit.TextUnitType.Sp), color = c.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 4.dp).height(0.8.dp).background(panelEdge))
+
+                    if (remindSub) {
+                        MsgMenuRow("Keep (Save note)", MikaIcons.Book) {
                             moreOpen = false
                             app?.remind?.add(com.wangzan101.mika.obsidian.RemindKind.Keep, markdown)
                             Toast.makeText(context, "Saved to Keep", Toast.LENGTH_SHORT).show()
-                        },
-                        icon = MikaIcons.Book,
-                    )
-                    com.wangzan101.mika.ui.components.MikaDropdownItem(
-                        "Reminded (Save task)",
-                        {
+                        }
+                        MsgMenuRow("Reminded (Save task)", MikaIcons.ListChecks) {
                             moreOpen = false
                             app?.remind?.add(com.wangzan101.mika.obsidian.RemindKind.Reminded, markdown)
                             Toast.makeText(context, "Saved to Reminded", Toast.LENGTH_SHORT).show()
-                        },
-                        icon = MikaIcons.ListChecks,
-                        showDividerBelow = true,
-                    )
-                    com.wangzan101.mika.ui.components.MikaDropdownItem(
-                        "‹ Back",
-                        { remindSub = false },
-                        icon = MikaIcons.Back,
-                    )
-                } else {
-                    com.wangzan101.mika.ui.components.MikaDropdownItem(
-                        "Copy",
-                        { moreOpen = false; copyMessage(context, plainText) },
-                        icon = MikaIcons.Copy,
-                    )
-                    com.wangzan101.mika.ui.components.MikaDropdownItem(
-                        "Copy as Markdown",
-                        { moreOpen = false; copyMessage(context, markdown) },
-                        icon = MikaIcons.Terminal,
-                    )
-                    com.wangzan101.mika.ui.components.MikaDropdownItem(
-                        "Keep / Reminded ›",
-                        { remindSub = true },
-                        icon = MikaIcons.Book,
-                        showDividerBelow = true,
-                    )
-                    com.wangzan101.mika.ui.components.MikaDropdownItem(
-                        "Share",
-                        { moreOpen = false; shareText() },
-                        icon = MikaIcons.Share,
-                    )
-                    com.wangzan101.mika.ui.components.MikaDropdownItem(
-                        "Save to Memory",
-                        {
+                        }
+                        Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp).height(0.8.dp).background(panelEdge))
+                        MsgMenuRow("‹ Back", MikaIcons.Back) { remindSub = false }
+                    } else {
+                        MsgMenuRow("Copy", MikaIcons.Copy) { moreOpen = false; copyMessage(context, plainText) }
+                        MsgMenuRow("Copy as Markdown", MikaIcons.Code) { moreOpen = false; copyMessage(context, markdown) }
+                        MsgMenuRow("Select text", MikaIcons.SelectText) { moreOpen = false; showSelect = true }
+                        MsgMenuRow("Attach as context", MikaIcons.MenuLeft) {
+                            moreOpen = false
+                            app?.chat?.quote(QuoteMessage.From.Mika, plainText.take(400))
+                        }
+                        MsgMenuRow("Pin as chapter", MikaIcons.Pin) {
+                            moreOpen = false
+                            app?.remind?.add(com.wangzan101.mika.obsidian.RemindKind.Keep, "# Chapter\n$markdown")
+                            Toast.makeText(context, "Pinned to chapters (Keep)", Toast.LENGTH_SHORT).show()
+                        }
+                        MsgMenuRow("Retry", MikaIcons.Refresh) {
+                            moreOpen = false
+                            val lastGoal = app?.chat?.ui?.value?.exchanges?.lastOrNull { it.goal.isNotBlank() }?.goal
+                            host.sendPrompt(lastGoal ?: "Ulangi jawaban terakhir dengan lebih jelas.")
+                        }
+                        MsgMenuRow("Retry with deeper thinking", MikaIcons.Snowflake) {
+                            moreOpen = false
+                            val lastGoal = app?.chat?.ui?.value?.exchanges?.lastOrNull { it.goal.isNotBlank() }?.goal
+                            host.sendPrompt("${lastGoal ?: "Ulangi jawaban terakhir"}\n\n(Pikirkan lebih mendalam dan jelaskan langkah demi langkah.)")
+                        }
+                        MsgMenuRow("Undo from here", MikaIcons.Undo) {
+                            moreOpen = false
+                            val lastGoal = app?.chat?.ui?.value?.exchanges?.lastOrNull { it.goal.isNotBlank() }?.goal
+                            if (!lastGoal.isNullOrBlank()) app?.chat?.input(lastGoal)
+                            Toast.makeText(context, "Restored prompt to composer", Toast.LENGTH_SHORT).show()
+                        }
+                        MsgMenuRow("Fork from here", MikaIcons.Branch) {
+                            moreOpen = false
+                            Toast.makeText(context, "Use top-right ⋮ › More › Fork", Toast.LENGTH_SHORT).show()
+                        }
+                        MsgMenuRow("Keep / Reminded ›", MikaIcons.Book) { remindSub = true }
+                        MsgMenuRow("Save to Memory", MikaIcons.Spark) {
                             moreOpen = false
                             app?.memory?.store()?.add(
                                 kind = com.wangzan101.mika.core.learn.memory.MemoryKind.fact,
@@ -312,12 +343,41 @@ internal fun MessageActionBar(
                                 source = com.wangzan101.mika.core.learn.memory.MemorySource("manual", atMs = System.currentTimeMillis()),
                             )
                             Toast.makeText(context, "Saved to Memory", Toast.LENGTH_SHORT).show()
-                        },
-                        icon = MikaIcons.Spark,
-                    )
+                        }
+                        MsgMenuRow("Share", MikaIcons.Share) { moreOpen = false; shareText() }
+                        MsgMenuRow("Delete message", MikaIcons.Trash, tint = c.bad) {
+                            moreOpen = false
+                            Toast.makeText(context, "Long-press chat or use Delete in top-right ⋮", Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 }
             }
         }
+    }
+    if (showSelect) {
+        SelectTextSheet(plainText, onDismiss = { showSelect = false })
+    }
+}
+
+@Composable
+private fun MsgMenuRow(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tint: androidx.compose.ui.graphics.Color? = null,
+    onClick: () -> Unit,
+) {
+    val c = MikaTheme.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(icon, null, Modifier.size(19.dp), tint = tint ?: c.ink2)
+        Text(label, fontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp), color = tint ?: c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
     }
 }
 
@@ -330,12 +390,12 @@ private fun ActionBarIcon(
     val c = MikaTheme.colors
     Box(
         Modifier
-            .size(32.dp)
+            .size(34.dp)
             .clip(CircleShape)
             .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, label, Modifier.size(16.dp), tint = c.ink3)
+        Icon(icon, label, Modifier.size(18.dp), tint = c.ink3)
     }
 }
 

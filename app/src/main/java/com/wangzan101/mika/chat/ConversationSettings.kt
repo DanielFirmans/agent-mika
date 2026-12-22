@@ -13,4 +13,6 @@ data class ConversationSettings(
     val engine: String? = null,
     /** Memory & tone scope for this chat: "global" | "work" | "private" | "custom". */
     val memoryScope: String? = null,
+    /** When true, this conversation neither reads nor saves memory. */
+    val memoryDisabled: Boolean = false,
 )

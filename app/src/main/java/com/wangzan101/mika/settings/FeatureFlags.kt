@@ -740,6 +740,22 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         prefs.edit().putString(EXECUTION_ENGINE, engine.name).commit()
     }
 
+    /** Whether replies render split into section cards (cl0udly "Replies without sections" toggle). */
+    fun replySections(): Boolean = prefs.getBoolean("reply_sections", false)
+
+    fun setReplySections(enabled: Boolean) {
+        prefs.edit().putBoolean("reply_sections", enabled).apply()
+    }
+
+    fun executionEngineChanges(): Flow<ExecutionEngine> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == EXECUTION_ENGINE) trySend(executionEngine())
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        send(executionEngine())
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.distinctUntilChanged()
+
     fun chatInteractionModeChanges(): Flow<ChatInteractionMode> = callbackFlow {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == null || key == CHAT_INTERACTION_MODE) trySend(chatInteractionMode())

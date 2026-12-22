@@ -15,6 +15,7 @@ import com.wangzan101.mika.core.tool.HandBack
 import com.wangzan101.mika.files.ExternalStorage
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.opencode.OpenCodeApi
+import com.wangzan101.mika.opencode.OpenCodePermissionMode
 import com.wangzan101.mika.opencode.OpenCodeQuestion
 import com.wangzan101.mika.opencode.OpenCodeSession
 import com.wangzan101.mika.record.RunStore
@@ -27,10 +28,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
@@ -78,6 +83,11 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
     // 运行记录:「查看过程」有着落,这次 OpenCode 运行也留下可审计的历史
     val handle = if (ConversationStore.shared(service).isGhost(conversationId)) null
         else withContext(Dispatchers.IO) { runCatching { RunStore(service).open(shownGoal) }.getOrNull() }
+    fun emitEvent(e: RunEvent) {
+        handle?.event(e)
+        liveEvents.event(e)
+    }
+
     handle?.let {
         runState._runId.value = it.runId
         service.rememberRecord(this, it.runId)
@@ -94,26 +104,70 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
     // 事件流协程写、等待方读:用 atomic 保证看得见
     val failure = AtomicReference<String?>(null)
     val pendingQuestion = AtomicReference<OpenCodeQuestion?>(null)
+    val pendingPermissionId = AtomicReference<String?>(null)
     val abortedByUs = AtomicBoolean(false)
     val prompted = AtomicBoolean(false)
     val roleByMessage = HashMap<String, String>()
     val previews = LinkedHashMap<String, StringBuilder>()
     val thoughts = LinkedHashMap<String, StringBuilder>()
     val emittedTools = HashSet<String>()
+    val emittedThoughtActivities = HashSet<String>()
     val toolStartMs = java.util.concurrent.ConcurrentHashMap<String, Long>()
     val emittedUsageByMsg = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, Int>>()
     val emittedThinking = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     var stepNo = 1
 
+    fun emitPlanActivity(todos: JsonArray?) {
+        if (todos == null || todos.isEmpty()) return
+        val items = todos.mapNotNull { el ->
+            val o = el as? JsonObject ?: return@mapNotNull null
+            val content = o.strOrNull("content")?.trim().orEmpty()
+            val status = o.strOrNull("status")?.trim().orEmpty().ifEmpty { "pending" }
+            if (content.isEmpty() || status == "cancelled") return@mapNotNull null
+            status to content
+        }
+        if (items.isEmpty()) return
+        val done = items.count { it.first == "completed" }
+        val payload = buildJsonArray {
+            items.forEach { (st, text) ->
+                add(buildJsonObject { put("status", st); put("content", text) })
+            }
+        }.toString()
+        emitEvent(
+            RunEvent.Activity(
+                atMs = System.currentTimeMillis(),
+                step = stepNo,
+                kind = "plan",
+                label = "Plan $done/${items.size}",
+                target = null,
+                effect = "$done/${items.size}",
+                failed = false,
+                command = null,
+                output = payload,
+            ),
+        )
+    }
+
     fun previewText(): String? = previews.values.joinToString("").trim().takeIf { it.isNotEmpty() }
     fun thoughtText(): String? = thoughts.values.joinToString("\n\n").trim().takeIf { it.isNotEmpty() }
 
-    // 输入:提问的回答直接交给 OpenCode;停止 = 中止会话
+    // 输入:权限/提问的回答直接交给 OpenCode;停止 = 中止会话
     inbox.bind(object : RunInbox.Handler {
         override suspend fun answer(text: String, askId: String?): Boolean {
+            val permId = pendingPermissionId.getAndSet(null)
+            if (permId != null) {
+                val reply = when {
+                    text.contains("always", ignoreCase = true) -> "always"
+                    text.contains("deny", ignoreCase = true) || text.contains("reject", ignoreCase = true) -> "reject"
+                    else -> "once"
+                }
+                val ok = runCatching { api.replyPermission(permId, dir, reply) }.isSuccess
+                stateFlow.value = TaskState.Running(stepNo, "")
+                return ok
+            }
             val q = pendingQuestion.getAndSet(null) ?: return false
             val ok = runCatching { api.replyQuestion(q.id, dir, q.questions.map { listOf(text) }) }.isSuccess
-            if (ok) stateFlow.value = TaskState.Running(1, "")
+            if (ok) stateFlow.value = TaskState.Running(stepNo, "")
             return ok
         }
 
@@ -172,7 +226,7 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                             val thinkingNow = thoughtText()?.take(2000)
                             val modelName = info.strOrNull("modelID") ?: oc.settings.modelId
                             val now = System.currentTimeMillis()
-                            handle?.event(
+                            emitEvent(
                                 com.wangzan101.mika.core.run.record.RunEvent.ModelReply(
                                     atMs = now,
                                     step = stepNo,
@@ -208,9 +262,10 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                             if (t.isNotBlank()) {
                                 thoughts[pid] = StringBuilder(t)
                                 stateFlow.value = TaskState.Running(stepNo, "Thinking…", preview = previewText())
+                                val now = System.currentTimeMillis()
+                                val ended = ((part["time"] as? JsonObject)?.get("end") as? JsonPrimitive)?.contentOrNull != null
                                 if (emittedThinking.add(pid)) {
-                                    val now = System.currentTimeMillis()
-                                    handle?.event(
+                                    emitEvent(
                                         com.wangzan101.mika.core.run.record.RunEvent.ModelReply(
                                             atMs = now,
                                             step = stepNo,
@@ -227,6 +282,21 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                                         ),
                                     )
                                 }
+                                if (ended && emittedThoughtActivities.add(pid)) {
+                                    emitEvent(
+                                        RunEvent.Activity(
+                                            atMs = now,
+                                            step = stepNo,
+                                            kind = "thought",
+                                            label = "Thought",
+                                            target = null,
+                                            effect = null,
+                                            failed = false,
+                                            command = null,
+                                            output = Redactor.text(t.take(2000)),
+                                        ),
+                                    )
+                                }
                             }
                         }
                         "tool" -> {
@@ -234,6 +304,10 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                             val status = stateObj.strOrNull("status").orEmpty()
                             val toolName = part.strOrNull("tool").orEmpty()
                             val inputObj = stateObj["input"] as? JsonObject
+                            if (toolName == "todowrite") {
+                                emitPlanActivity(inputObj?.get("todos") as? JsonArray)
+                                return@collect
+                            }
                             val cmd = inputObj?.strOrNull("command")
                                 ?: inputObj?.strOrNull("cmd")
                                 ?: inputObj?.strOrNull("path")
@@ -247,7 +321,7 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                                 val now = System.currentTimeMillis()
                                 val startedAt = toolStartMs.remove(pid) ?: now
                                 val durTag = String.format(java.util.Locale.US, "%.1fs", ((now - startedAt).coerceAtLeast(100L)) / 1000.0)
-                                handle?.event(
+                                emitEvent(
                                     RunEvent.Activity(
                                         atMs = now,
                                         step = stepNo,
@@ -282,10 +356,25 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                         }
                     }
                 }
+                "todo.updated" -> {
+                    emitPlanActivity(props["todos"] as? JsonArray)
+                }
                 "permission.asked" -> {
-                    // 会话规则已经全放行;真还有来的,替用户同意这一次
                     val rid = props.strOrNull("id") ?: return@collect
-                    side.launch { runCatching { api.replyPermission(rid, dir, "once") } }
+                    val permName = props.strOrNull("permission").orEmpty()
+                    val mode = oc.settings.permissionMode
+                    val safeRead = permName in setOf("read", "list", "glob", "grep", "todowrite", "todoread", "webfetch")
+                    if (mode == OpenCodePermissionMode.Turbo || (mode == OpenCodePermissionMode.Auto && safeRead)) {
+                        side.launch { runCatching { api.replyPermission(rid, dir, "once") } }
+                    } else {
+                        val patterns = (props["patterns"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
+                        val detail = if (patterns.isEmpty()) permName.ifBlank { "tool" } else "$permName: ${patterns.joinToString(", ")}"
+                        pendingPermissionId.set(rid)
+                        stateFlow.value = TaskState.WaitingInput(
+                            "Allow OpenCode to run $detail?",
+                            listOf("Allow once", "Allow always", "Deny"),
+                        )
+                    }
                 }
                 "question.asked" -> {
                     val q = OpenCodeApi.parseQuestion(props) ?: return@collect
@@ -332,9 +421,12 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
     // 发目标;新会话先把 Mika 这边的近期对话和存储提示带上(两向同步的一半:Mika 的历史接着 OpenCode 聊)
     val modelProvider = oc.settings.modelProvider
     val modelId = oc.settings.modelId
-    val storageHint = if (ExternalStorage.isGranted(app)) {
-        "[System note: Phone shared storage is directly mounted at /sdcard (and /storage/emulated/0). For reading/listing phone files, use a single fast shell command (ls/cat/find) directly on /sdcard instead of opening any app or screen.]"
-    } else null
+    val storageHint = buildString {
+        if (ExternalStorage.isGranted(app)) {
+            append("[System note: Phone shared storage is directly mounted at /sdcard (and /storage/emulated/0). For reading/listing phone files, use a single fast shell command (ls/cat/find) directly on /sdcard instead of opening any app or screen.]\n")
+        }
+        append("[System note: For a task with 3 or more steps, maintain a plan using the todowrite tool and mark each item completed as soon as it finishes.]")
+    }
     val promptText = if (!hadSession) seedFromTurns(priorTurns, shownGoal, storageHint) else shownGoal
     // Wait briefly for SSE /global/event to open so early message.updated/delta events aren't missed.
     withTimeoutOrNull(2_000L) { sseReady.await() }
@@ -398,6 +490,26 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                     else -> TaskState.Failed(tr(R.string.task_error, "no answer"), FailKind.Model)
                 }
             }
+        }
+    }
+
+    // Flush any reasoning parts that never sent time.end so Thought rows always appear in chronological order.
+    thoughts.forEach { (pid, buf) ->
+        val txt = buf.toString().trim()
+        if (txt.isNotEmpty() && emittedThoughtActivities.add(pid)) {
+            emitEvent(
+                RunEvent.Activity(
+                    atMs = System.currentTimeMillis(),
+                    step = stepNo,
+                    kind = "thought",
+                    label = "Thought",
+                    target = null,
+                    effect = null,
+                    failed = false,
+                    command = null,
+                    output = Redactor.text(txt.take(2000)),
+                ),
+            )
         }
     }
 
