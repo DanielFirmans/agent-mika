@@ -798,13 +798,6 @@ private fun WarningTriangleIcon(modifier: Modifier = Modifier, color: Color = Mi
     }
 }
 
-/**
- * 3-level collapsible command group matching cl0udly:
- * Level 1: `Ran N commands, M failed ›`
- * Level 2: rounded list of commands (`$cmd` truncated + `›` + red warning triangle when failed)
- * Level 3: `$ cmd` box + dark monospace output box + green/red status dot (`● done` / `failed`).
- */
-@Composable
 /** Collapsible `Plan X/Y` card matching cl0udly's `todowrite` card. */
 @Composable
 private fun PlanCard(
@@ -885,6 +878,13 @@ private fun PlanCard(
     }
 }
 
+/**
+ * 3-level collapsible command group matching cl0udly:
+ * Level 1: `Thought, ran N commands, M failed ⌄`
+ * Level 2: chronological list of thoughts & commands (`$cmd` truncated + `›` + red warning triangle when failed)
+ * Level 3: `$ cmd` box + dark monospace output box + green/red status dot (`● exit 0, X.Xs` / `failed`).
+ */
+@Composable
 private fun CommandGroupCard(
     commands: List<StepAction>,
     thoughts: List<String> = emptyList(),

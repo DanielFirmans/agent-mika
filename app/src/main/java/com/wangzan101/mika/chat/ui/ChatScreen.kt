@@ -678,13 +678,13 @@ fun ChatScreen(
                                         Toast.makeText(context, "Restarting OpenCode server…", Toast.LENGTH_SHORT).show()
                                     }
                                 },
-                                onArchive = if (ui.conversationId != null) {
+                                onArchive = ui.conversationId?.let { cid ->
                                     {
-                                        vm.archiveConversation(ui.conversationId)
+                                        vm.archiveConversation(cid)
                                         vm.newConversation()
                                         Toast.makeText(context, "Conversation archived", Toast.LENGTH_SHORT).show()
                                     }
-                                } else null,
+                                },
                                 onDelete = if (ui.conversationId != null) { { showDeleteConfirm = true } } else null,
                                 bare = true,
                             )
@@ -917,32 +917,38 @@ fun ChatScreen(
     if (showChanges) ChatChangesSheet(onDismiss = { showChanges = false })
     if (showFiles) ChatFilesSheet(onDismiss = { showFiles = false })
     if (showTimeline) ChatTimelineSheet(ui.exchanges, onDismiss = { showTimeline = false })
-    if (showRename && ui.conversationId != null) {
-        RenameChatDialog(
-            initialTitle = chatTitle,
-            onSave = { newTitle -> vm.renameConversation(ui.conversationId, newTitle) },
-            onDismiss = { showRename = false },
-        )
+    if (showRename) {
+        ui.conversationId?.let { cid ->
+            RenameChatDialog(
+                initialTitle = chatTitle,
+                onSave = { newTitle -> vm.renameConversation(cid, newTitle) },
+                onDismiss = { showRename = false },
+            )
+        }
     }
-    if (showDeleteConfirm && ui.conversationId != null) {
-        MikaDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("Delete conversation?") },
-            text = { Text("This will permanently remove this chat and its history.") },
-            actions = {
-                MikaButton("Cancel", onClick = { showDeleteConfirm = false }, modifier = Modifier.weight(1f), kind = ButtonKind.Secondary, size = ButtonSize.Medium)
-                MikaButton(
-                    "Delete",
-                    onClick = {
-                        showDeleteConfirm = false
-                        vm.deleteConversation(ui.conversationId)
-                        vm.newConversation()
-                    },
-                    modifier = Modifier.weight(1f),
-                    size = ButtonSize.Medium,
-                )
-            },
-        )
+    if (showDeleteConfirm) {
+        ui.conversationId?.let { cid ->
+            MikaDialog(
+                onDismissRequest = { showDeleteConfirm = false },
+                title = { Text("Delete conversation?") },
+                text = { Text("This will permanently remove this chat and its history.") },
+                actions = {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MikaButton("Cancel", onClick = { showDeleteConfirm = false }, modifier = Modifier.weight(1f), kind = ButtonKind.Secondary, size = ButtonSize.Medium)
+                        MikaButton(
+                            "Delete",
+                            onClick = {
+                                showDeleteConfirm = false
+                                vm.deleteConversation(cid)
+                                vm.newConversation()
+                            },
+                            modifier = Modifier.weight(1f),
+                            size = ButtonSize.Medium,
+                        )
+                    }
+                },
+            )
+        }
     }
 
         if (!screenDocked) AgentPip(
