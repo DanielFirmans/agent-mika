@@ -65,7 +65,8 @@ internal fun humanizeOpenCodeError(raw: String, modelFallback: String? = null): 
     return when {
         noStack.contains("ProviderModelNotFoundError", ignoreCase = true) ||
             noStack.contains("Model not found", ignoreCase = true) -> {
-            val found = Regex("""Model not found:\s*([^\s.]+)""", RegexOption.IGNORE_CASE).find(noStack)?.groupValues?.getOrNull(1)
+            val found = Regex("""Model not found:\s*(\S+)""", RegexOption.IGNORE_CASE)
+                .find(noStack)?.groupValues?.getOrNull(1)?.trimEnd('.', ',', ';')
             val label = found ?: modelClean ?: "selected model"
             "Model '$label' is not registered on the OpenCode server. Restart server or pick another model."
         }
