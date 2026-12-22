@@ -658,26 +658,12 @@ private fun MikaRoot(
     var reportRunId by rememberSaveable { mutableStateOf<String?>(null) }
     var playbackScreenshotId by rememberSaveable { mutableStateOf<Int?>(null) }
     var sourceRunId by rememberSaveable { mutableStateOf<String?>(null) }
-    var chessInitialHistory by rememberSaveable { mutableStateOf(false) }
     var sourceLegacyText by rememberSaveable { mutableStateOf<String?>(null) }
     val status by monitor.status.collectAsState()
     val roles by store.roles.collectAsState()
-    val app = context.applicationContext as MikaApp
-    val ocServer by app.openCode.server.status.collectAsState()
-    val ocChatUi by app.chat.ui.collectAsState()
-    val ocEngineSelected = run {
-        val convStore = com.wangzan101.mika.chat.ConversationStore.shared(context)
-        val cid = ocChatUi.conversationId
-        val engine = cid?.let { convStore.runEngine(it) }?.let { com.wangzan101.mika.settings.ExecutionEngine.parse(it) }
-            ?: FeatureFlags.get(context).executionEngine()
-        engine == com.wangzan101.mika.settings.ExecutionEngine.OpenCode
-    }
-    val openCodeReady = ocEngineSelected && (
-        ocServer.state == com.wangzan101.mika.opencode.OpenCodeServerState.Running ||
-            !app.openCode.settings.modelId.isNullOrBlank()
-        )
-    val hasMain = roles.hasMain || openCodeReady
+    val hasMain = roles.hasMain
     val check = Prerequisites.check(status, hasMain)
+    val app = context.applicationContext as MikaApp
     val personasOn = FeatureFlags.get(context).persona()
     // 通话入口:输入栏常驻听筒按钮;信号一涨就亮出通话页(直开 extra 或按钮都行)
     var localVoiceCall by remember { mutableIntStateOf(0) }
@@ -936,15 +922,6 @@ private fun MikaRoot(
                     val readyRelease: com.wangzan101.mika.about.ReleaseInfo? = null
                     val updateBackdrop = if (readyRelease != null) rememberGlassBackdrop() else null
                     Box(Modifier.fillMaxSize().glassSource(updateBackdrop)) {
-                        androidx.compose.runtime.CompositionLocalProvider(
-                            com.wangzan101.mika.chat.ui.LocalPlayWhileWaiting provides { nav.push(Route.MiniGame) },
-                            com.wangzan101.mika.chat.ui.LocalSlashHost provides com.wangzan101.mika.chat.ui.SlashHostActions(
-                                openMemory = { nav.push(Route.Memory) },
-                                openRemind = { nav.push(Route.Remind) },
-                                openDownloads = { nav.push(Route.Downloads) },
-                                openSettings = { nav.push(Route.Settings) },
-                            ),
-                        ) {
                         ChatScreen(
                             vm = app.chat,
                             check = check,
@@ -982,7 +959,6 @@ private fun MikaRoot(
                             },
                             openCallSettings = { nav.push(Route.CallMode) },
                         )
-                        }
                     }
                     var installUpdate by remember { mutableStateOf<ReleaseInfo?>(null) }
                     readyRelease?.let { release ->
@@ -1022,11 +998,8 @@ private fun MikaRoot(
                 openPhoneOps = openPhoneOps, onPhoneOpsOpened = { openPhoneOps = false },
                 openPause = openPause, onPauseOpened = { openPause = false },
                 onOpenLocalAi = { nav.push(Route.LocalAi) },
-                onOpenOpenCode = { nav.push(Route.OpenCode) },
                 onOpenObsidian = { nav.push(Route.Obsidian) },
                 onOpenDownloads = { nav.push(Route.Downloads) },
-                onOpenChess = { nav.push(Route.Chess) },
-                onOpenPong = { nav.push(Route.Pong) },
                 onOpenModelRoute = { route ->
                     nav.push(when (route) {
                         SettingsModelRoute.Usage -> Route.Usage
@@ -1042,22 +1015,9 @@ private fun MikaRoot(
         // 设置里点进去的独立页面同样用简约列表样式
         Route.Models -> com.wangzan101.mika.ui.components.PlainListTheme { ModelsScreen(store, onBack = back, onOpenSpeech = { nav.push(Route.SpeechModel) }, onOpenVoice = { nav.push(Route.VoiceModel) }, onOpenImage = { nav.push(Route.ImageModel) }, onOpenVideo = { nav.push(Route.VideoModel) }, onOpenUsage = { nav.push(Route.Usage) }, onOpenVoiceCatalog = { nav.push(Route.VoiceServices) }, onOpenCallMode = { nav.push(Route.CallMode) }, onOpenLocalAi = { nav.push(Route.LocalAi) }) }
         Route.LocalAi -> com.wangzan101.mika.ui.components.PlainListTheme { LocalAiScreen(onBack = back) }
-        Route.OpenCode -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.opencode.ui.OpenCodeScreen(onBack = back) }
         Route.Obsidian -> com.wangzan101.mika.ui.components.PlainListTheme { ObsidianSettingsScreen(onBack = back) }
-        Route.Remind -> com.wangzan101.mika.obsidian.ui.RemindScreen(onBack = back)
         Route.Reminders -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.reminders.ui.RemindersScreen(onBack = back) }
         Route.Downloads -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.downloads.ui.DownloadsScreen(onBack = back) }
-        Route.MiniGame -> com.wangzan101.mika.game.ui.GameRoomScreen(
-            onBack = back,
-            onOpenChess = { chessInitialHistory = false; nav.push(Route.Chess) },
-            onOpenChessHistory = { chessInitialHistory = true; nav.push(Route.Chess) },
-            onOpenPong = { nav.push(Route.Pong) },
-        )
-        Route.Chess -> com.wangzan101.mika.game.ui.ChessScreen(
-            onBack = back,
-            initialPage = if (chessInitialHistory) "history" else null,
-        )
-        Route.Pong -> com.wangzan101.mika.game.ui.PongScreen(onBack = back)
         Route.VoiceModel -> com.wangzan101.mika.ui.components.PlainListTheme { VoiceModelScreen(store, onBack = back, onOpenServices = { nav.push(Route.VoiceServices) }) }
         Route.VoiceCall -> VoiceCallScreen(voiceCall, onGone = { nav.leave(Route.VoiceCall) })
         Route.CallMode -> com.wangzan101.mika.ui.components.PlainListTheme { CallModeScreen(onBack = back, onOpenStt = { nav.push(Route.SpeechModel) }, onOpenThink = { nav.push(Route.CallThink) }, onOpenTts = { nav.push(Route.VoiceModel) }, onOpenRealtime = { nav.push(Route.RealtimeVoice) }) }
@@ -1263,12 +1223,8 @@ private fun MikaRoot(
                 onTeach = { app.teach.prefill(""); openFromSidebar(Route.Teach) },
                 onCalls = { openFromSidebar(Route.Calls) },
                 onQuickCapture = { showQuickCaptureDialog = true },
-                onRemind = { openFromSidebar(Route.Remind) },
                 onReminders = { openFromSidebar(Route.Reminders) },
                 onDownloads = { openFromSidebar(Route.Downloads) },
-                onMiniGame = { openFromSidebar(Route.MiniGame) },
-                onChess = { chessInitialHistory = false; openFromSidebar(Route.Chess) },
-                onPong = { openFromSidebar(Route.Pong) },
                 frames = if (nav.current == Route.Chat) app.taskState.frames else null,
                 operationRun = app.taskState::run,
                 chatActive = nav.current == Route.Chat,

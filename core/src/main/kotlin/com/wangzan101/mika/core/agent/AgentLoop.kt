@@ -84,11 +84,6 @@ import com.wangzan101.mika.core.screen.user.UserScreenSource
 /** 批做完后另看的一眼:内容和画面同一时刻。 */
 internal fun batchViewNote(content: String) = Feedback.format("batch_view_note", "screen" to content)
 
-/** 回复里的思考块拼成一段(块间换行);没有或空白为 null。脱敏、截短后随 [RunEvent.ModelReply.thinking] 记下给界面看。 */
-internal fun thinkingText(parts: List<Part>): String? =
-    parts.filterIsInstance<Part.Thinking>().joinToString("\n") { it.text }.trim().takeIf(String::isNotEmpty)
-        ?.let { RunEvent.clip(Redactor.text(it)) }
-
 /** 进度块取出后，其余文字保持一条助手消息；调用及其私有数据原样保留。 */
 internal fun cleanReplyParts(parts: List<Part>, text: String): List<Part> {
     var textWritten = false
@@ -618,7 +613,6 @@ class AgentLoop(
             parsed.stage?.let { stages?.reported(it) }
             acceptProgress(parsed, step)
             val text = parsed.text
-            val thinking = thinkingText(reply.parts)
             val cleanParts = cleanReplyParts(reply.parts, text)
             history += Message(Role.Assistant, cleanParts, Author.Mika).also { caller.noteReply(it, used, reply.usage) }
             val calls = ReplyCalls(reply.parts) { acceptProgress(it, step) }
@@ -639,7 +633,6 @@ class AgentLoop(
                 if (caller.recordRoles) used.name else null, if (caller.recordRoles) caller.roleOf(used) else null, retryWaitMs = retryWaitMs,
                 group = caller.groupOf(used),
                 repliedAtMs = repliedAtMs,
-                thinking = thinking,
             ))
 
             val first = calls.action

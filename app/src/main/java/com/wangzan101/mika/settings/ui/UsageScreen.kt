@@ -707,12 +707,6 @@ private fun UsageRangePicker(today: LocalDate, from: LocalDate?, to: LocalDate?,
     )
     val start = state.selectedStartDateMillis
     val end = state.selectedEndDateMillis
-    val fmt = remember { java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", java.util.Locale.getDefault()) }
-    val headlineText = when {
-        start != null && end != null -> "${date(start).format(fmt)} – ${date(end).format(fmt)}"
-        start != null -> "${date(start).format(fmt)} – …"
-        else -> "Pick a date range"
-    }
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
@@ -722,26 +716,6 @@ private fun UsageRangePicker(today: LocalDate, from: LocalDate?, to: LocalDate?,
         },
         dismissButton = { TextButton(onDismiss) { Text(tr(R.string.cancel)) } },
     ) {
-        Column(Modifier.weight(1f).fillMaxWidth()) {
-            Text(
-                "Select dates",
-                style = MikaType.Caption,
-                color = MikaTheme.colors.ink2,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 2.dp),
-            )
-            Text(
-                headlineText,
-                style = MikaType.BodyStrong.copy(fontSize = 18.sp),
-                color = MikaTheme.colors.ink,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 6.dp),
-            )
-            DateRangePicker(
-                state = state,
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                showModeToggle = false,
-                title = null,
-                headline = null,
-            )
-        }
+        DateRangePicker(state, Modifier.weight(1f), showModeToggle = false)
     }
 }

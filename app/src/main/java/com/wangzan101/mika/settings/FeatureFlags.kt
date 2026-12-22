@@ -48,14 +48,6 @@ enum class ChatInteractionMode {
     }
 }
 
-/** 任务用哪个引擎跑:[Mika] 自己的智能体(默认);[OpenCode] 沙箱里的 OpenCode server(见 `opencode/`)。 */
-enum class ExecutionEngine {
-    Mika, OpenCode;
-    companion object {
-        fun parse(raw: String?): ExecutionEngine = entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: Mika
-    }
-}
-
 /** 功能开关。提速开关存成 [SpeedFlags.describe] 的格式,评测跑器可用参数覆盖。 */
 class FeatureFlags(private val prefs: SharedPreferences) {
     fun scheduledQuietHours(): ScheduledQuietHours {
@@ -287,22 +279,6 @@ class FeatureFlags(private val prefs: SharedPreferences) {
 
     fun setThemeAccent(accent: ThemeAccent) {
         prefs.edit().putString(THEME_ACCENT, accent.name).commit()
-    }
-
-    /** Custom inline code highlight color preset ("accent", "blue", "violet", "green", "amber", "rose", "slate"). */
-    fun codeHighlightColor(): String = prefs.getString(CODE_HIGHLIGHT_COLOR, "accent") ?: "accent"
-
-    fun codeHighlightColorChanges(): Flow<String> = callbackFlow {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == null || key == CODE_HIGHLIGHT_COLOR) trySend(codeHighlightColor())
-        }
-        prefs.registerOnSharedPreferenceChangeListener(listener)
-        send(codeHighlightColor())
-        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-    }.distinctUntilChanged()
-
-    fun setCodeHighlightColor(preset: String) {
-        prefs.edit().putString(CODE_HIGHLIGHT_COLOR, preset).commit()
     }
 
     /** 背景图片怎么显示(见 [SkinSpec]);存的值超出范围时拉回范围内。跟着 [skinChanges] 当场换,不用重建。 */
@@ -605,15 +581,6 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }.distinctUntilChanged()
 
-    /** Show text label pills next to icons in the expanded floating capsule menu (default true). */
-    fun capsuleMenuLabels(): Boolean = prefs.getBoolean(CAPSULE_MENU_LABELS, true)
-
-    fun setCapsuleMenuLabels(on: Boolean) {
-        prefs.edit().putBoolean(CAPSULE_MENU_LABELS, on).commit()
-    }
-
-    fun capsuleMenuLabelsChanges(): Flow<Boolean> = booleanChanges(CAPSULE_MENU_LABELS, ::capsuleMenuLabels)
-
     /** Whether invoking the default digital assistant automatically attaches a screenshot (default false). */
     fun assistantAutoAttachScreen(): Boolean = prefs.getBoolean(ASSISTANT_AUTO_ATTACH_SCREEN, false)
 
@@ -742,29 +709,6 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         prefs.edit().putString(CHAT_INTERACTION_MODE, mode.name).commit()
     }
 
-    /** 全局默认引擎:对话自己的设置([com.wangzan101.mika.chat.ConversationSettings.engine])优先于它。 */
-    fun executionEngine(): ExecutionEngine = ExecutionEngine.parse(prefs.getString(EXECUTION_ENGINE, null))
-
-    fun setExecutionEngine(engine: ExecutionEngine) {
-        prefs.edit().putString(EXECUTION_ENGINE, engine.name).commit()
-    }
-
-    /** Whether replies render split into section cards (cl0udly "Replies without sections" toggle). */
-    fun replySections(): Boolean = prefs.getBoolean("reply_sections", false)
-
-    fun setReplySections(enabled: Boolean) {
-        prefs.edit().putBoolean("reply_sections", enabled).apply()
-    }
-
-    fun executionEngineChanges(): Flow<ExecutionEngine> = callbackFlow {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == null || key == EXECUTION_ENGINE) trySend(executionEngine())
-        }
-        prefs.registerOnSharedPreferenceChangeListener(listener)
-        send(executionEngine())
-        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-    }.distinctUntilChanged()
-
     fun chatInteractionModeChanges(): Flow<ChatInteractionMode> = callbackFlow {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == null || key == CHAT_INTERACTION_MODE) trySend(chatInteractionMode())
@@ -832,7 +776,6 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         private const val THEME_MODE = "theme_mode"
         private const val SPLASH_SKIP = "splash_skip"
         private const val THEME_ACCENT = "theme_accent"
-        private const val CODE_HIGHLIGHT_COLOR = "code_highlight_color"
         private const val SKIN_VERSION = "skin_version"
         private const val SKIN_SCRIM = "skin_scrim"
         private const val SKIN_BLUR = "skin_blur"
@@ -850,7 +793,6 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         private const val CAPSULE_SLOTS = "capsule_slots"
         private const val CAPSULE_HOLD_TO_TALK = "capsule_hold_to_talk"
         private const val CAPSULE_MENU_STYLE = "capsule_menu_style"
-        private const val CAPSULE_MENU_LABELS = "capsule_menu_labels"
         private const val ASSISTANT_AUTO_ATTACH_SCREEN = "assistant_auto_attach_screen"
         private const val APP_FONT = "app_font"
         private const val CUSTOM_FONT_VERSION = "custom_font_version"
@@ -870,7 +812,6 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         private const val VOICE_INPUT_MODE = "voice_input_mode"
         private const val SCREEN_CONTROL_MODE = "screen_control_mode"
         private const val CHAT_INTERACTION_MODE = "chat_interaction_mode"
-        private const val EXECUTION_ENGINE = "execution_engine"
 
         fun get(context: Context) = FeatureFlags(context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
     }

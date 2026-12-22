@@ -496,46 +496,4 @@ object MikaIcons {
         "exclaim", "M12 4.5 a1.5 1.5 0 0 1 1.5 1.5 v7.5 a1.5 1.5 0 0 1 -3 0 V6 A1.5 1.5 0 0 1 12 4.5 z",
         "M10.2 18.72 a1.8 1.8 0 1 0 3.6 0 a1.8 1.8 0 1 0 -3.6 0",
     )
-    // Exact cl0udly-mobile icons for top bar, ⋮ menu, and message action menus
-    val MenuLeft = stroke("menu-left", "M4 7h16", "M4 12h11", "M4 17h7")
-    val MoreVertical = stroke(
-        "more-vertical",
-        "M12 4.2 a1.3 1.3 0 1 0 0 2.6 a1.3 1.3 0 1 0 0 -2.6",
-        "M12 10.7 a1.3 1.3 0 1 0 0 2.6 a1.3 1.3 0 1 0 0 -2.6",
-        "M12 17.2 a1.3 1.3 0 1 0 0 2.6 a1.3 1.3 0 1 0 0 -2.6",
-    )
-    val Branch = stroke(
-        "branch",
-        "M6 3v12",
-        "M15 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
-        "M3 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
-        "M18 9a9 9 0 0 1 -9 9",
-    )
-    val Diff = stroke("diff", "M12 3v10", "M7 8h10", "M7 19h10")
-    val Sections = stroke(
-        "sections",
-        "M5 3h14a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2V5a2 2 0 0 1 2 -2z",
-        "M5 13h14a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2v-4a2 2 0 0 1 2 -2z",
-    )
-    val Scroll = stroke(
-        "scroll",
-        "M8 3h10a2 2 0 0 1 2 2v13",
-        "M8 3a2 2 0 0 0 -2 2v13a3 3 0 0 0 3 3h11a2 2 0 0 0 2 -2v-1H9",
-        "M10 8h6",
-        "M10 12h6",
-    )
-    val Snowflake = stroke(
-        "snowflake",
-        "M12 2v20",
-        "M2 12h20",
-        "M5 5l14 14",
-        "M19 5L5 19",
-    )
-    val FileDoc = stroke(
-        "file-doc",
-        "M14 3H7a2 2 0 0 0 -2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2V8z",
-        "M14 3v5h5",
-        "M9 13h6",
-        "M9 17h6",
-    )
 }

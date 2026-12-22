@@ -148,14 +148,12 @@ object ChatCopy {
      * 一个动作的结果(记录里的 effect 代号 → 给人看的一句话)。错误码只对开发有意义,
      * 给人看的一律说「没成功」;按规矩没收的那几种除外([declinedLabel])。运行过程页用的是同一份说法。
      */
-    fun effectLabel(effect: String?): String = when {
-        effect.isNullOrEmpty() -> ""
-        effect == "changed" || effect == "done" || effect == "place_changed" -> tr(R.string.result_effective)
-        effect == "small_change" -> tr(R.string.effect_small_change)
-        effect == "unchanged" || effect == "no_effect" -> tr(R.string.result_unchanged)
-        effect == "completed" -> tr(R.string.result_completed)
-        effect == "running…" -> "Running…"
-        effect.startsWith("exit 0") || effect.startsWith("failed") -> effect
+    fun effectLabel(effect: String?): String = when (effect) {
+        "changed", "done", "place_changed" -> tr(R.string.result_effective)
+        "small_change" -> tr(R.string.effect_small_change)
+        "unchanged", "no_effect" -> tr(R.string.result_unchanged)
+        "completed" -> tr(R.string.result_completed)
+        null, "" -> ""
         else -> declinedLabel(effect) ?: tr(R.string.step_failed)
     }
 

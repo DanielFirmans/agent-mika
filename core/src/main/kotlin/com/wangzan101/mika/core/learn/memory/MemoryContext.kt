@@ -54,10 +54,7 @@ object MemoryContext {
         contextTokens: Int? = null,
     ): MemoryBlock {
         val fullMax = fullBudget(contextTokens)
-        // Only this Focus profile's memory plus general (profile-less) memory is in scope; unscoped when no profile is bound.
-        val profile = MemoryProfileScope.activeId()
         val active = items.filter { it.status == MemoryStatus.active }
-            .filter { profile == null || it.profileId == null || it.profileId == profile }
         if (active.isEmpty()) return MemoryBlock(null, emptyList())
         if (mode == Mode.Full) full(active, rewrite, fullMax)?.let { return it }
         // Auto:装得下就一条不落全给;装不下(记忆已经很多)退回检索,不硬塞几万字进上下文

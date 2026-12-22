@@ -33,7 +33,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -127,24 +126,7 @@ fun MarkdownText(markdown: String, style: TextStyle, modifier: Modifier = Modifi
     val look = LocalMarkdownLook.current
     val colors = MikaTheme.colors
     val body = if (look.bodyInk.isSpecified && style.color == colors.ink) style.copy(color = look.bodyInk) else style
-    if (!streaming && MathText.hasMath(markdown)) {
-        val segments = remember(markdown) { MathText.splitDisplay(markdown) }
-        if (segments.any { it is MathText.Segment.DisplayMath }) {
-            Column(modifier, verticalArrangement = Arrangement.spacedBy(if (reportStyle) 12.dp else 6.dp)) {
-                segments.forEach { seg ->
-                    when (seg) {
-                        is MathText.Segment.Markdown -> MarkdownDocument(seg.text, streaming = false, reportStyle = reportStyle) { blocks ->
-                            MarkdownBlocks(blocks, body, Modifier, gap = if (reportStyle) 16 else look.gap)
-                        }
-                        is MathText.Segment.DisplayMath -> MathDisplayBlock(seg.latex, body.color)
-                    }
-                }
-            }
-            return
-        }
-    }
-    val processed = remember(markdown, streaming) { if (!streaming && MathText.hasMath(markdown)) MathText.inlineToReadable(markdown) else markdown }
-    MarkdownDocument(processed, streaming, reportStyle) { blocks ->
+    MarkdownDocument(markdown, streaming, reportStyle) { blocks ->
         MarkdownBlocks(blocks, body, modifier, gap = if (reportStyle) 16 else look.gap)
     }
 }
@@ -154,27 +136,10 @@ internal fun MarkdownDocument(markdown: String, streaming: Boolean = false, repo
     // 流式片段更新频繁，在后台解析；上一帧保留到新片段准备好，避免主线程卡顿和文字闪空。
     val colors = MikaTheme.colors
     val look = LocalMarkdownLook.current
-    val context = LocalContext.current
-    val flags = remember(context) { com.wangzan101.mika.settings.FeatureFlags.get(context) }
-    val codePreset by remember(flags) { flags.codeHighlightColorChanges() }.collectAsState(flags.codeHighlightColor())
-    val codeTint = remember(codePreset, colors.accent) {
-        when (codePreset) {
-            "blue" -> Color(0xFF5DA9FF)
-            "violet" -> Color(0xFFA78BFA)
-            "green" -> Color(0xFF4ADE80)
-            "amber" -> Color(0xFFFBBF24)
-            "rose" -> Color(0xFFFB7185)
-            "slate" -> Color(0xFF94A3B8)
-            else -> colors.accent
-        }
-    }
-    val styles = remember(colors, reportStyle, look, codeTint) {
+    val styles = remember(colors, reportStyle, look) {
         MarkdownModel.Styles.of(
-            colors,
-            if (reportStyle) FontWeight.Bold else FontWeight.SemiBold,
-            strongColor = look.strongInk,
-            codeFill = look.codeFill.takeOrElse { codeTint.copy(alpha = if (colors.isDark) 0.16f else 0.12f) },
-            codeInk = codeTint,
+            colors, if (reportStyle) FontWeight.Bold else FontWeight.SemiBold,
+            strongColor = look.strongInk, codeFill = look.codeFill.takeOrElse { colors.fill },
         )
     }
     val blocks = if (streaming) {
@@ -183,6 +148,7 @@ internal fun MarkdownDocument(markdown: String, streaming: Boolean = false, repo
         }
         parsed
     } else remember(markdown, styles) { MarkdownModel.parse(markdown, styles) }
+    val context = LocalContext.current
     val uriHandler = remember(context) {
         object : UriHandler {
             override fun openUri(uri: String) {

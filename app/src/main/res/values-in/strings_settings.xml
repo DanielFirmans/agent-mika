@@ -307,21 +307,5 @@
     <string name="settings_search_hint">Cari pengaturan</string>
     <string name="settings_search_empty">Tidak ada pengaturan yang cocok</string>
     <string name="settings_splash_skip">Lewati iklan pembuka</string>
-    <string name="settings_splash_skip_sub">Ketuk "Lewati" saat aplikasi yang Anda buka menampilkan iklan pembuka</string>
-    <string name="github_title">GitHub</string>
-    <string name="github_not_signed_in">Belum login</string>
-    <string name="github_signed_in_as">Login sebagai @%1$s</string>
-    <string name="github_intro">Masuk dengan kode di github.com/login/device, lalu Mika dapat mengakses repositori Anda.</string>
-    <string name="github_code">Kode pengguna: %1$s</string>
-    <string name="github_sign_in">Masuk dengan GitHub</string>
-    <string name="github_copy">Salin</string>
-    <string name="github_cancel">Batal</string>
-    <string name="github_done">Selesai</string>
-    <string name="github_retry">Coba lagi</string>
-    <string name="github_failed">Gagal: %1$s</string>
-    <string name="github_copied">URL disalin</string>
-    <string name="settings_chess">Catur</string>
-    <string name="settings_chess_sub">Main satu pertandingan melawan mesin Mika</string>
-    <string name="settings_pong">Ping-pong</string>
-    <string name="settings_pong_sub">Pantulkan bola melawan Mika</string>
+    <string name="settings_splash_skip_sub">Ketuk \"Lewati\" saat aplikasi yang Anda buka menampilkan iklan pembuka</string>
 </resources>

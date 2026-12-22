@@ -7,9 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
@@ -49,231 +47,39 @@ import com.wangzan101.mika.ui.theme.MikaSize
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
 
-import androidx.compose.foundation.border
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.sp
-import androidx.compose.material3.DropdownMenu
-
-/** 聊天页右上角 ⋮: rebuilt 100% matching cl0udly (top 3 quick tiles + feature list + collapsible More + Delete). */
+/** 聊天页右上角 ⋯:新对话、通话记录、这个对话里的事、通话设置、导出对话(对话里有消息时才有)。 */
 @Composable
 internal fun ChatMoreMenu(
     backdrop: GlassBackdrop?,
     onNew: () -> Unit,
-    onRename: () -> Unit = {},
-    pinned: Boolean = false,
-    onTogglePin: () -> Unit = {},
-    chapterCount: Int = 0,
-    onChapters: () -> Unit = {},
-    replySections: Boolean = false,
-    onToggleReplySections: () -> Unit = {},
-    onFiles: () -> Unit = {},
-    onSaveMemory: () -> Unit = {},
-    onCall: (() -> Unit)? = null,
     onRecords: () -> Unit,
+    onTasks: () -> Unit,
     onCallSettings: () -> Unit,
     onExport: (() -> Unit)? = null,
-    engineLabel: String? = null,
-    onToggleEngine: (() -> Unit)? = null,
-    scopeLabel: String? = null,
-    onCycleScope: (() -> Unit)? = null,
-    memoryEnabled: Boolean = true,
-    onToggleMemory: () -> Unit = {},
-    ghostMode: GhostMode = GhostMode.Off,
-    onSelectGhost: (GhostMode) -> Unit = {},
-    onExitGhost: () -> Unit = {},
-    onTimeline: () -> Unit = {},
-    onFork: (() -> Unit)? = null,
-    onCompact: () -> Unit = {},
-    onRestartServer: () -> Unit = {},
-    onArchive: (() -> Unit)? = null,
-    onDelete: (() -> Unit)? = null,
+    /** 放在顶栏共用的玻璃块里:只画图标,不自带底。 */
     bare: Boolean = false,
 ) {
     val c = MikaTheme.colors
     var open by remember { mutableStateOf(false) }
-    var moreExpanded by remember { mutableStateOf(false) }
-    var ghostExpanded by remember { mutableStateOf(false) }
     val label = stringResource(R.string.more)
-    val panelBg = if (c.isDark) Color(0xFF141518) else c.surface
-    val panelEdge = if (c.isDark) Color.White.copy(alpha = 0.12f) else c.hair
     Box {
         if (bare) {
-            Box(
-                Modifier.size(width = 42.dp, height = 48.dp)
-                    .clip(CircleShape)
-                    .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = label) {
-                        moreExpanded = false; ghostExpanded = false; open = true
-                    }
-                    .testTag("chat-more"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(MikaIcons.MoreVertical, label, Modifier.size(21.dp), tint = c.ink)
-            }
+            TopBarIcon(MikaIcons.More, label, "chat-more") { open = true }
         } else GlassSurface(modifier = Modifier.size(MikaSize.IconButton), backdrop = backdrop, shape = CircleShape) {
             Box(
-                Modifier.fillMaxSize().clip(CircleShape).clickable(onClickLabel = label) {
-                    moreExpanded = false; ghostExpanded = false; open = true
-                }.testTag("chat-more"),
+                Modifier.fillMaxSize().clip(CircleShape).clickable(onClickLabel = label) { open = true }.testTag("chat-more"),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(MikaIcons.MoreVertical, label, Modifier.size(21.dp), tint = c.ink)
+                Icon(MikaIcons.More, label, Modifier.size(MikaSize.Icon), tint = c.ink)
             }
         }
-        DropdownMenu(
-            expanded = open,
-            onDismissRequest = { open = false },
-            shape = RoundedCornerShape(18.dp),
-            containerColor = panelBg,
-            tonalElevation = 0.dp,
-            shadowElevation = 14.dp,
-            border = androidx.compose.foundation.BorderStroke(0.9.dp, panelEdge),
-            modifier = Modifier.widthIn(min = 240.dp, max = 280.dp),
-        ) {
-            Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
-                // Top 3 symmetric quick-action tiles: New chat | Rename | Pin
-                Row(
-                    Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
-                ) {
-                    QuickTile(MikaIcons.Plus, "New chat", Modifier.weight(1f)) { open = false; onNew() }
-                    QuickTile(MikaIcons.Edit, "Rename", Modifier.weight(1f)) { open = false; onRename() }
-                    QuickTile(MikaIcons.Pin, if (pinned) "Unpin" else "Pin", Modifier.weight(1f), active = pinned) { open = false; onTogglePin() }
-                }
-
-                // Primary cl0udly items (no dividers between rows; Git & Changes removed per user request)
-                if (chapterCount > 0) {
-                    Cl0udlyMenuRow("Chapters ($chapterCount)", MikaIcons.Pin) { open = false; onChapters() }
-                }
-                Cl0udlyMenuRow(
-                    if (replySections) "No sections" else "Section cards",
-                    MikaIcons.Sections,
-                ) { open = false; onToggleReplySections() }
-                Cl0udlyMenuRow("Files", MikaIcons.FileDoc) { open = false; onFiles() }
-                Cl0udlyMenuRow("Save to memory", MikaIcons.Spark) { open = false; onSaveMemory() }
-                if (engineLabel != null && onToggleEngine != null) {
-                    Cl0udlyMenuRow(engineLabel, MikaIcons.Terminal) { open = false; onToggleEngine() }
-                }
-                if (scopeLabel != null && onCycleScope != null) {
-                    Cl0udlyMenuRow(scopeLabel, MikaIcons.Book) { open = false; onCycleScope() }
-                }
-                if (onCall != null) {
-                    Cl0udlyMenuRow("Call", MikaIcons.Handset) { open = false; onCall() }
-                }
-
-                // Collapsible More ⌄ group
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { moreExpanded = !moreExpanded }
-                        .padding(horizontal = 12.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp),
-                ) {
-                    Icon(MikaIcons.MoreVertical, null, Modifier.size(18.dp), tint = c.ink3)
-                    Text("More", fontSize = 15.sp, color = c.ink2, modifier = Modifier.weight(1f))
-                    Icon(
-                        MikaIcons.ChevronDown,
-                        null,
-                        Modifier.size(15.dp).rotate(if (moreExpanded) 180f else 0f),
-                        tint = c.ink3,
-                    )
-                }
-
-                if (moreExpanded) {
-                    Column(Modifier.padding(start = 6.dp)) {
-                        Cl0udlyMenuRow(
-                            if (memoryEnabled) "Turn off memory here" else "Turn on memory here",
-                            MikaIcons.Snowflake,
-                        ) { open = false; onToggleMemory() }
-                        Cl0udlyMenuRow(
-                            if (ghostMode == GhostMode.Off) "Private / Ghost" else "Ghost: ${ghostMode.name}",
-                            MikaIcons.EyeOff,
-                            tint = if (ghostMode != GhostMode.Off) c.accent else null,
-                        ) { ghostExpanded = !ghostExpanded }
-                        if (ghostExpanded) {
-                            Column(Modifier.padding(start = 16.dp)) {
-                                Cl0udlyMenuRow("With memory (read-only)", MikaIcons.Eye) { open = false; onSelectGhost(GhostMode.WithMemory) }
-                                Cl0udlyMenuRow("Pure (no memory)", MikaIcons.EyeOff) { open = false; onSelectGhost(GhostMode.Pure) }
-                                if (ghostMode != GhostMode.Off) {
-                                    Cl0udlyMenuRow("Exit ghost mode", MikaIcons.Close, tint = c.bad) { open = false; onExitGhost() }
-                                }
-                            }
-                        }
-                        Cl0udlyMenuRow(stringResource(R.string.voicecall_records), MikaIcons.Clock) { open = false; onRecords() }
-                        Cl0udlyMenuRow(stringResource(R.string.voicecall_settings), MikaIcons.Handset) { open = false; onCallSettings() }
-                        onExport?.let { export ->
-                            Cl0udlyMenuRow(stringResource(R.string.export_conversation), MikaIcons.Share) { open = false; export() }
-                        }
-                        Cl0udlyMenuRow("Timeline", MikaIcons.Clock) { open = false; onTimeline() }
-                        onFork?.let { fork ->
-                            Cl0udlyMenuRow("Fork", MikaIcons.Branch) { open = false; fork() }
-                        }
-                        Cl0udlyMenuRow("Compact context", MikaIcons.Scroll) { open = false; onCompact() }
-                        Cl0udlyMenuRow("Restart server", MikaIcons.Refresh) { open = false; onRestartServer() }
-                        onArchive?.let { arch ->
-                            Cl0udlyMenuRow("Archive", MikaIcons.Archive) { open = false; arch() }
-                        }
-                    }
-                }
-
-                if (onDelete != null) {
-                    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 8.dp).height(0.8.dp).background(panelEdge))
-                    Cl0udlyMenuRow("Delete", MikaIcons.Trash, tint = c.bad) { open = false; onDelete() }
-                }
-            }
+        MikaDropdownMenu(open, { open = false }, minWidth = 200.dp) {
+            MikaDropdownItem(stringResource(R.string.chat_new), { open = false; onNew() }, icon = MikaIcons.New, modifier = Modifier.testTag("chat-menu-new"))
+            MikaDropdownItem(stringResource(R.string.voicecall_records), { open = false; onRecords() }, icon = MikaIcons.Clock, modifier = Modifier.testTag("chat-menu-records"))
+            MikaDropdownItem(stringResource(R.string.chat_menu_tasks), { open = false; onTasks() }, icon = MikaIcons.ListChecks, modifier = Modifier.testTag("chat-menu-tasks"))
+            MikaDropdownItem(stringResource(R.string.voicecall_settings), { open = false; onCallSettings() }, icon = MikaIcons.Handset, showDividerBelow = onExport != null, modifier = Modifier.testTag("chat-menu-call-settings"))
+            onExport?.let { export -> MikaDropdownItem(stringResource(R.string.export_conversation), { open = false; export() }, icon = MikaIcons.Share, showDividerBelow = false, modifier = Modifier.testTag("chat-menu-export")) }
         }
-    }
-}
-
-@Composable
-private fun QuickTile(
-    icon: ImageVector,
-    label: String,
-    modifier: Modifier = Modifier,
-    active: Boolean = false,
-    onClick: () -> Unit,
-) {
-    val c = MikaTheme.colors
-    Column(
-        modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (active) c.accentSoft else c.fill)
-            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
-            .padding(vertical = 10.dp, horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(5.dp),
-    ) {
-        Icon(icon, label, Modifier.size(18.dp), tint = if (active) c.accent else c.ink)
-        Text(label, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = if (active) c.accent else c.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
-private fun Cl0udlyMenuRow(
-    label: String,
-    icon: ImageVector,
-    tint: Color? = null,
-    onClick: () -> Unit,
-) {
-    val c = MikaTheme.colors
-    val fg = tint ?: c.ink
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp),
-    ) {
-        Icon(icon, null, Modifier.size(19.dp), tint = tint ?: c.ink2)
-        Text(label, fontSize = 15.sp, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
     }
 }
 

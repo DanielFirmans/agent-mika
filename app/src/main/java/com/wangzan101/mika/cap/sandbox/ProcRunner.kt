@@ -73,19 +73,8 @@ object ProcRunner {
                 "-w", if (cwd.isEmpty()) SandboxPaths.WORKSPACE else "${SandboxPaths.WORKSPACE}/$cwd",
             ),
         )
-        addAll(sharedStorageBinds())
         if (extraBinds.isNotEmpty()) addAll(extraBinds)
         addAll(command)
-    }
-
-    /** Bind shared storage as /sdcard when Mika has All files access; otherwise commands cannot see the phone's files. */
-    private fun sharedStorageBinds(): List<String> {
-        if (android.os.Build.VERSION.SDK_INT < 30) return emptyList()
-        val granted = runCatching { android.os.Environment.isExternalStorageManager() }.getOrDefault(false)
-        if (!granted) return emptyList()
-        val ext = runCatching { android.os.Environment.getExternalStorageDirectory() }.getOrNull() ?: return emptyList()
-        if (!ext.isDirectory) return emptyList()
-        return listOf("-b", "${ext.path}:/sdcard", "-b", "${ext.path}:/storage/emulated/0")
     }
 
     /** 环境先清空,只给这些;桥没开时不给 MIKA_BRIDGE / MIKA_TOKEN。[pty] 时给终端用的 TERM 和空历史文件。 */

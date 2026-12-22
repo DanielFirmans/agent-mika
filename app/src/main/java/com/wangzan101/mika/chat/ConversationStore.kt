@@ -202,21 +202,12 @@ class ConversationStore(
     }
 
     private val _changes = MutableSharedFlow<String>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-    private val _version = MutableStateFlow(0L)
 
     /**
      * 写过的对话编号:存进一轮、改了某一轮、去掉记忆提示时各发一次,不管是谁写的(对话页、悬浮胶囊、定时任务)。
      * 对话页和侧栏据此重读,屏上的就是存下的那份。
      */
     val changes: SharedFlow<String> = _changes.asSharedFlow()
-
-    /** Monotonic change counter so Compose always recomposes even on repeated edits to the same conversationId. */
-    val version: StateFlow<Long> = _version.asStateFlow()
-
-    private fun emitChanged(conversationId: String) {
-        _version.value = _version.value + 1L
-        _changes.tryEmit(conversationId)
-    }
 
     private val _deletions = MutableSharedFlow<String>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
@@ -526,13 +517,13 @@ class ConversationStore(
         if (t.isEmpty() || safe(conversationId) in deleted) return false
         if (isGhost(conversationId)) {
             ghostTitles[safe(conversationId)] = t
-            emitChanged(conversationId)
+            _changes.tryEmit(conversationId)
             return true
         }
         dir.mkdirs()
         val ok = runCatching { titleFile(conversationId).writeText(t) }.isSuccess
         touch(conversationId) { it.copy(title = title(conversationId)) }
-        if (ok) emitChanged(conversationId)
+        if (ok) _changes.tryEmit(conversationId)
         return ok
     }
 
@@ -552,7 +543,7 @@ class ConversationStore(
             runCatching { f.writeText(at.toString()) }.isSuccess
         } else !f.exists() || f.delete()
         touch(conversationId) { it.copy(pinnedAt = pinnedAt(conversationId)) }
-        if (ok) emitChanged(conversationId)
+        if (ok) _changes.tryEmit(conversationId)
         return ok
     }
 
@@ -585,7 +576,7 @@ class ConversationStore(
             removed
         }
         touch(conversationId) { it.copy(archivedAt = archivedAt(conversationId), restoredAt = restoredAt(conversationId)) }
-        if (ok) emitChanged(conversationId)
+        if (ok) _changes.tryEmit(conversationId)
         return ok
     }
 
@@ -924,13 +915,6 @@ class ConversationStore(
         return (pendingSettings(parent) ?: settings(parent)).effort
     }
 
-    /** 这个对话下一次任务用哪个引擎("mika"/"opencode"),规则同 [runReasoningEffort]。null 跟随全局。 */
-    fun runEngine(conversationId: String): String? {
-        (pendingSettings(conversationId) ?: settings(conversationId)).engine?.let { return it }
-        val parent = deskParent(conversationId)?.takeIf { it != safe(conversationId) } ?: return null
-        return (pendingSettings(parent) ?: settings(parent)).engine
-    }
-
     /** 这个对话自己的运行设置；没有旁文件或读不懂时全部跟随全局。 */
     @Synchronized
     fun settings(conversationId: String): ConversationSettings {
@@ -946,13 +930,7 @@ class ConversationStore(
                 else -> null
             }
         }
-        ConversationSettings(
-            main,
-            str(o, "effort")?.takeIf(String::isNotEmpty),
-            str(o, "engine")?.takeIf(String::isNotEmpty),
-            str(o, "memoryScope")?.takeIf(String::isNotEmpty),
-            (o["memoryDisabled"] as? JsonPrimitive)?.contentOrNull == "true",
-        )
+        ConversationSettings(main, str(o, "effort")?.takeIf(String::isNotEmpty))
     }.getOrDefault(ConversationSettings())
     }
 
@@ -966,7 +944,7 @@ class ConversationStore(
         if (isGhost(conversationId)) {
             val key = safe(conversationId)
             if (settings == ConversationSettings()) ghostSettings.remove(key) else ghostSettings[key] = settings
-            emitChanged(conversationId)
+            _changes.tryEmit(conversationId)
             return true
         }
         val f = settingsFile(conversationId)
@@ -986,16 +964,13 @@ class ConversationStore(
                         })
                     }
                     settings.effort?.let { put("effort", it) }
-                    settings.engine?.let { put("engine", it) }
-                    settings.memoryScope?.let { put("memoryScope", it) }
-                    if (settings.memoryDisabled) put("memoryDisabled", true)
                 }
                 AtomicFiles.write(f, json.toString(), durable = false)
                 true
             }
         }.getOrDefault(false)
         touch(conversationId) { it.copy(mainConfigId = mainConfigId(conversationId)) }
-        if (ok) emitChanged(conversationId)
+        if (ok) _changes.tryEmit(conversationId)
         return ok
     }
 

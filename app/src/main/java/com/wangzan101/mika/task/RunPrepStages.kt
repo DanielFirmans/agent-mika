@@ -230,9 +230,7 @@ internal suspend fun TaskRun.assemblePrompt(a: RunAssembly, priorTurns: List<Tur
         val owner = (service.application as MikaApp).channels.runtimeFor(peer.channelId)?.isOwnerSender(peer) == true
         SystemPrompt.inGroup(promptWithPersona, owner, peer.peerId)
     } ?: promptWithPersona
-    // 登录了 GitHub 的用户:沙箱里的 git / curl 用他的账号;纯幽灵和内部条件检查不带
-    val githubLogin = if (conditionCheck || pureGhost) null else mikaApp.github.account?.login
-    val basePrompt = SystemPrompt.withLanguage(SystemPrompt.withGitHub(withGroup, githubLogin), appLang.tag)
+    val basePrompt = SystemPrompt.withLanguage(withGroup, appLang.tag)
     // 这一轮用了人格:拼出了人格层,或者只改了称呼;两样都没有就不记
     val personaLabel = if (persona != null && (personaLayer != null || assistant != PersonaPrompt.DEFAULT_NICKNAME)) {
         Redactor.text("${persona.name} · v${persona.revision}")

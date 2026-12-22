@@ -27,13 +27,7 @@ enum class StepState { Ok, Run, Wait, Dim }
  * 一步里的一个动作:做了什么([label],工具的界面说法,不是工具名)、对什么、结果如何(运行记录里的 effect)。
  * 点开这一步时逐条列出来——一行标题写的是汇总,想看它到底点了什么、打了什么字,看这里。
  */
-data class StepAction(
-    val label: String, val target: String?, val effect: String?, val failed: Boolean,
-    /** 终端命令(run_command / root 命令)的命令原文;不是命令为 null。有它时展开步骤画成终端卡片而不是一行字。 */
-    val command: String? = null,
-    /** 这条终端命令的输出摘要;没有输出或不是命令为 null。 */
-    val output: String? = null,
-)
+data class StepAction(val label: String, val target: String?, val effect: String?, val failed: Boolean)
 
 /**
  * 执行过程里的一行,来自实际做过的事(运行事件里的活动):[title] 是做了什么(读取类合并成「看了微信的聊天列表」),
@@ -135,8 +129,6 @@ data class Exchange(
     val elapsedMs: Long? = null,
     /** 到此刻实际做过的事(运行事件);[steps] 由它推出。 */
     val activities: List<RunEvent.Activity> = emptyList(),
-    /** 模型随回复给出的思考块(来自运行事件 model_reply.thinking),按到手先后;显示成可展开的思考块。 */
-    val thoughts: List<String> = emptyList(),
     /** 模型给各步写的话(进度说明或调用用意),按步号。 */
     val notes: Map<Int, String> = emptyMap(),
     /** 此刻在做什么:模型这一步的话,或不经模型连做几步时的进度;没有时为空。 */

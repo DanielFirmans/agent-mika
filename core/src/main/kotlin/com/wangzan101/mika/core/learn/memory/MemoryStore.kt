@@ -76,7 +76,6 @@ class MemoryStore(
             id = id, kind = kind, content = text, keywords = kws, source = source,
             status = if (kind == MemoryKind.procedure) MemoryStatus.pending else MemoryStatus.active,
             createdAt = now, updatedAt = now,
-            profileId = MemoryProfileScope.activeId(),
         )
         commit(_items.value + item)
         Result.success(remember { Change.Added(item, it) })

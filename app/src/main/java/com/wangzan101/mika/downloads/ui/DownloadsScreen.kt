@@ -88,7 +88,6 @@ fun DownloadsScreen(onBack: () -> Unit) {
     var filter by remember { mutableStateOf(DownloadFilter.All) }
     var openNotice by remember { mutableStateOf<String?>(null) }
     var inspectedId by remember { mutableStateOf<String?>(null) }
-    var deleteTarget by remember { mutableStateOf<DownloadItem?>(null) }
 
     LaunchedEffect(Unit) {
         clipboardUrl = readClipboardUrl(context)
@@ -408,13 +407,7 @@ fun DownloadsScreen(onBack: () -> Unit) {
                         onPause = { manager.pause(item.id) },
                         onResume = { manager.resume(item.id) },
                         onCancel = { manager.cancel(item.id) },
-                        onDelete = {
-                            if (item.status == DownloadStatus.Completed && (item.contentUri != null || item.savedPath != null)) {
-                                deleteTarget = item
-                            } else {
-                                manager.remove(item.id, deleteFile = false)
-                            }
-                        },
+                        onDelete = { manager.remove(item.id) },
                         onOpen = {
                             if (!manager.openFile(context, item)) {
                                 openNotice = context.getString(R.string.downloads_open_unavailable, item.savedPath ?: item.folderLabel)
@@ -446,45 +439,6 @@ fun DownloadsScreen(onBack: () -> Unit) {
                 onToggleLimit = { enabled, bps -> manager.setSpeedLimit(enabled, bps) },
             )
         }
-    }
-    deleteTarget?.let { target ->
-        com.wangzan101.mika.ui.components.MikaDialog(
-            onDismissRequest = { deleteTarget = null },
-            title = { Text("Delete download") },
-            text = { Text("Remove \"${target.fileName}\" from history only, or also delete the file from storage?") },
-            actions = {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MikaButton(
-                        "Delete file too",
-                        onClick = {
-                            manager.remove(target.id, deleteFile = true)
-                            deleteTarget = null
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        kind = ButtonKind.Primary,
-                        size = ButtonSize.Medium,
-                    )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MikaButton(
-                            "Cancel",
-                            onClick = { deleteTarget = null },
-                            modifier = Modifier.weight(1f),
-                            kind = ButtonKind.Secondary,
-                            size = ButtonSize.Medium,
-                        )
-                        MikaButton(
-                            "History only",
-                            onClick = {
-                                manager.remove(target.id, deleteFile = false)
-                                deleteTarget = null
-                            },
-                            modifier = Modifier.weight(1f),
-                            size = ButtonSize.Medium,
-                        )
-                    }
-                }
-            },
-        )
     }
 }
 

@@ -266,19 +266,9 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
     val networkMonitor: com.wangzan101.mika.localai.NetworkMonitor by lazy { com.wangzan101.mika.localai.NetworkMonitor(this) }
     val localAi: com.wangzan101.mika.localai.LocalAiManager by lazy { com.wangzan101.mika.localai.LocalAiManager(this) }
 
-    /** OpenCode 引擎:沙箱里的 `opencode serve` + HTTP 客户端(设置页和后面的引擎路由用)。 */
-    val openCode: com.wangzan101.mika.opencode.OpenCodeEngine by lazy {
-        com.wangzan101.mika.opencode.OpenCodeEngine(this).also { it.server.startWatchdog() }
-    }
-
     /** Obsidian local vault mirror, quick capture, and zero-quota vault search. */
     val obsidian: com.wangzan101.mika.obsidian.ObsidianSyncManager by lazy {
         com.wangzan101.mika.obsidian.ObsidianSyncManager(this)
-    }
-
-    /** Fast local index for `/reminded` & `/keep` mirrored asynchronously into Obsidian. */
-    val remind: com.wangzan101.mika.obsidian.RemindStore by lazy {
-        com.wangzan101.mika.obsidian.RemindStore(this)
     }
 
     /** Push notifications + full-screen ("bandel") alarms at zero AI quota. */
@@ -381,7 +371,6 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
 
     /** 对话记录:整个进程一份,任务服务、聊天界面、结果卡片的按钮共用。 */
     val conversations: ConversationStore by lazy {
-        com.wangzan101.mika.core.learn.memory.MemoryProfileScope.bind { focusProfiles.activeId.value }
         ConversationStore(this).apply { bindActiveFocusProvider { focusProfiles.activeId.value } }
     }
 
@@ -404,11 +393,6 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
     /** 项目定义:整个进程一份。 */
     val projects: ProjectStore by lazy { ProjectStore(this) }
 
-    /** GitHub 登录(设置里的设备码流程):设置页和沙箱环境共用这一份,退出登录后令牌立刻不再下发。 */
-    val github: com.wangzan101.mika.settings.GitHubStore by lazy {
-        com.wangzan101.mika.settings.GitHubStore(java.io.File(filesDir, "settings"))
-    }
-
     /** 项目级环境变量(加密):项目工作区里跑的命令都带上。 */
     val projectEnv: ProjectEnvStore by lazy {
         ProjectEnvStore(
@@ -417,15 +401,9 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
         )
     }
 
-    /**
-     * 沙箱工作区 [wire] 自带的环境变量:项目工作区给项目的,对话自己的工作区没有;
-     * 登录了 GitHub 时再给沙箱里的 git / curl 用的令牌(GH_TOKEN 和 GITHUB_TOKEN),项目自己配了同名的以项目的为准。
-     */
-    fun workspaceEnv(wire: String): Map<String, String> {
-        val project = (WorkspaceKey.parse(wire) as? WorkspaceKey.Project)?.let { projectEnv.get(it.id) }.orEmpty()
-        val token = github.account?.token ?: return project
-        return mapOf("GH_TOKEN" to token, "GITHUB_TOKEN" to token) + project
-    }
+    /** 沙箱工作区 [wire] 自带的环境变量:项目工作区给项目的,对话自己的工作区没有。 */
+    fun workspaceEnv(wire: String): Map<String, String> =
+        (WorkspaceKey.parse(wire) as? WorkspaceKey.Project)?.let { projectEnv.get(it.id) }.orEmpty()
 
     /** 对话编号到工作区的解析器(不依赖 [chat] 避免循环 lazy)。 */
     val workspaceResolver: WorkspaceResolver by lazy { WorkspaceResolver(conversations, projects) }
@@ -727,7 +705,6 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
             playVideo = { id, path -> playWorkspaceVideo(id, path) },
             videoPosterLoader = { id, path -> videoPoster(id, path) },
             activities = taskState.activities,
-            thoughts = taskState.thoughts,
             steers = taskState.steers,
             summarizing = taskState.summarizing,
             importAttachments = { id, uris ->
@@ -769,12 +746,6 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
                 .stateIn(scope, SharingStarted.Eagerly, voiceSettings.state.value.let { it.enabled && it.autoRead }),
             voicePlayback = voicePlayer.state,
             speakText = { text -> speak(text) },
-            openCodeEngineActive = { id ->
-                val per = runCatching { conversations.runEngine(id) }.getOrNull()
-                val eng = if (per != null) com.wangzan101.mika.settings.ExecutionEngine.parse(per)
-                else FeatureFlags.get(this).executionEngine()
-                eng == com.wangzan101.mika.settings.ExecutionEngine.OpenCode
-            },
             stopVoice = { voicePlayer.stop() },
             voiceFailed = voicePlayer::fail,
             projectStore = projects,

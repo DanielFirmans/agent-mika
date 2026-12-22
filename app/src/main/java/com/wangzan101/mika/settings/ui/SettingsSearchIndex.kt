@@ -37,7 +37,6 @@ internal object SettingsSearchIndex {
     val entries: List<SettingsSearchEntry> = listOf(
         SettingsSearchEntry("models", SettingsDestination.Models, MODEL),
         SettingsSearchEntry("local_ai", SettingsDestination.LocalAi, R.string.local_ai_title, listOf(MODEL)),
-        SettingsSearchEntry("opencode", SettingsDestination.OpenCode, R.string.opencode_title, listOf(MODEL)),
         modelRoute("usage", SettingsModelRoute.Usage, R.string.usage_title),
         modelRoute("voice_stt", SettingsModelRoute.Speech, R.string.voice_hub_stt, listOf(MODEL, R.string.voice_hub_group)),
         modelRoute("voice_input_mode", SettingsModelRoute.Speech, R.string.voice_input_mode_title, listOf(MODEL, R.string.voice_hub_group)),

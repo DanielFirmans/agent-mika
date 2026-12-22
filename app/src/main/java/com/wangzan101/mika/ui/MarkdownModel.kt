@@ -73,14 +73,8 @@ object MarkdownModel {
         val strongColor: Color = Color.Unspecified,
     ) {
         companion object {
-            fun of(
-                c: MikaColors,
-                strong: FontWeight = FontWeight.SemiBold,
-                strongColor: Color = Color.Unspecified,
-                codeFill: Color = c.fill,
-                codeInk: Color = Color.Unspecified,
-            ) = Styles(
-                code = SpanStyle(fontFamily = FontFamily.Monospace, background = codeFill, color = codeInk),
+            fun of(c: MikaColors, strong: FontWeight = FontWeight.SemiBold, strongColor: Color = Color.Unspecified, codeFill: Color = c.fill) = Styles(
+                code = SpanStyle(fontFamily = FontFamily.Monospace, background = codeFill),
                 link = TextLinkStyles(SpanStyle(color = c.accent)),
                 strong = strong,
                 strongColor = strongColor,

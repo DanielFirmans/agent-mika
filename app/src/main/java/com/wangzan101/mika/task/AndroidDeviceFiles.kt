@@ -26,15 +26,12 @@ internal class AndroidDeviceFiles(
     private val hub: HelperHub,
     private val directoryStore: DeviceDirectoryStore,
     private val copies: DeviceWorkspaceImports,
-    /** 已授「所有文件访问权限」时直接读共享存储,不再依赖手机助手和按路径的授权。 */
-    private val allFiles: () -> Boolean = { false },
 ) : DeviceFilesPort {
     constructor(hub: HelperHub, dirs: SandboxDirs, sandbox: AndroidSandbox, directoryStore: DeviceDirectoryStore,
         imports: DeviceImportStore, resolveWorkspace: (String) -> WorkspaceKey = WorkspaceKey::parse,
         conversationIdFor: (String) -> String = { it },
         limits: () -> AttachmentLimits = { AttachmentLimits.DEFAULT },
-        allFiles: () -> Boolean = { false },
-    ) : this(hub, directoryStore, DeviceWorkspaceImports(dirs, sandbox::freeBytes, imports, resolveWorkspace, conversationIdFor, limits), allFiles)
+    ) : this(hub, directoryStore, DeviceWorkspaceImports(dirs, sandbox::freeBytes, imports, resolveWorkspace, conversationIdFor, limits))
 
     private fun hint(directory: DeviceDirectory): DeviceDirectoryHint {
         val status = try { hub.listFiles(directory.path, null, 1).getString("status") ?: "helper_error" }
@@ -55,14 +52,10 @@ internal class AndroidDeviceFiles(
 
     override suspend fun list(path: String?, cursor: String?, limit: Int): DeviceFilePage = withContext(Dispatchers.IO) {
         if (path == null) {
-            if (allFiles()) {
-                return@withContext DeviceFilePage(localRoots())
-            }
             val allowed = directoryStore.authorizationSnapshot().directories.map { it.path }.toSet()
             return@withContext DeviceFilePage(directoryStore.directories().filter { it.path in allowed }
                 .map { DeviceFileEntry(it.name, it.path, true) })
         }
-        if (useLocal()) return@withContext localPage(path, cursor, limit)
         val response = callHelper { hub.listFiles(path, cursor, limit.coerceIn(1, 128)) }
         requireOk(response)
         val names = response.getStringArrayList("names") ?: arrayListOf()
@@ -82,10 +75,7 @@ internal class AndroidDeviceFiles(
     }
 
     override suspend fun search(query: DeviceFileSearchQuery): DeviceFileSearchResult = withContext(Dispatchers.IO) {
-        if (useLocal()) return@withContext localSearch(query)
-        val after = query.modifiedAfter
-        val before = query.modifiedBefore
-        val response = callHelper { hub.searchFiles(query.path, query.name, query.extension, after ?: -1, before ?: -1, query.maxDepth, query.maxEntries, query.timeoutMs) }
+        val response = callHelper { hub.searchFiles(query.path, query.name, query.extension, query.modifiedAfter ?: -1, query.modifiedBefore ?: -1, query.maxDepth, query.maxEntries, query.timeoutMs) }
         requireOk(response)
         val paths = response.getStringArrayList("paths") ?: throw failure("helper_error", "Invalid search response from phone helper.")
         val types = response.getIntArray("types")?.takeIf { it.size == paths.size }
@@ -106,78 +96,13 @@ internal class AndroidDeviceFiles(
     }
 
     override suspend fun importFile(path: String, workspace: String): DeviceFileImport =
-        if (useLocal()) {
-            if (!com.wangzan101.mika.files.ExternalStorage.contains(path)) throw failure("device_access_denied", "Path is outside shared storage.")
-            val file = File(path)
-            if (!file.isFile || !file.canRead()) throw failure("not_found", "File is not readable.")
-            copies.fromLocal(path, workspace) { java.io.FileInputStream(file) }
-        } else copies.fromHelper(path, workspace) {
+        copies.fromHelper(path, workspace) {
             val response = callHelper { hub.openFile(path) }
             requireOk(response)
             @Suppress("DEPRECATION")
             response.getParcelable<ParcelFileDescriptor>("fd")
                 ?: throw failure("helper_error", "Phone helper did not return a file.")
         }
-
-    private fun useLocal(): Boolean = allFiles()
-
-    private fun localRoots(): List<DeviceFileEntry> =
-        com.wangzan101.mika.files.ExternalStorage.root()?.let { listOf(DeviceFileEntry("Internal storage", it.path, true)) } ?: emptyList()
-
-    private fun localPage(path: String, cursor: String?, limit: Int): DeviceFilePage {
-        if (!com.wangzan101.mika.files.ExternalStorage.contains(path)) throw failure("device_access_denied", "Path is outside shared storage.")
-        val dir = File(path)
-        if (!dir.isDirectory) throw failure("not_found", "Not a directory.")
-        val children = dir.listFiles() ?: throw failure("device_access_denied", "Could not read directory.")
-        val sorted = children.sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() }))
-        val max = limit.coerceIn(1, 128)
-        val start = cursor?.toIntOrNull()?.coerceAtLeast(0) ?: 0
-        val slice = sorted.drop(start).take(max)
-        val entries = slice.map { e ->
-            DeviceFileEntry(e.name, e.path, e.isDirectory, e.length().takeIf { !e.isDirectory }, e.lastModified().takeIf { it > 0 })
-        }
-        val next = (start + slice.size).takeIf { it < sorted.size }?.toString()
-        return DeviceFilePage(entries, next)
-    }
-
-    private fun localSearch(q: DeviceFileSearchQuery): DeviceFileSearchResult {
-        if (!com.wangzan101.mika.files.ExternalStorage.contains(q.path)) throw failure("device_access_denied", "Path is outside shared storage.")
-        val deadline = System.currentTimeMillis() + q.timeoutMs
-        val out = ArrayList<DeviceFileEntry>()
-        var visited = 0
-        var truncated = false
-        var reason: String? = null
-        val ext = q.extension?.trim()?.trimStart('.')?.lowercase()?.takeIf { it.isNotEmpty() }
-        val needle = q.name?.takeIf { it.isNotBlank() }
-        fun matches(name: String): Boolean {
-            if (needle != null && !name.contains(needle, ignoreCase = true)) return false
-            if (ext != null && !name.lowercase().endsWith(".$ext")) return false
-            return true
-        }
-        fun walk(f: File, depth: Int) {
-            if (truncated) return
-            if (System.currentTimeMillis() > deadline) { truncated = true; reason = "timeout"; return }
-            val kids = f.listFiles() ?: return
-            for (k in kids) {
-                if (truncated) return
-                visited++
-                if (visited > q.maxEntries) { truncated = true; reason = "max_entries"; return }
-                val mod = k.lastModified()
-                val after = q.modifiedAfter
-                val before = q.modifiedBefore
-                val timeOk = (after == null || mod >= after) && (before == null || mod <= before)
-                if ((!k.isDirectory || q.includeDirectories) && timeOk && matches(k.name)) {
-                    out.add(DeviceFileEntry(k.name, k.path, k.isDirectory, k.length().takeIf { !k.isDirectory }, mod.takeIf { it > 0 }))
-                }
-                if (k.isDirectory && depth < q.maxDepth) walk(k, depth + 1)
-            }
-        }
-        // Follow symlinks only when the resolved target stays inside shared storage.
-        val start = File(q.path).let { if (com.wangzan101.mika.files.ExternalStorage.contains(it.path)) it else null }
-            ?: throw failure("not_found", "Directory not found.")
-        if (start.isDirectory) walk(start, 0)
-        return DeviceFileSearchResult(out, visited, truncated, reason)
-    }
 
     companion object {
         /** Remove any leftover staging directory left by builds that used staged hard links. */

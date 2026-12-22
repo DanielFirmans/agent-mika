@@ -159,7 +159,6 @@ internal suspend fun AgentLoop.finalTurn(
             reply.usage?.inputTokens, reply.usage?.outputTokens, reply.usage?.cachedInputTokens, latencyMs, retryWaitMs = retryWaitMs,
             model = used.name, role = if (caller.recordRoles) caller.roleOf(used) else null,
             group = caller.groupOf(used), repliedAtMs = repliedAtMs,
-            thinking = thinkingText(reply.parts),
         ))
         // 收尾模型也可能正在生成时收到插话。最多重答两次，其余交给下一任务。
         if (attempt < 2 && inbox?.hasSteers() == true) {

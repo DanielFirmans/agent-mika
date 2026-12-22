@@ -2,7 +2,6 @@ package com.wangzan101.mika.core.action
 
 import com.wangzan101.mika.core.run.record.Redactor
 import com.wangzan101.mika.core.run.record.RunEvent
-import com.wangzan101.mika.core.screen.observation.Untrusted
 import com.wangzan101.mika.core.tool.Risk
 import com.wangzan101.mika.core.tool.ToolDispatcher
 import com.wangzan101.mika.core.tool.ToolExecution
@@ -19,26 +18,6 @@ internal object ActivityRecord {
     )
     // 元素编号(ref)只对模型有意义,不当作给人看的对象
     private val targetKeys = listOf("package", "url", "path", "query")
-
-    /** 终端命令(run_command / root_run_command / phone_system_command)的命令原文;别的工具为 null。 */
-    private fun commandOf(verb: Verb?, tool: String, args: JsonObject): String? =
-        if (verb != Verb.RunCommand && verb != Verb.RootCommand && tool != "phone_system_command") null else
-            (args["command"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotEmpty)
-                ?.let { RunEvent.clip(Redactor.text(it)) }
-
-    /** 终端命令的输出摘要(沙箱命令的 output,root/system 命令的 stdout/stderr/message);没输出或还在后台跑时为 null。 */
-    private fun outputOf(verb: Verb?, tool: String, content: JsonObject): String? {
-        fun field(name: String) = (content[name] as? JsonPrimitive)?.contentOrNull?.trim()
-            ?.removePrefix(Untrusted.OPEN)?.removeSuffix(Untrusted.CLOSE)?.trim()?.takeIf(String::isNotEmpty)
-        val text = when {
-            verb == Verb.RunCommand -> field("output")
-            verb == Verb.RootCommand || tool == "phone_system_command" ->
-                listOfNotNull(field("stdout"), field("stderr"), field("output"), field("message"))
-                    .distinct().joinToString("\n").trim().takeIf(String::isNotEmpty)
-            else -> null
-        } ?: return null
-        return RunEvent.clip(Redactor.text(text))
-    }
 
     fun of(
         tools: ToolDispatcher, tool: String, args: JsonObject, exec: ToolExecution,
@@ -64,8 +43,6 @@ internal object ActivityRecord {
             exec.observations.lastOrNull { !it.title.isNullOrBlank() }?.title?.let { RunEvent.clip(Redactor.text(it)) },
             failed, outward,
             mcpConnector = (exec.record["mcpConnector"] as? JsonPrimitive)?.contentOrNull?.let { RunEvent.clip(Redactor.text(it)) },
-            command = commandOf(verb, tool, args),
-            output = outputOf(verb, tool, content),
         )
     }
 }

@@ -59,8 +59,6 @@ data class Turn(
     val edited: Boolean = false,
     /** 这句话改前的各个版本(从旧到新,有上限);原地编辑和编辑后重发都留着。 */
     val editHistory: List<String> = emptyList(),
-    /** 这一轮模型随回复给出的思考块(Thinking),按到手先后;没有或旧记录为空。只给聊天页的思考块看,不进给模型的上文。 */
-    val thoughts: List<String> = emptyList(),
 )
 
 object Conversation {

@@ -22,7 +22,6 @@ internal sealed interface SettingsDestination {
     data object Quit : SettingsDestination
     data object About : SettingsDestination
     data object LocalAi : SettingsDestination
-    data object OpenCode : SettingsDestination
     data object Obsidian : SettingsDestination
     data object Downloads : SettingsDestination
 }

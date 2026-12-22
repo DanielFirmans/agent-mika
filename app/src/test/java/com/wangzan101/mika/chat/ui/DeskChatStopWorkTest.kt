@@ -162,7 +162,7 @@ class DeskChatStopWorkTest {
             desk = { entry(it).first },
             executor = { id, words ->
                 val (desk, ledger) = entry(id)
-                DeskToolExecutor(port, ledger, words, { 0L }, id, onDispatched = { desk.track(it.taskId, it.title) })
+                DeskToolExecutor(port, ledger, words, { 0L }, id) { desk.track(it.taskId, it.title) }
             },
             brain = { _, _ -> brains() },
             title = title,

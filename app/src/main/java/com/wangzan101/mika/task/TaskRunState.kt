@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * 一个任务的界面可见状态：15 个 [Mirrored] 状态流 + 发布锁 + 结束标志。
+ * 一个任务的界面可见状态：14 个 [Mirrored] 状态流 + 发布锁 + 结束标志。
  * 原 TaskRun 里的状态机整体搬到这里；[shownRef] 替代原 `service.taskState.shownRun === this@TaskRun` 的判断。
  * 字段用 [internal] 暴露给同模块的 TaskRun 及其拆出的子对象直接读写（这是纯移动，不引入新的封装）。
  */
@@ -57,8 +57,6 @@ internal class TaskRunState(
     internal val _activities = Mirrored<List<RunEvent.Activity>>(emptyList(), service.taskState._activities)
     /** 活动只追加;发布的是前 n 条的只读视图,每来一条不复制已有的。 */
     internal val activityLog = ArrayList<RunEvent.Activity>()
-    /** 模型随回复给出的思考块(Thinking);只追加,聊天页显示成可展开的思考块。 */
-    internal val _thoughts = Mirrored<List<String>>(emptyList(), service.taskState._thoughts)
     internal val _steers = Mirrored<List<SteerNote>>(emptyList(), service.taskState._steers)
     internal val _displayId = Mirrored(-1, env.agentDisplayId)
     /** 小窗直接操作的口子:屏建好才有,释放时清空。 */
@@ -87,8 +85,6 @@ internal class TaskRunState(
     val phoneFrames: StateFlow<Bitmap?> = _phoneFrames.asStateFlow()
     /** 本任务到此刻的活动(实际做过的事);悬浮胶囊的卡片按任务取,不只看显示中的那个。 */
     val activities: StateFlow<List<RunEvent.Activity>> = _activities.flow
-    /** 本任务到此刻模型给出的思考块(Thinking);按任务取,不只看显示中的那个。 */
-    val thoughts: StateFlow<List<String>> = _thoughts.flow
     /** 本任务的虚拟屏编号;屏到用到系统命令、事件工具或第一次打开 App 时才建,之前和释放之后为 -1。 */
     val displayId: StateFlow<Int> = _displayId.flow
     val pipInput: StateFlow<PipInput?> = _pipInput.flow
@@ -98,7 +94,7 @@ internal class TaskRunState(
     val steers: StateFlow<List<SteerNote>> = _steers.flow
 
     /** 带对话编号的那份先写:收不带编号的状态时读到的编号就已经是这个任务的。 */
-    private val mirrored = listOf(_runId, _sharedFiles, _audios, _photos, _videos, _miniapps, _tagged, _state, _takeoverStage, _frames, _displayId, _pipInput, _pipSoundOn, _appShown, _webOpen, _activities, _thoughts, _steers)
+    private val mirrored = listOf(_runId, _sharedFiles, _audios, _photos, _videos, _miniapps, _tagged, _state, _takeoverStage, _frames, _displayId, _pipInput, _pipSoundOn, _appShown, _webOpen, _activities, _steers)
 
     /** 发布与收尾互斥;[ended] 之后不再写状态,迟到的发布不能盖掉终态或重新拿锁。 */
     internal val publishLock = Any()

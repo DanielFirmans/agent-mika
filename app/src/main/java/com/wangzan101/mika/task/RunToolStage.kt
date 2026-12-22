@@ -13,7 +13,6 @@ import com.wangzan101.mika.cap.sandbox.SandboxDirs
 import com.wangzan101.mika.cap.phone.setup.RootShell
 import com.wangzan101.mika.cap.root.RootCommands
 import com.wangzan101.mika.MikaApp
-import com.wangzan101.mika.files.ExternalStorage
 import com.wangzan101.mika.core.agent.AgentLoop
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.agent.TaskState
@@ -199,9 +198,8 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         // 同项目对话共用 p:<projectId>,其余按对话隔离
         sandbox = sandbox, workspace = { workspaceKey.wire },
         sandboxBudgetMs = sandboxBudgetMs,
-        deviceFiles = if (deviceImports != null && (FeatureFlags.get(service).deviceFiles() || ExternalStorage.isGranted(service))) {
-            AndroidDeviceFiles(phoneServices.hub, com.wangzan101.mika.settings.DeviceDirectoryStore.get(service), deviceImports,
-                allFiles = { ExternalStorage.isGranted(service) })
+        deviceFiles = if (deviceImports != null && FeatureFlags.get(service).deviceFiles()) {
+            AndroidDeviceFiles(phoneServices.hub, com.wangzan101.mika.settings.DeviceDirectoryStore.get(service), deviceImports)
         } else null,
         folderFileImporter = if (deviceImports != null && folders != null) {
             FolderFileImporter { path, workspace -> deviceImports.fromFolder(path, workspace, folders::openForImport) }

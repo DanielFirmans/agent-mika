@@ -21,7 +21,6 @@ object DeskTools {
     const val ANSWER = "answer_task"
     const val CANCEL = "cancel_task"
     const val READ_RESULT = "read_task_result"
-    const val SAVE_MEMORY = "save_memory"
     const val ASK_OWNER = "ask_owner"
 
     /** 用户定的原文,逐字使用。 */
@@ -41,7 +40,7 @@ object DeskTools {
         "a Linux environment (shell, curl, Python, Node), reads, converts and writes files, and writes, runs and tests code."
 
     fun specs(set: DeskToolSet): List<JsonObject> = when (set) {
-        DeskToolSet.User -> listOf(dispatch(), add(), answer(), cancel(), readResult(), saveMemory())
+        DeskToolSet.User -> listOf(dispatch(), add(), answer(), cancel(), readResult())
         DeskToolSet.Phone -> listOf(askOwner())
     }
 
@@ -94,15 +93,6 @@ object DeskTools {
     ) {
         string("task_id", "The task id of the finished task.")
         string("offset", "Where to start reading, as a number of characters from the start; 0 or empty reads from the beginning.")
-    }
-
-    private fun saveMemory() = tool(
-        SAVE_MEMORY,
-        "Save a lasting fact or preference about the user immediately (max 200 chars). Use this directly instead of starting separate work just to remember something.",
-        required = listOf("content"),
-    ) {
-        string("content", "Concise fact or preference to remember (max 200 chars).")
-        string("kind", "Optional: fact, preference, or procedure. Defaults to fact.")
     }
 
     private fun askOwner() = tool(

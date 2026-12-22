@@ -139,30 +139,6 @@ fun LanguageScreen(language: AppLanguage, onLanguage: (AppLanguage) -> Unit, onB
                 }
             }
         }
-        // cl0udly-style inline code highlight color picker
-        val codeColor by remember(flags) { flags.codeHighlightColorChanges() }.collectAsState(flags.codeHighlightColor())
-        val codePresets = listOf(
-            "accent" to ("Follow accent" to MikaTheme.colors.accent),
-            "blue" to ("Blue" to androidx.compose.ui.graphics.Color(0xFF5DA9FF)),
-            "violet" to ("Violet" to androidx.compose.ui.graphics.Color(0xFFA78BFA)),
-            "green" to ("Green" to androidx.compose.ui.graphics.Color(0xFF4ADE80)),
-            "amber" to ("Amber" to androidx.compose.ui.graphics.Color(0xFFFBBF24)),
-            "rose" to ("Rose" to androidx.compose.ui.graphics.Color(0xFFFB7185)),
-            "slate" to ("Slate" to androidx.compose.ui.graphics.Color(0xFF94A3B8)),
-        )
-        GroupLabel("Code highlight")
-        GroupCard {
-            codePresets.forEachIndexed { idx, (key, pair) ->
-                RadioRow(
-                    pair.first,
-                    selected = codeColor == key,
-                    first = idx == 0,
-                    onClick = { flags.setCodeHighlightColor(key) },
-                ) {
-                    Box(Modifier.size(18.dp).background(pair.second, CircleShape))
-                }
-            }
-        }
         GroupLabel(stringResource(R.string.skin_group))
         GroupCard {
             Column(Modifier.fillMaxWidth().focusHighlightTarget(SettingsFocusKey.BACKGROUND_SKIN)) {

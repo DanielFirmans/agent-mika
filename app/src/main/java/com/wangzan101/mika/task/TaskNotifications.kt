@@ -78,12 +78,6 @@ internal fun TaskService.progressNotification(run: TaskRun, state: TaskState): N
         else describe(state) { ConfirmationNotifier.appLabel(this, it) }.second
     val warning = run.muteFailedFor?.let { "\n" + tr(R.string.task_may_make_sound) }.orEmpty() +
         (if (state is TaskState.WaitingTakeover && !takeoverFirst(run)) "\n$TAKEOVER_QUEUED" else "")
-    // 锁屏上只露「Mika」和一句在跑:任务标题、当前步骤都算隐私,不落到锁屏
-    val pub = Notification.Builder(this, CHANNEL_PROGRESS)
-        .setSmallIcon(R.drawable.ic_notification)
-        .setContentTitle("Mika")
-        .setContentText(tr(R.string.task_running))
-        .build()
     val b = Notification.Builder(this, CHANNEL_PROGRESS)
         .setSmallIcon(R.drawable.ic_notification)
         .setContentTitle(tr(R.string.task_notif_title, ScreenCopy.plain(run.shownGoal)))
@@ -91,14 +85,9 @@ internal fun TaskService.progressNotification(run: TaskRun, state: TaskState): N
         .setStyle(Notification.BigTextStyle().bigText(text + warning))
         .setOngoing(true)
         .setOnlyAlertOnce(true)
-        .setCategory(Notification.CATEGORY_PROGRESS)
-        .setVisibility(Notification.VISIBILITY_PRIVATE)
-        .setPublicVersion(pub)
         // 等手机座位时点通知去占着手机的那个对话;状态一变通知重建,拿到座位后回到自己的对话。按钮仍作用于这件任务
         .setContentIntent(openApp(state.jumpTarget(run.conversationId)))
     if (Build.VERSION.SDK_INT >= 36 && chip != null) {
-        // 安卓 16 的实时更新:状态栏胶囊和通知栏顶部的位置,进度条是不定长的
-        b.setStyle(Notification.ProgressStyle().setProgressIndeterminate(true))
         b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         b.setShortCriticalText(chip)
         // The public EXTRA_REQUEST_PROMOTED_ONGOING constant is exposed by SDK 36.1.
@@ -129,7 +118,6 @@ internal fun TaskService.preparingNotification(): Notification = Notification.Bu
     .setContentText(PREPARING)
     .setOngoing(true)
     .setOnlyAlertOnce(true)
-    .setCategory(Notification.CATEGORY_PROGRESS)
     .setContentIntent(openApp())
     .build()
 

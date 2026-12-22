@@ -47,7 +47,6 @@ import com.wangzan101.mika.i18n.trPlural
 import com.wangzan101.mika.record.RunStore
 import com.wangzan101.mika.settings.AccessibilityState
 import com.wangzan101.mika.settings.FeatureFlags
-import com.wangzan101.mika.settings.ui.GitHubSignInRow
 import com.wangzan101.mika.settings.NetProxyStore
 import com.wangzan101.mika.settings.Prerequisites
 import com.wangzan101.mika.settings.Problem
@@ -157,11 +156,8 @@ fun SettingsScreen(
     /** 模型下的子页(用量、语音输入、朗读、通话方式、语音服务、图片/视频模型),由 Activity 路由打开。 */
     onOpenModelRoute: ((SettingsModelRoute) -> Unit)? = null,
     onOpenLocalAi: () -> Unit = {},
-    onOpenOpenCode: () -> Unit = {},
     onOpenObsidian: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
-    onOpenChess: () -> Unit = {},
-    onOpenPong: () -> Unit = {},
 ) {
     val configs by store.configs.collectAsState()
     val roles by store.roles.collectAsState()
@@ -327,7 +323,6 @@ fun SettingsScreen(
             SettingsDestination.Quit -> confirmingQuit = true
             SettingsDestination.About -> onOpenAbout()
             SettingsDestination.LocalAi -> onOpenLocalAi()
-            SettingsDestination.OpenCode -> onOpenOpenCode()
             SettingsDestination.Obsidian -> onOpenObsidian()
             SettingsDestination.Downloads -> onOpenDownloads()
         }
@@ -365,11 +360,8 @@ fun SettingsScreen(
             biometricLock = biometricLock,
             onBiometricLock = { flags.setBiometricLock(it); biometricLock = it },
             onOpenLocalAi = onOpenLocalAi,
-            onOpenOpenCode = onOpenOpenCode,
             onOpenObsidian = onOpenObsidian,
             onOpenDownloads = onOpenDownloads,
-            onOpenChess = onOpenChess,
-            onOpenPong = onOpenPong,
             autoArchiveDays = autoArchiveDays,
             onOpenAutoArchive = { editingAutoArchive = true },
             onOpenMemory = onOpenMemory,
@@ -655,11 +647,8 @@ internal fun SettingsContent(
     biometricLock: Boolean = false,
     onBiometricLock: ((Boolean) -> Unit)? = null,
     onOpenLocalAi: () -> Unit = {},
-    onOpenOpenCode: () -> Unit = {},
     onOpenObsidian: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
-    onOpenChess: () -> Unit = {},
-    onOpenPong: () -> Unit = {},
     /** 自动归档:多久没有新消息的对话自动归档;0 表示关闭。 */
     autoArchiveDays: Int = 0,
     onOpenAutoArchive: () -> Unit = {},
@@ -693,17 +682,11 @@ internal fun SettingsContent(
             ListRow(MikaIcons.Download, stringResource(R.string.local_ai_title), stringResource(R.string.local_ai_subtitle), onClick = onOpenLocalAi) {
                 RowChevron()
             }
-            ListRow(MikaIcons.Terminal, stringResource(R.string.opencode_title), stringResource(R.string.opencode_subtitle), onClick = onOpenOpenCode) {
-                RowChevron()
-            }
         }
 
-        val ghContext = LocalContext.current
-        val githubStore = remember(ghContext) { (ghContext.applicationContext as com.wangzan101.mika.MikaApp).github }
         GroupLabel(stringResource(R.string.settings_capabilities))
         GroupCard {
-            com.wangzan101.mika.settings.ui.GitHubSignInRow(store = githubStore, first = true)
-            ListRow(MikaIcons.Phone, stringResource(R.string.settings_phone_ops), onClick = onOpenPhoneOps) {
+            ListRow(MikaIcons.Phone, stringResource(R.string.settings_phone_ops), first = true, onClick = onOpenPhoneOps) {
                 PhoneOpsPill(status)
                 RowChevron()
             }
@@ -719,8 +702,6 @@ internal fun SettingsContent(
             ListRow(MikaIcons.Apps, stringResource(R.string.miniapp_flag_title), onClick = onOpenMiniApps) { RowChevron() }
             // 小应用目录的仓库（设计稿 §12.3），默认空
             com.wangzan101.mika.miniapp.ui.MiniAppRepoRow()
-            ListRow(MikaIcons.Gamepad, stringResource(R.string.settings_chess), stringResource(R.string.settings_chess_sub), onClick = onOpenChess) { RowChevron() }
-            ListRow(MikaIcons.Gamepad, stringResource(R.string.settings_pong), stringResource(R.string.settings_pong_sub), onClick = onOpenPong) { RowChevron() }
         }
 
         GroupLabel(stringResource(R.string.settings_preferences))
@@ -763,9 +744,8 @@ internal fun SettingsContent(
 
         GroupLabel(stringResource(R.string.settings_data))
         GroupCard {
-            com.wangzan101.mika.files.ui.ExternalStorageRow(first = true)
             onOpenMemory?.let {
-                ListRow(MikaIcons.Heart, stringResource(R.string.memory_and_skills), first = false, onClick = it) { RowChevron() }
+                ListRow(MikaIcons.Heart, stringResource(R.string.memory_and_skills), first = true, onClick = it) { RowChevron() }
             }
             ListRow(MikaIcons.Book, stringResource(R.string.obsidian_title), stringResource(R.string.obsidian_settings_sub), first = onOpenMemory == null, onClick = onOpenObsidian) { RowChevron() }
             onOpenBackup?.let {

@@ -89,7 +89,6 @@ fun CapsuleScreen(
     val hideAtEdge by remember(flags) { flags.capsuleHideAtEdgeChanges() }.collectAsState(flags.capsuleHideAtEdge())
     val hideFullscreen by remember(flags) { flags.capsuleHideFullscreenChanges() }.collectAsState(flags.capsuleHideFullscreen())
     val menuStyle by remember(flags) { flags.capsuleMenuStyleChanges() }.collectAsState(flags.capsuleMenuStyle())
-    val showLabels by remember(flags) { flags.capsuleMenuLabelsChanges() }.collectAsState(flags.capsuleMenuLabels())
     val keepOpen by remember(flags) { flags.capsuleKeepOpenOnOutsideChanges() }.collectAsState(flags.capsuleKeepOpenOnOutside())
     val autoAttachScreen by remember(flags) { flags.assistantAutoAttachScreenChanges() }.collectAsState(flags.assistantAutoAttachScreen())
     var quickSettings by remember { mutableStateOf(CapsuleTileService.isAvailable(context)) }
@@ -125,14 +124,6 @@ fun CapsuleScreen(
                 subtitle = stringResource(R.string.capsule_menu_style_vertical_sub),
                 onClick = { flags.setCapsuleMenuStyle(CapsuleMenuStyle.Vertical) },
             )
-            ListRow(
-                MikaIcons.SelectText,
-                "Show button labels",
-                subtitle = "Turn off to show circular icons only in the floating menu",
-                onClick = { flags.setCapsuleMenuLabels(!showLabels) },
-            ) {
-                MikaSwitch(showLabels, flags::setCapsuleMenuLabels, Modifier.testTag("capsule-menu-labels"))
-            }
         }
         GroupLabel(CapsuleSettingsCopy.IDLE_OPACITY)
         GroupCard {
