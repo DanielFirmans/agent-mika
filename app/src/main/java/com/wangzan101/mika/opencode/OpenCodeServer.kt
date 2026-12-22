@@ -129,9 +129,13 @@ class OpenCodeServer(private val app: MikaApp, private val runtime: OpenCodeRunt
                 val syncCfgCmd = if (desiredConfig != null) {
                     "mkdir -p /root/.config/opencode && cp -f /workspaces/.mika-opencode-config.json /root/.config/opencode/opencode.json; "
                 } else ""
+                // Never use `pkill -f` here: it matches this very `/bin/sh -c` command line and kills itself (exit 0).
                 val cmd = syncCfgCmd +
-                    "pkill -f '[o]pencode serve.*--port $port' >/dev/null 2>&1 || true; " +
-                    "sleep 0.2; " +
+                    "if [ -f /workspaces/.opencode-serve.pid ]; then " +
+                    "old=\$(cat /workspaces/.opencode-serve.pid 2>/dev/null); " +
+                    "if [ -n \"\$old\" ] && [ \"\$old\" != \"\$\$\" ]; then kill \"\$old\" >/dev/null 2>&1 || true; sleep 0.2; fi; " +
+                    "fi; " +
+                    "echo \$\$ > /workspaces/.opencode-serve.pid; " +
                     "exec ${OpenCodeRuntime.GUEST_BIN} serve --hostname $HOST --port $port >/workspaces/.opencode-serve.log 2>&1"
                 val proc = sandbox.openProcess(
                     workspace = OpenCodeRuntime.SERVER_WORKSPACE,

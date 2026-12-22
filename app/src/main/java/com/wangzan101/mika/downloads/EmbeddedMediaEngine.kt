@@ -85,6 +85,79 @@ object EmbeddedMediaEngine {
         }
     }
 
+    data class MediaProgress(
+        val downloadedBytes: Long,
+        val totalBytes: Long,
+        val speedBytesPerSec: Long,
+        val etaSeconds: Long?,
+        val progressPct: Float,
+    )
+
+    private val YT_PCT_RX = Regex("""(\d+(?:\.\d+)?)%""")
+    private val YT_TOTAL_RX = Regex("""of\s+~?\s*([\d.]+)\s*(GiB|MiB|KiB|GB|MB|KB|B)""", RegexOption.IGNORE_CASE)
+    private val YT_SPEED_RX = Regex("""at\s+([\d.]+)\s*(GiB|MiB|KiB|GB|MB|KB|B)/s""", RegexOption.IGNORE_CASE)
+    private val YT_ETA_RX = Regex("""ETA\s+(\d+):(\d+)(?::(\d+))?""", RegexOption.IGNORE_CASE)
+    private val ARIA_SIZE_RX = Regex("""([\d.]+)(GiB|MiB|KiB|GB|MB|KB|B)/([\d.]+)(GiB|MiB|KiB|GB|MB|KB|B)""", RegexOption.IGNORE_CASE)
+    private val ARIA_SPEED_RX = Regex("""DL:([\d.]+)(GiB|MiB|KiB|GB|MB|KB|B)""", RegexOption.IGNORE_CASE)
+    private val ARIA_ETA_RX = Regex("""ETA:(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?""", RegexOption.IGNORE_CASE)
+
+    internal fun parseByteUnit(value: Double, unit: String): Long = when (unit.lowercase(Locale.ROOT)) {
+        "gib" -> (value * 1024.0 * 1024.0 * 1024.0).toLong()
+        "gb" -> (value * 1_000_000_000.0).toLong()
+        "mib" -> (value * 1024.0 * 1024.0).toLong()
+        "mb" -> (value * 1_000_000.0).toLong()
+        "kib" -> (value * 1024.0).toLong()
+        "kb" -> (value * 1_000.0).toLong()
+        else -> value.toLong()
+    }.coerceAtLeast(0L)
+
+    internal fun parseYtDlpProgressLine(line: String, fallbackPct: Float, fallbackEtaSec: Long): MediaProgress {
+        val pct = YT_PCT_RX.find(line)?.groupValues?.get(1)?.toFloatOrNull() ?: fallbackPct.coerceAtLeast(0f)
+        val total = YT_TOTAL_RX.find(line)?.let { m ->
+            val v = m.groupValues[1].toDoubleOrNull() ?: return@let 0L
+            parseByteUnit(v, m.groupValues[2])
+        } ?: 0L
+        val speed = YT_SPEED_RX.find(line)?.let { m ->
+            val v = m.groupValues[1].toDoubleOrNull() ?: return@let 0L
+            parseByteUnit(v, m.groupValues[2])
+        } ?: 0L
+        val eta = YT_ETA_RX.find(line)?.let { m ->
+            val a = m.groupValues[1].toLongOrNull() ?: 0L
+            val b = m.groupValues[2].toLongOrNull() ?: 0L
+            val c = m.groupValues.getOrNull(3)?.takeIf { it.isNotEmpty() }?.toLongOrNull()
+            if (c != null) a * 3600L + b * 60L + c else a * 60L + b
+        } ?: fallbackEtaSec.takeIf { it >= 0L }
+        val dl = if (total > 0L) ((pct.coerceIn(0f, 100f) / 100.0) * total).toLong().coerceIn(0L, total) else 0L
+        return MediaProgress(
+            downloadedBytes = dl,
+            totalBytes = total,
+            speedBytesPerSec = speed,
+            etaSeconds = eta,
+            progressPct = pct.coerceIn(0f, 100f),
+        )
+    }
+
+    internal fun parseAriaProgressLine(line: String, fallbackPct: Float): MediaProgress {
+        val sizeMatch = ARIA_SIZE_RX.find(line)
+        val dl = sizeMatch?.let { m ->
+            m.groupValues[1].toDoubleOrNull()?.let { parseByteUnit(it, m.groupValues[2]) }
+        } ?: 0L
+        val total = sizeMatch?.let { m ->
+            m.groupValues[3].toDoubleOrNull()?.let { parseByteUnit(it, m.groupValues[4]) }
+        } ?: 0L
+        val speed = ARIA_SPEED_RX.find(line)?.let { m ->
+            m.groupValues[1].toDoubleOrNull()?.let { parseByteUnit(it, m.groupValues[2]) }
+        } ?: 0L
+        val eta = ARIA_ETA_RX.find(line)?.let { m ->
+            val h = m.groupValues.getOrNull(1)?.takeIf { it.isNotEmpty() }?.toLongOrNull() ?: 0L
+            val min = m.groupValues.getOrNull(2)?.takeIf { it.isNotEmpty() }?.toLongOrNull() ?: 0L
+            val s = m.groupValues.getOrNull(3)?.takeIf { it.isNotEmpty() }?.toLongOrNull() ?: 0L
+            val sum = h * 3600L + min * 60L + s
+            sum.takeIf { it > 0L }
+        }
+        return MediaProgress(dl, total, speed, eta, fallbackPct.coerceIn(0f, 100f))
+    }
+
     suspend fun downloadWithYoutubeDl(
         context: Context,
         rawUrl: String,
@@ -92,7 +165,7 @@ object EmbeddedMediaEngine {
         audioOnly: Boolean,
         processId: String,
         workDir: File,
-        onProgress: (downloadedBytesApprox: Long, progressPct: Float) -> Unit,
+        onProgress: (MediaProgress) -> Unit,
     ): File = withContext(Dispatchers.IO) {
         ensureInitialized(context)
         if (!workDir.exists()) workDir.mkdirs()
@@ -127,9 +200,35 @@ object EmbeddedMediaEngine {
             }
         }
 
-        YoutubeDL.getInstance().execute(req, processId) { progress, _, _ ->
-            if (progress >= 0f) {
-                onProgress((progress * 100_000f).toLong(), progress)
+        var lastSampleMs = System.currentTimeMillis()
+        var lastDiskBytes = 0L
+        var lastTotalBytes = 0L
+        var lastSpeed = 0L
+        YoutubeDL.getInstance().execute(req, processId) { progress, etaInSeconds, line ->
+            val parsed = parseYtDlpProgressLine(line.orEmpty(), progress, etaInSeconds)
+            val now = System.currentTimeMillis()
+            val dt = now - lastSampleMs
+            val diskBytes = workDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+            val total = if (parsed.totalBytes > 0L) parsed.totalBytes else lastTotalBytes
+            val downloaded = when {
+                parsed.downloadedBytes > 0L -> maxOf(parsed.downloadedBytes, diskBytes.coerceAtMost(if (total > 0L) total else Long.MAX_VALUE))
+                diskBytes > 0L -> diskBytes
+                else -> 0L
+            }
+            val speed = when {
+                parsed.speedBytesPerSec > 0L -> parsed.speedBytesPerSec
+                dt >= 500L && diskBytes > lastDiskBytes -> ((diskBytes - lastDiskBytes) * 1000L) / dt
+                else -> lastSpeed
+            }
+            if (dt >= 500L) {
+                lastSampleMs = now
+                lastDiskBytes = diskBytes
+            }
+            if (total > 0L) lastTotalBytes = total
+            if (speed > 0L) lastSpeed = speed
+            val eta = parsed.etaSeconds ?: DownloadTelemetryCalc.computeEtaSeconds(downloaded, total, speed)
+            if (progress >= 0f || downloaded > 0L || total > 0L || speed > 0L) {
+                onProgress(MediaProgress(downloaded, total, speed, eta, parsed.progressPct))
             }
         }
 
@@ -144,7 +243,7 @@ object EmbeddedMediaEngine {
         context: Context,
         rawUrl: String,
         workDir: File,
-        onProgress: (progressPct: Float) -> Unit,
+        onProgress: (MediaProgress) -> Unit,
     ): File = withContext(Dispatchers.IO) {
         ensureInitialized(context)
         if (!workDir.exists()) workDir.mkdirs()
@@ -178,9 +277,10 @@ object EmbeddedMediaEngine {
         val pctRx = Regex("""\((\d{1,3})%\)""")
         proc.inputStream.bufferedReader().useLines { lines ->
             lines.forEach { line ->
-                val m = pctRx.find(line)
-                val pct = m?.groupValues?.get(1)?.toFloatOrNull()
-                if (pct != null) onProgress(pct)
+                val pct = pctRx.find(line)?.groupValues?.get(1)?.toFloatOrNull()
+                if (pct != null || line.contains("DL:")) {
+                    onProgress(parseAriaProgressLine(line, pct ?: 0f))
+                }
             }
         }
         val code = proc.waitFor()

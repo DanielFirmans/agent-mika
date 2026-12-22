@@ -442,7 +442,8 @@ fun ChatScreen(
     val menuOpen = menu != null
     /** 空对话:只有问候和推荐卡片,左右不套消息列表那圈留白,由卡片自己和输入栏对齐。 */
     val slashFeedAll by SlashChatFeed.byConv.collectAsState()
-    val hasSlashCards = slashFeedAll[ui.conversationId ?: "__draft__"].orEmpty().isNotEmpty()
+    val convSlashCards = slashFeedAll[ui.conversationId ?: "__draft__"].orEmpty()
+    val hasSlashCards = convSlashCards.isNotEmpty()
     val emptyConversation = ui.exchanges.isEmpty() && ui.blocked == null && calls.isEmpty() && !hasSlashCards
     val baseSlashHost = LocalSlashHost.current
     val slashHost = remember(baseSlashHost, check) {
@@ -474,6 +475,8 @@ fun ChatScreen(
                         EmptyState(ui.conversationId, Modifier.fillParentMaxHeight(), reduceMotion = reduceMotion, fieldFocused = composerFocused, onPick = pickTask)
                     }
                 }
+                val slashStart = convSlashCards.filter { it.afterTurnIndex <= 0 }
+                if (slashStart.isNotEmpty()) item("slash-start") { SlashFeedCardsBlock(slashStart, ui.conversationId) }
                 ui.exchanges.forEachIndexed { i, ex ->
                     callMarkRows(calls.before(i), highlightKey, reduceMotion)
                     timeMarkAt(ui.exchanges, i, calls)?.let { at -> item(timeMarkKey(i)) { TimeMarkLine(at, timeMarkKey(i)) } }
@@ -493,10 +496,13 @@ fun ChatScreen(
                     )
                     // 「去设置」挂在发现手机没就绪的那一轮后面;配不上具体轮次时(下面)照旧挂在最后
                     if (setupRow == i) item("ps$i") { PhoneSetupLine(openPhoneSetup) }
+                    val slashAfter = convSlashCards.filter { it.afterTurnIndex == i + 1 }
+                    if (slashAfter.isNotEmpty()) item("slash-after-$i") { SlashFeedCardsBlock(slashAfter, ui.conversationId) }
                 }
                 callMarkRows(calls.tail, highlightKey, reduceMotion)
                 deskNeedRows(ui.deskTasks, highlightKey, reduceMotion, vm::answerDeskTask, vm::cancelDeskTask, vm)
-                if (hasSlashCards) item("slash-feed") { SlashFeedSection(ui.conversationId) }
+                val slashTail = convSlashCards.filter { it.afterTurnIndex > ui.exchanges.size }
+                if (slashTail.isNotEmpty()) item("slash-tail") { SlashFeedCardsBlock(slashTail, ui.conversationId) }
                 if (setupRow == -1) item("phone-setup") { PhoneSetupLine(openPhoneSetup) }
                 ui.blocked?.let { problems ->
                     item("blocked") {
@@ -767,12 +773,13 @@ fun ChatScreen(
             mode = ui.composer,
             hasHistory = ui.exchanges.isNotEmpty(),
             onSend = {
-                val raw = input.trim()
+                val raw = normalizeSlashInput(input)
                 if (raw.startsWith("/")) {
                     val host = slashHost
                     val cid = ui.conversationId
+                    val turnAnchor = ui.exchanges.size
                     scope.launch {
-                        when (val out = handleSlashCommand(context, raw, cid, assistantNickname, host, onNewChat = { vm.newConversation() })) {
+                        when (val out = handleSlashCommand(context, raw, cid, assistantNickname, host, onNewChat = { vm.newConversation() }, afterTurnIndex = turnAnchor)) {
                             SlashOutcome.NotSlash -> vm.submitComposer(check) { confirmEditSave = true }
                             SlashOutcome.Handled -> vm.input("")
                             is SlashOutcome.ForwardPrompt -> {

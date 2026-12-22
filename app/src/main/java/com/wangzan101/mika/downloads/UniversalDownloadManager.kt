@@ -131,12 +131,10 @@ class UniversalDownloadManager(private val app: MikaApp) {
 
                 if (EmbeddedMediaEngine.isMagnetOrTorrentOrFtp(seed.originalUrl)) {
                     store.updateItem(id) {
-                        it.copy(sourceKind = "Aria2/Torrent", status = DownloadStatus.Downloading, totalBytes = 100L, downloadedBytes = 0L)
+                        it.copy(sourceKind = "Aria2/Torrent", status = DownloadStatus.Downloading, totalBytes = 0L, downloadedBytes = 0L, speedBytesPerSec = 0L)
                     }
-                    val out = EmbeddedMediaEngine.downloadWithAria2(app, seed.originalUrl, workDir) { pct ->
-                        store.updateItem(id, persist = false) {
-                            it.copy(totalBytes = 100L, downloadedBytes = pct.toLong().coerceIn(0L, 100L))
-                        }
+                    val out = EmbeddedMediaEngine.downloadWithAria2(app, seed.originalUrl, workDir) { mp ->
+                        applyMediaProgress(id, mp, segments = 8)
                     }
                     val mime = if (out.extension.equals("zip", true)) "application/zip" else "application/octet-stream"
                     val cat = UniversalMediaExtractor.categoryOf(out.name, mime)
@@ -172,7 +170,7 @@ class UniversalDownloadManager(private val app: MikaApp) {
                 if (cfg.extractSocialVideo && EmbeddedMediaEngine.isMediaSiteUrl(seed.originalUrl)) {
                     val ytdlpResult = runCatching {
                         store.updateItem(id) {
-                            it.copy(sourceKind = "yt-dlp+FFmpeg", status = DownloadStatus.Downloading, totalBytes = 100L, downloadedBytes = 0L)
+                            it.copy(sourceKind = "yt-dlp+FFmpeg", status = DownloadStatus.Downloading, totalBytes = 0L, downloadedBytes = 0L, speedBytesPerSec = 0L)
                         }
                         val targetUrl = seed.originalUrl.trim().let { raw ->
                             val parsed = runCatching { okhttp3.HttpUrl.Companion.run { raw.toHttpUrlOrNull() } }.getOrNull()
@@ -187,10 +185,8 @@ class UniversalDownloadManager(private val app: MikaApp) {
                             audioOnly = audioOnly,
                             processId = id,
                             workDir = workDir,
-                        ) { _, pct ->
-                            store.updateItem(id, persist = false) {
-                                it.copy(totalBytes = 100L, downloadedBytes = pct.toLong().coerceIn(0L, 100L))
-                            }
+                        ) { mp ->
+                            applyMediaProgress(id, mp, segments = cfg.parallelSegments.coerceIn(1, 8))
                         }
                     }
                     ytdlpResult.getOrNull()?.let { out ->
@@ -280,6 +276,7 @@ class UniversalDownloadManager(private val app: MikaApp) {
                     }
                 }
 
+                val partLen = partFile.length()
                 val committed = DownloadDestination.commitFile(
                     context = app,
                     partFile = partFile,
@@ -290,7 +287,7 @@ class UniversalDownloadManager(private val app: MikaApp) {
                     subfolder = subfolder,
                 )
                 engine.deletePartFile(id)
-                val finalSize = resolved.totalBytes.takeIf { it > 0L } ?: partFile.length()
+                val finalSize = partLen.takeIf { it > 0L } ?: resolved.totalBytes.coerceAtLeast(0L)
                 store.updateItem(id) { cur ->
                     cur.copy(
                         status = DownloadStatus.Completed,
@@ -342,6 +339,61 @@ class UniversalDownloadManager(private val app: MikaApp) {
         val base = cfg.activeFolderLabel
         val sub = subfolder?.trim()?.trim('/', '\\')?.takeIf { it.isNotEmpty() }
         return if (sub != null) "$base/$sub" else base
+    }
+
+    private fun applyMediaProgress(id: String, mp: EmbeddedMediaEngine.MediaProgress, segments: Int) {
+        val segCount = segments.coerceAtLeast(1)
+        store.updateItem(id, persist = false) { cur ->
+            val nextTotal = if (mp.totalBytes > 0L) mp.totalBytes else cur.totalBytes
+            val nextDl = if (mp.downloadedBytes > 0L) mp.downloadedBytes else cur.downloadedBytes
+            val nextSpeed = if (mp.speedBytesPerSec > 0L) mp.speedBytesPerSec else cur.speedBytesPerSec
+            cur.copy(
+                downloadedBytes = nextDl,
+                totalBytes = nextTotal,
+                speedBytesPerSec = nextSpeed,
+                segments = segCount,
+            )
+        }
+        val curItem = store.current().items.firstOrNull { it.id == id }
+        val total = curItem?.totalBytes ?: mp.totalBytes
+        val dl = curItem?.downloadedBytes ?: mp.downloadedBytes
+        val speed = mp.speedBytesPerSec
+        val prev = _telemetry.value[id]
+        val history = DownloadTelemetryCalc.trimSpeedHistory(prev?.speedHistory.orEmpty(), speed)
+        val nonZero = history.filter { it > 0L }
+        val avg = if (nonZero.isNotEmpty()) nonZero.sum() / nonZero.size else 0L
+        val peak = maxOf(prev?.peakSpeedBytesPerSec ?: 0L, speed)
+        val eta = mp.etaSeconds ?: DownloadTelemetryCalc.computeEtaSeconds(dl, total, speed)
+        val frac = if (total > 0L) (dl.toFloat() / total.toFloat()).coerceIn(0f, 1f) else (mp.progressPct / 100f).coerceIn(0f, 1f)
+        val segList = (0 until segCount).map { idx ->
+            val segStart = if (total > 0L) (total * idx) / segCount else 0L
+            val segEnd = if (total > 0L) ((total * (idx + 1)) / segCount - 1L).coerceAtLeast(segStart) else 0L
+            val segSize = (segEnd - segStart + 1L).coerceAtLeast(1L)
+            val segDoneBytes = (frac * segSize).toLong().coerceIn(0L, segSize)
+            SegmentTelemetry(
+                index = idx + 1,
+                startByte = segStart,
+                endByte = segEnd,
+                downloadedBytes = segDoneBytes,
+                speedBytesPerSec = if (speed > 0L) speed / segCount else 0L,
+                active = frac < 1f,
+                done = frac >= 1f,
+            )
+        }
+        _telemetry.value = _telemetry.value + (
+            id to DownloadLiveTelemetry(
+                itemId = id,
+                resumable = false,
+                activeConnections = if (frac < 1f) segCount else 0,
+                totalConnections = segCount,
+                currentSpeedBytesPerSec = speed,
+                avgSpeedBytesPerSec = avg,
+                peakSpeedBytesPerSec = peak,
+                etaSeconds = eta,
+                segments = segList,
+                speedHistory = history,
+            )
+        )
     }
 
     private fun isUnmeteredWifi(): Boolean {

@@ -32,7 +32,7 @@ class DeskToolExecutor(
     private val clock: () -> Long,
     private val conversationId: String,
     private val onDispatched: (DeskTaskEntry) -> Unit = {},
-    private val saveMemory: (suspend (content: String, kind: String) -> Result<String>)? = null,
+    private val saveMemory: (suspend (content: String, kind: String, scope: String?) -> Result<String>)? = null,
 ) {
     /** 查重和登记要连着做,否则同一句话并发派两次会都派出去。 */
     private val dispatching = Mutex()
@@ -55,13 +55,15 @@ class DeskToolExecutor(
         val content = args.scalar("content")?.trim().orEmpty()
         if (content.isEmpty()) return status("empty_content")
         val kind = args.scalar("kind")?.trim().orEmpty().ifEmpty { "fact" }
-        val res = saver(content, kind)
+        val scope = args.scalar("scope")?.trim()?.lowercase()?.takeIf { it in setOf("global", "work", "private", "custom") }
+        val res = saver(content, kind, scope)
         return res.fold(
             onSuccess = { id ->
                 buildJsonObject {
                     put("status", "saved")
                     put("id", id)
                     put("content", content.take(200))
+                    if (scope != null) put("scope", scope)
                 }
             },
             onFailure = { err ->

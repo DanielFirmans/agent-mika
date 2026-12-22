@@ -118,6 +118,16 @@ private val IconUndo: ImageVector = ImageVector.Builder("undo", 24.dp, 24.dp, 24
     )
 }.build()
 
+private val IconRedo: ImageVector = ImageVector.Builder("redo", 24.dp, 24.dp, 24f, 24f).apply {
+    addPath(
+        addPathNodes("M15 14 l5 -5 l-5 -5 M20 9 H9.5 a5.5 5.5 0 0 0 0 11 H13"),
+        stroke = SolidColor(Color.Black),
+        strokeLineWidth = 1.8f,
+        strokeLineCap = StrokeCap.Round,
+        strokeJoin = StrokeJoin.Round,
+    )
+}.build()
+
 private val IconFlag: ImageVector = ImageVector.Builder("flag", 24.dp, 24.dp, 24f, 24f).apply {
     addPath(
         addPathNodes("M5 21 V4 h12 l-2.5 4.5 L17 13 H5"),
@@ -583,11 +593,10 @@ private fun MoveList(v: Int) {
 @Composable
 private fun Controls(onNew: () -> Unit, onHistory: () -> Unit) {
     ChessGame.version
-    val talk = ChessGame.talk
     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         ControlBtn(IconUndo, "Undo", enabled = ChessGame.moves.isNotEmpty(), modifier = Modifier.weight(1f)) { ChessGame.takeBack() }
+        ControlBtn(IconRedo, "Redo", enabled = ChessGame.canRedo, modifier = Modifier.weight(1f)) { ChessGame.redo() }
         ControlBtn(IconFlag, "Resign", enabled = !ChessGame.finished && ChessGame.moves.isNotEmpty(), modifier = Modifier.weight(1f)) { ChessGame.resign() }
-        ControlBtn(if (talk) MikaIcons.Message else IconChatOff, if (talk) "Talk on" else "Quiet", enabled = true, modifier = Modifier.weight(1f)) { ChessGame.talkOn(!talk) }
         ControlBtn(MikaIcons.Clock, "History", enabled = true, modifier = Modifier.weight(1f)) { onHistory() }
         ControlBtn(MikaIcons.Plus, "New game", enabled = true, primary = true, modifier = Modifier.weight(1f)) { onNew() }
     }

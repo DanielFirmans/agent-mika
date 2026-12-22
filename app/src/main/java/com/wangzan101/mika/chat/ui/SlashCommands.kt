@@ -53,6 +53,8 @@ import com.wangzan101.mika.obsidian.RemindKind
 import com.wangzan101.mika.obsidian.RemindStore
 import com.wangzan101.mika.settings.McpServerConfig
 import com.wangzan101.mika.ui.components.MikaDialog
+import com.wangzan101.mika.ui.components.MikaDropdownItem
+import com.wangzan101.mika.ui.components.MikaDropdownMenu
 import com.wangzan101.mika.ui.components.keepsKeyboard
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaTheme
@@ -83,7 +85,10 @@ data class SlashHostActions(
 val LocalSlashHost = staticCompositionLocalOf { SlashHostActions() }
 
 /** Inline agent-style confirmation & live progress cards produced by `/download`, `/memory`, `/reminded`, `/keep`. */
-sealed class SlashFeedCard(val cardId: String = UUID.randomUUID().toString().take(10)) {
+sealed class SlashFeedCard(
+    val cardId: String = UUID.randomUUID().toString().take(10),
+    var afterTurnIndex: Int = Int.MAX_VALUE,
+) {
     data class DownloadCard(val downloadId: String) : SlashFeedCard()
     data class MemoryAdded(val memoryId: String?, val scope: MemoryScope, val content: String) : SlashFeedCard()
     data class MemoryDeleted(val query: String, val removed: List<String>) : SlashFeedCard()
@@ -94,7 +99,8 @@ object SlashChatFeed {
     private val _byConv = MutableStateFlow<Map<String, List<SlashFeedCard>>>(emptyMap())
     val byConv: StateFlow<Map<String, List<SlashFeedCard>>> = _byConv.asStateFlow()
 
-    fun add(conversationId: String?, card: SlashFeedCard) {
+    fun add(conversationId: String?, card: SlashFeedCard, afterTurnIndex: Int = Int.MAX_VALUE) {
+        card.afterTurnIndex = afterTurnIndex
         val key = conversationId ?: "__draft__"
         val cur = _byConv.value
         val list = cur[key].orEmpty() + card
@@ -132,6 +138,47 @@ val SLASH_COMMANDS: List<SlashCommandSpec> = listOf(
     SlashCommandSpec("compact", "", "Summarize conversation to save tokens", immediate = true),
 )
 
+private fun isDownloadUrlToken(token: String): Boolean =
+    token.startsWith("http://", true) || token.startsWith("https://", true) || token.startsWith("magnet:", true)
+
+/**
+ * Normalizes both `/download [audio] [nama] <link>` and `<link> /download [audio] [nama]`
+ * into the canonical `/download ... <link>` command form.
+ */
+internal fun normalizeSlashInput(rawInput: String): String {
+    val trimmed = rawInput.trim()
+    if (trimmed.startsWith("/")) return trimmed
+    val tokens = trimmed.split(Regex("\\s+")).filter { it.isNotBlank() }
+    val dlIdx = tokens.indexOfFirst { it.equals("/download", ignoreCase = true) }
+    if (dlIdx > 0) {
+        val urlIdx = tokens.subList(0, dlIdx).indexOfLast(::isDownloadUrlToken)
+        if (urlIdx >= 0) {
+            val url = tokens[urlIdx]
+            val trailing = tokens.drop(dlIdx + 1)
+            return buildString {
+                append("/download ")
+                if (trailing.isNotEmpty()) append(trailing.joinToString(" ")).append(' ')
+                append(url)
+            }
+        }
+    }
+    return trimmed
+}
+
+/** Finds an active `/query` token at the start of input or after whitespace (ignoring slashes inside URLs). */
+internal fun findActiveSlashRange(text: String): IntRange? {
+    if (text.contains('\n')) return null
+    val slashIdx = text.lastIndexOf('/')
+    if (slashIdx < 0) return null
+    if (slashIdx > 0 && !text[slashIdx - 1].isWhitespace()) return null
+    val spaceIdx = text.indexOf(' ', startIndex = slashIdx)
+    val firstToken = (if (spaceIdx < 0) text.substring(slashIdx + 1) else text.substring(slashIdx + 1, spaceIdx)).lowercase(Locale.ROOT)
+    // Hide once a complete command is already typed followed by arguments.
+    if (spaceIdx >= 0 && firstToken.isNotEmpty() && SLASH_COMMANDS.any { it.name == firstToken }) return null
+    val end = if (spaceIdx < 0) text.length else spaceIdx
+    return slashIdx until end
+}
+
 /** Compact popup directly above the composer: strictly max 3 visible rows (126.dp), rest scrollable. */
 @Composable
 internal fun SlashCommandPopup(
@@ -139,12 +186,8 @@ internal fun SlashCommandPopup(
     onPick: (SlashCommandSpec) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (!text.startsWith("/") || text.contains('\n')) return
-    val spaceIdx = text.indexOf(' ')
-    val firstToken = (if (spaceIdx < 0) text.drop(1) else text.substring(1, spaceIdx)).lowercase()
-    // Hide once a complete command is already typed followed by arguments (e.g. "/download https://...").
-    if (spaceIdx >= 0 && firstToken.isNotEmpty() && SLASH_COMMANDS.any { it.name == firstToken }) return
-    val query = firstToken
+    val range = findActiveSlashRange(text) ?: return
+    val query = text.substring(range.first + 1, range.last + 1).lowercase(Locale.ROOT)
     val matches = remember(query) {
         SLASH_COMMANDS.filter { query.isEmpty() || it.name.startsWith(query) || it.description.lowercase().contains(query) }
     }
@@ -251,8 +294,9 @@ suspend fun handleSlashCommand(
     assistantNickname: String,
     host: SlashHostActions,
     onNewChat: () -> Unit,
+    afterTurnIndex: Int = Int.MAX_VALUE,
 ): SlashOutcome {
-    val trimmed = rawInput.trim()
+    val trimmed = normalizeSlashInput(rawInput)
     if (!trimmed.startsWith("/")) return SlashOutcome.NotSlash
     val spaceIdx = trimmed.indexOfFirst { it.isWhitespace() }
     val name = (if (spaceIdx < 0) trimmed.drop(1) else trimmed.substring(1, spaceIdx)).lowercase()
@@ -269,9 +313,9 @@ suspend fun handleSlashCommand(
                 val audioOnly = rest.startsWith("audio ", ignoreCase = true)
                 if (audioOnly) rest = rest.substring(6).trim()
                 val tokens = rest.split(Regex("\\s+")).filter { it.isNotBlank() }
-                val urlIdx = tokens.indexOfLast { it.startsWith("http://", true) || it.startsWith("https://", true) || it.startsWith("magnet:", true) }
+                val urlIdx = tokens.indexOfLast(::isDownloadUrlToken)
                 if (urlIdx < 0) {
-                    SlashOutcome.ShowDialog("Download", "Usage:\n/download <link>\n/download <nama> <link>\n/download audio <link>\n/download audio <nama> <link>")
+                    SlashOutcome.ShowDialog("Download", "Usage:\n/download [audio] [nama] <link>\n<link> /download [audio] [nama]")
                 } else {
                     val url = tokens[urlIdx]
                     val customName = if (urlIdx > 0) tokens.subList(0, urlIdx).joinToString(" ").trim().takeIf { it.isNotEmpty() } else null
@@ -284,7 +328,7 @@ suspend fun handleSlashCommand(
                     runCatching { app.downloads.enqueue(url, preferredName = finalName, audioOnly = audioOnly) }
                         .fold(
                             onSuccess = { item ->
-                                SlashChatFeed.add(conversationId, SlashFeedCard.DownloadCard(item.id))
+                                SlashChatFeed.add(conversationId, SlashFeedCard.DownloadCard(item.id), afterTurnIndex = afterTurnIndex)
                                 SlashOutcome.Handled
                             },
                             onFailure = { e -> SlashOutcome.ShowDialog("Download error", e.message ?: "Failed to queue URL") },
@@ -299,7 +343,7 @@ suspend fun handleSlashCommand(
             } else {
                 val entry = app.remind.add(RemindKind.Reminded, arg)
                 if (entry != null) {
-                    SlashChatFeed.add(conversationId, SlashFeedCard.RemindSaved(entry.id, entry.kind, entry.content, entry.createdAtMs))
+                    SlashChatFeed.add(conversationId, SlashFeedCard.RemindSaved(entry.id, entry.kind, entry.content, entry.createdAtMs), afterTurnIndex = afterTurnIndex)
                 }
                 SlashOutcome.Handled
             }
@@ -311,7 +355,7 @@ suspend fun handleSlashCommand(
             } else {
                 val entry = app.remind.add(RemindKind.Keep, arg)
                 if (entry != null) {
-                    SlashChatFeed.add(conversationId, SlashFeedCard.RemindSaved(entry.id, entry.kind, entry.content, entry.createdAtMs))
+                    SlashChatFeed.add(conversationId, SlashFeedCard.RemindSaved(entry.id, entry.kind, entry.content, entry.createdAtMs), afterTurnIndex = afterTurnIndex)
                 }
                 SlashOutcome.Handled
             }
@@ -331,7 +375,7 @@ suspend fun handleSlashCommand(
                         val matches = store.items.value.filter { it.content.contains(query, ignoreCase = true) }
                         matches.mapNotNull { item -> if (store.forget(item.id).isSuccess) item.content else null }
                     }
-                    SlashChatFeed.add(conversationId, SlashFeedCard.MemoryDeleted(query, removed))
+                    SlashChatFeed.add(conversationId, SlashFeedCard.MemoryDeleted(query, removed), afterTurnIndex = afterTurnIndex)
                     SlashOutcome.Handled
                 }
             } else {
@@ -355,7 +399,7 @@ suspend fun handleSlashCommand(
                         )
                         res.getOrNull()?.item?.id
                     }
-                    SlashChatFeed.add(conversationId, SlashFeedCard.MemoryAdded(savedId, scope, content))
+                    SlashChatFeed.add(conversationId, SlashFeedCard.MemoryAdded(savedId, scope, content), afterTurnIndex = afterTurnIndex)
                     SlashOutcome.Handled
                 }
             }
@@ -519,9 +563,11 @@ internal fun SlashResultDialog(
 // ---------- Inline Chat Feed Cards (/download live, /memory, /reminded, /keep) ----------
 
 @Composable
-internal fun SlashFeedSection(conversationId: String?, modifier: Modifier = Modifier) {
-    val all by SlashChatFeed.byConv.collectAsState()
-    val cards = all[conversationId ?: "__draft__"].orEmpty()
+internal fun SlashFeedCardsBlock(
+    cards: List<SlashFeedCard>,
+    conversationId: String?,
+    modifier: Modifier = Modifier,
+) {
     if (cards.isEmpty()) return
     Column(modifier.fillMaxWidth().padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         cards.forEach { card ->
@@ -533,6 +579,13 @@ internal fun SlashFeedSection(conversationId: String?, modifier: Modifier = Modi
             }
         }
     }
+}
+
+@Composable
+internal fun SlashFeedSection(conversationId: String?, modifier: Modifier = Modifier) {
+    val all by SlashChatFeed.byConv.collectAsState()
+    val cards = all[conversationId ?: "__draft__"].orEmpty()
+    SlashFeedCardsBlock(cards, conversationId, modifier)
 }
 
 @Composable
@@ -564,13 +617,14 @@ private fun InlineDownloadCard(card: SlashFeedCard.DownloadCard, conversationId:
     }
 
     var showInspector by remember(item.id) { mutableStateOf(false) }
+    var showCardMenu by remember(item.id) { mutableStateOf(false) }
     val telemetryMap by app.downloads.telemetry.collectAsState()
 
     Column(
         Modifier.fillMaxWidth().clip(cardShape).background(c.surface).border(1.dp, c.hair, cardShape).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(c.accentSoft), contentAlignment = Alignment.Center) {
                 Icon(MikaIcons.Download, null, Modifier.size(20.dp), tint = c.accent)
             }
@@ -580,6 +634,42 @@ private fun InlineDownloadCard(card: SlashFeedCard.DownloadCard, conversationId:
             }
             Box(Modifier.clip(CircleShape).background(badgeBg).padding(horizontal = 10.dp, vertical = 4.dp)) {
                 Text(item.status.name, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = badgeFg, maxLines = 1)
+            }
+            Box {
+                Box(
+                    Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .clickable { showCardMenu = true },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(MikaIcons.MoreVertical, contentDescription = "More", tint = c.ink2, modifier = Modifier.size(16.dp))
+                }
+                MikaDropdownMenu(
+                    expanded = showCardMenu,
+                    onDismissRequest = { showCardMenu = false },
+                    minWidth = 160.dp,
+                ) {
+                    MikaDropdownItem(
+                        label = "Dismiss",
+                        icon = MikaIcons.Close,
+                        onClick = {
+                            showCardMenu = false
+                            SlashChatFeed.remove(conversationId, card.cardId)
+                        },
+                    )
+                    MikaDropdownItem(
+                        label = "Delete file",
+                        icon = MikaIcons.Trash,
+                        tint = c.bad,
+                        showDividerBelow = false,
+                        onClick = {
+                            showCardMenu = false
+                            app.downloads.remove(item.id, deleteFile = true)
+                            SlashChatFeed.remove(conversationId, card.cardId)
+                        },
+                    )
+                }
             }
         }
         val frac = item.progressFraction

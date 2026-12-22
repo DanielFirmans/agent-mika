@@ -167,7 +167,32 @@ fun MainModelChip(ui: MainModelUi, onClick: () -> Unit, onReset: () -> Unit, mod
         }
         return
     }
-    if (!ui.available) return
+    if (!ui.available || (ui.label == null && ui.globalLabel == null)) {
+        val c = MikaTheme.colors
+        Row(
+            modifier
+                .heightIn(min = 34.dp)
+                .clip(CircleShape)
+                .background(c.fill)
+                .border(1.dp, c.edge, CircleShape)
+                .clickable(onClickLabel = stringResource(R.string.chat_model_switch), onClick = onClick)
+                .padding(horizontal = 10.dp)
+                .testTag("main-model-chip"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(MikaIcons.Spark, null, Modifier.size(14.dp), tint = c.ink2)
+            Text(
+                "Select model",
+                style = MikaType.Hint.copy(fontWeight = FontWeight.Medium),
+                color = c.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Icon(MikaIcons.Down, null, Modifier.size(12.dp), tint = c.ink3)
+        }
+        return
+    }
     val rawLabel = ui.label ?: ui.globalLabel ?: return
     val iconRawId = ui.rawLabel ?: ui.globalRawLabel ?: rawLabel
     val c = MikaTheme.colors

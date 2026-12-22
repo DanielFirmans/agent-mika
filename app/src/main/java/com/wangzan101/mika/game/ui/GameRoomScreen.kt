@@ -75,6 +75,7 @@ fun GameRoomScreen(
     onOpenChess: () -> Unit,
     onOpenChessHistory: () -> Unit,
     onOpenPong: () -> Unit,
+    onNewChess: () -> Unit = onOpenChess,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -176,29 +177,43 @@ fun GameRoomScreen(
                     Text(sub, fontSize = 13.sp, color = c.ink3, maxLines = 1)
                 }
                 Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(
                         Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(14.dp))
                             .background(primaryBg)
                             .clickable(onClick = onOpenChess)
-                            .padding(vertical = 13.dp),
+                            .padding(horizontal = 8.dp, vertical = 13.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(if (going) "Continue" else "Play", fontSize = 15.sp, color = primaryFg, fontWeight = FontWeight.SemiBold)
+                        Text(if (going) "Continue" else "Play", fontSize = 14.sp, color = primaryFg, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(c.fill)
+                            .border(1.dp, c.hair, RoundedCornerShape(14.dp))
+                            .clickable(onClick = onNewChess)
+                            .padding(horizontal = 8.dp, vertical = 13.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("New game", fontSize = 14.sp, color = c.ink, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                     Row(
                         Modifier
+                            .weight(1f)
                             .clip(RoundedCornerShape(14.dp))
                             .border(1.dp, c.hair, RoundedCornerShape(14.dp))
                             .clickable(onClick = onOpenChessHistory)
-                            .padding(horizontal = 16.dp, vertical = 13.dp),
+                            .padding(horizontal = 8.dp, vertical = 13.dp),
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
                     ) {
-                        Icon(MikaIcons.Clock, contentDescription = null, tint = c.ink, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("History", fontSize = 15.sp, color = c.ink)
+                        Icon(MikaIcons.Clock, contentDescription = null, tint = c.ink, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("History", fontSize = 14.sp, color = c.ink, maxLines = 1)
                     }
                 }
             }

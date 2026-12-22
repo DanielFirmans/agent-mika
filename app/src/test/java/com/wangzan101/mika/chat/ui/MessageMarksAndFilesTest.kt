@@ -67,4 +67,56 @@ class MessageMarksAndFilesTest {
         assertEquals("haloo", displayUserBubbleText("haloo\n\n(Pikirkan lebih mendalam dan jelaskan langkah demi langkah.)"))
         assertEquals("/learn math", displayUserBubbleText("[LEARN_USER:/learn math]\nMode belajar..."))
     }
+
+    @Test fun normalizeSlashInputSupportsTwoWayDownload() {
+        assertEquals(
+            "/download Test https://vt.tiktok.com/ZSGc5y6Wu/",
+            normalizeSlashInput("https://vt.tiktok.com/ZSGc5y6Wu/ /download Test"),
+        )
+        assertEquals(
+            "/download audio lagu https://youtu.be/abc",
+            normalizeSlashInput("https://youtu.be/abc /download audio lagu"),
+        )
+        assertEquals(
+            "/download https://youtu.be/abc",
+            normalizeSlashInput("https://youtu.be/abc /download"),
+        )
+        assertEquals(
+            "/download Test https://youtu.be/abc",
+            normalizeSlashInput("/download Test https://youtu.be/abc"),
+        )
+        assertEquals(
+            "halo biasa",
+            normalizeSlashInput("halo biasa"),
+        )
+    }
+
+    @Test fun findActiveSlashRangeHandlesUrlsAndInlineSlash() {
+        assertEquals(null, findActiveSlashRange("https://vt.tiktok.com/ZSGc5y6Wu/"))
+        assertEquals(null, findActiveSlashRange("https://vt.tiktok.com/ZSGc5y6Wu/ /download Test"))
+        val inline = "https://vt.tiktok.com/ZSGc5y6Wu/ /do"
+        assertEquals(33 until 36, findActiveSlashRange(inline))
+        assertEquals(0 until 4, findActiveSlashRange("/mem"))
+    }
+
+    @Test fun embeddedMediaEngineParsesRealBytesSpeedAndEta() {
+        val yt = com.wangzan101.mika.downloads.EmbeddedMediaEngine.parseYtDlpProgressLine(
+            "[download]  48.0% of  605.90MiB at    4.21MiB/s ETA 01:12",
+            48f,
+            -1L,
+        )
+        assertTrue(yt.totalBytes > 600_000_000L)
+        assertTrue(yt.downloadedBytes in 280_000_000L..320_000_000L)
+        assertTrue(yt.speedBytesPerSec > 4_000_000L)
+        assertEquals(72L, yt.etaSeconds)
+
+        val aria = com.wangzan101.mika.downloads.EmbeddedMediaEngine.parseAriaProgressLine(
+            "[#1a2b3c 12MiB/100MiB(12%) CN:8 DL:3.2MiB ETA:27s]",
+            12f,
+        )
+        assertEquals(12L * 1024L * 1024L, aria.downloadedBytes)
+        assertEquals(100L * 1024L * 1024L, aria.totalBytes)
+        assertTrue(aria.speedBytesPerSec > 3_000_000L)
+        assertEquals(27L, aria.etaSeconds)
+    }
 }

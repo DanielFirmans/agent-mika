@@ -57,7 +57,7 @@ class DeskRegistry(
     private val miniApps: suspend (String) -> String? = { null },
     private val clock: () -> Long = System::currentTimeMillis,
     context: CoroutineContext = Dispatchers.Default,
-    private val saveMemory: (suspend (conversationId: String, content: String, kind: String) -> Result<String>)? = null,
+    private val saveMemory: (suspend (conversationId: String, content: String, kind: String, scope: String?) -> Result<String>)? = null,
 ) {
     constructor(app: MikaApp) : this(app, CoroutineScope(SupervisorJob() + Dispatchers.Default))
 
@@ -119,7 +119,7 @@ class DeskRegistry(
             ).joinToString("\n\n").ifBlank { null }
         },
         miniApps = { said -> withContext(Dispatchers.IO) { MiniApps.get(app).deskIndex(said) } },
-        saveMemory = { cid, content, kindRaw ->
+        saveMemory = { cid, content, kindRaw, scopeOverride ->
             withContext(Dispatchers.IO) {
                 val clean = content.replace(Regex("\\s+"), " ").trim()
                     .take(com.wangzan101.mika.core.learn.memory.MemoryStore.MAX_CONTENT)
@@ -128,7 +128,9 @@ class DeskRegistry(
                     "procedure" -> com.wangzan101.mika.core.learn.memory.MemoryKind.procedure
                     else -> com.wangzan101.mika.core.learn.memory.MemoryKind.fact
                 }
-                val memScope = com.wangzan101.mika.memory.MemoryScope.parse(app.conversations.settings(cid).memoryScope)
+                val memScope = com.wangzan101.mika.memory.MemoryScope.parse(
+                    scopeOverride ?: app.conversations.settings(cid).memoryScope,
+                )
                 app.memory.store().add(
                     kind = kind,
                     content = clean,
@@ -159,8 +161,8 @@ class DeskRegistry(
      */
     fun executor(conversationId: String, words: DeskWords): DeskToolExecutor {
         val entry = entry(conversationId)
-        val saver: (suspend (String, String) -> Result<String>)? = saveMemory?.let { fn ->
-            { content, kind -> fn(conversationId, content, kind) }
+        val saver: (suspend (String, String, String?) -> Result<String>)? = saveMemory?.let { fn ->
+            { content, kind, scope -> fn(conversationId, content, kind, scope) }
         }
         return DeskToolExecutor(
             tasks,

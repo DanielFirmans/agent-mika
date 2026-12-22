@@ -658,7 +658,7 @@ private fun MikaRoot(
     var reportRunId by rememberSaveable { mutableStateOf<String?>(null) }
     var playbackScreenshotId by rememberSaveable { mutableStateOf<Int?>(null) }
     var sourceRunId by rememberSaveable { mutableStateOf<String?>(null) }
-    var chessInitialHistory by rememberSaveable { mutableStateOf(false) }
+    var chessInitialPage by rememberSaveable { mutableStateOf<String?>(null) }
     var sourceLegacyText by rememberSaveable { mutableStateOf<String?>(null) }
     val status by monitor.status.collectAsState()
     val roles by store.roles.collectAsState()
@@ -1049,13 +1049,14 @@ private fun MikaRoot(
         Route.Downloads -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.downloads.ui.DownloadsScreen(onBack = back) }
         Route.MiniGame -> com.wangzan101.mika.game.ui.GameRoomScreen(
             onBack = back,
-            onOpenChess = { chessInitialHistory = false; nav.push(Route.Chess) },
-            onOpenChessHistory = { chessInitialHistory = true; nav.push(Route.Chess) },
+            onOpenChess = { chessInitialPage = null; nav.push(Route.Chess) },
+            onOpenChessHistory = { chessInitialPage = "history"; nav.push(Route.Chess) },
             onOpenPong = { nav.push(Route.Pong) },
+            onNewChess = { chessInitialPage = "new"; nav.push(Route.Chess) },
         )
         Route.Chess -> com.wangzan101.mika.game.ui.ChessScreen(
             onBack = back,
-            initialPage = if (chessInitialHistory) "history" else null,
+            initialPage = chessInitialPage,
         )
         Route.Pong -> com.wangzan101.mika.game.ui.PongScreen(onBack = back)
         Route.VoiceModel -> com.wangzan101.mika.ui.components.PlainListTheme { VoiceModelScreen(store, onBack = back, onOpenServices = { nav.push(Route.VoiceServices) }) }
@@ -1267,7 +1268,7 @@ private fun MikaRoot(
                 onReminders = { openFromSidebar(Route.Reminders) },
                 onDownloads = { openFromSidebar(Route.Downloads) },
                 onMiniGame = { openFromSidebar(Route.MiniGame) },
-                onChess = { chessInitialHistory = false; openFromSidebar(Route.Chess) },
+                onChess = { chessInitialPage = null; openFromSidebar(Route.Chess) },
                 onPong = { openFromSidebar(Route.Pong) },
                 frames = if (nav.current == Route.Chat) app.taskState.frames else null,
                 operationRun = app.taskState::run,

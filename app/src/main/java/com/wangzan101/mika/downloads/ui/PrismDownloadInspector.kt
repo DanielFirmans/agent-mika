@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -646,36 +647,50 @@ internal fun PrismDownloadInspectorSheet(
                 Spacer(Modifier.weight(1f))
 
                 if (item.isActive || item.status == DownloadStatus.Paused) {
-                    MikaButton(
+                    InspectorPillButton(
                         text = stringResource(R.string.downloads_cancel),
                         onClick = onCancel,
-                        kind = ButtonKind.Text,
-                        size = ButtonSize.Small,
                     )
                 }
-                MikaButton(
+                InspectorPillButton(
                     text = stringResource(R.string.downloads_inspector_folder),
                     onClick = onOpenFolder,
-                    kind = ButtonKind.Secondary,
-                    size = ButtonSize.Small,
                 )
                 if (item.isActive) {
-                    MikaButton(
+                    InspectorPillButton(
                         text = stringResource(R.string.downloads_pause),
                         onClick = onPause,
-                        kind = ButtonKind.Primary,
-                        size = ButtonSize.Small,
                     )
                 } else if (item.status == DownloadStatus.Paused || item.status == DownloadStatus.Failed) {
-                    MikaButton(
+                    InspectorPillButton(
                         text = stringResource(R.string.downloads_resume),
                         onClick = onResume,
-                        kind = ButtonKind.Primary,
-                        size = ButtonSize.Small,
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun InspectorPillButton(text: String, onClick: () -> Unit) {
+    val c = MikaTheme.colors
+    Box(
+        modifier = Modifier
+            .height(32.dp)
+            .clip(CircleShape)
+            .background(c.fill)
+            .border(1.dp, c.hair, CircleShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 11.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold),
+            color = c.accent,
+            maxLines = 1,
+        )
     }
 }
 

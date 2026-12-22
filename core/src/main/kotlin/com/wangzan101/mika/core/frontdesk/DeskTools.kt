@@ -98,11 +98,12 @@ object DeskTools {
 
     private fun saveMemory() = tool(
         SAVE_MEMORY,
-        "Save a lasting fact or preference about the user immediately (max 200 chars). Use this directly instead of starting separate work just to remember something.",
+        "Save a lasting fact or preference about the user immediately (max 200 chars). Use this directly instead of starting separate work just to remember something. Set scope when the user specifies one (e.g. 'untuk work' -> 'work', 'pribadi'/'private' -> 'private', 'custom' -> 'custom', 'global' -> 'global').",
         required = listOf("content"),
     ) {
         string("content", "Concise fact or preference to remember (max 200 chars).")
         string("kind", "Optional: fact, preference, or procedure. Defaults to fact.")
+        string("scope", "Optional: global, work, private, or custom. Defaults to current chat context.")
     }
 
     private fun askOwner() = tool(

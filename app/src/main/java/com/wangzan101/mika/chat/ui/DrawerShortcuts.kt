@@ -1,6 +1,7 @@
 package com.wangzan101.mika.chat.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -240,7 +241,8 @@ private fun DrawerShortcutsCustomizeSheet(
                         Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(c.fill.copy(alpha = 0.65f))
+                            .background(c.fill)
+                            .border(1.dp, c.hair, RoundedCornerShape(12.dp))
                             .clickable(enabled = draft.size > DrawerShortcutsCatalog.MIN_SHORTCUTS) {
                                 draft = DrawerShortcutsCatalog.toggle(draft, id)
                             }
@@ -258,7 +260,7 @@ private fun DrawerShortcutsCustomizeSheet(
                         }
                         if (draft.size > DrawerShortcutsCatalog.MIN_SHORTCUTS) {
                             IconButton(onClick = { draft = DrawerShortcutsCatalog.toggle(draft, id) }, modifier = Modifier.size(32.dp)) {
-                                Icon(MikaIcons.Close, null, Modifier.size(15.dp), tint = c.ink2)
+                                Icon(MikaIcons.Close, null, Modifier.size(15.dp), tint = c.bad)
                             }
                         }
                     }

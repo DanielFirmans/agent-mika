@@ -52,6 +52,8 @@ object ChessGame {
     val moves = ArrayList<String>()
     val sans = ArrayList<String>()
     private val played = ArrayList<Int>()
+    private val redoStack = ArrayList<Int>()
+    val canRedo: Boolean get() = redoStack.isNotEmpty() && !thinking
     var youBlack by androidx.compose.runtime.mutableStateOf(false)
         private set
     var twoPlayer by androidx.compose.runtime.mutableStateOf(false)
@@ -117,7 +119,7 @@ object ChessGame {
         job?.cancel(); thinking = false
         current = e.id; youBlack = e.black; twoPlayer = e.twoPlayer; level = e.level; resigned = e.resigned; started = e.started
         pos = Chess.Position()
-        moves.clear(); sans.clear(); played.clear()
+        moves.clear(); sans.clear(); played.clear(); redoStack.clear()
         e.moves.forEach { u ->
             val m = pos.parse(u) ?: return@forEach
             sans.add(pos.san(m)); moves.add(Chess.uci(m)); played.add(m); pos.play(m)
@@ -139,7 +141,7 @@ object ChessGame {
         if (id == current) {
             job?.cancel(); thinking = false
             val next = games.firstOrNull()
-            if (next != null) show(next) else { current = ""; pos = Chess.Position(); moves.clear(); sans.clear(); played.clear(); resigned = null; version++ }
+            if (next != null) show(next) else { current = ""; pos = Chess.Position(); moves.clear(); sans.clear(); played.clear(); redoStack.clear(); resigned = null; version++ }
         }
         save()
     }
@@ -165,7 +167,7 @@ object ChessGame {
         job?.cancel(); thinking = false
         current = "g" + System.currentTimeMillis(); started = System.currentTimeMillis()
         youBlack = black; this.twoPlayer = twoPlayer; this.level = level.coerceIn(1, 5)
-        pos = Chess.Position(); moves.clear(); sans.clear(); played.clear(); resigned = null
+        pos = Chess.Position(); moves.clear(); sans.clear(); played.clear(); redoStack.clear(); resigned = null
         mood = "idle"; captured = 0; capturedAt = -1
         line = if (!twoPlayer && talk) say(ChessTalk.hello) else ""
         version++; save()
@@ -184,6 +186,7 @@ object ChessGame {
     fun play(m: Int) {
         if (!yourTurn) return
         val before = pos.copy()
+        redoStack.clear()
         record(m)
         react(before, m, mine = true)
         rivalTurnIfDue()
@@ -201,8 +204,27 @@ object ChessGame {
         if (moves.isEmpty()) return
         if (thinking) { job?.cancel(); thinking = false }
         val n = if (twoPlayer) 1 else if (pos.black == youBlack) 2 else 1
-        repeat(n.coerceAtMost(moves.size)) { pos.takeBack(); moves.removeAt(moves.size - 1); sans.removeAt(sans.size - 1); played.removeAt(played.size - 1) }
+        repeat(n.coerceAtMost(moves.size)) {
+            pos.takeBack()
+            moves.removeAt(moves.size - 1)
+            sans.removeAt(sans.size - 1)
+            redoStack.add(played.removeAt(played.size - 1))
+        }
         resigned = null
+        version++; save()
+        rivalTurnIfDue()
+    }
+
+    /** Replays the most recently undone move (plus the engine's answer when in vs-Mika mode). */
+    fun redo() {
+        if (redoStack.isEmpty() || thinking) return
+        val n = if (twoPlayer) 1 else if (redoStack.size >= 2) 2 else 1
+        repeat(n.coerceAtMost(redoStack.size)) {
+            val m = redoStack.removeAt(redoStack.size - 1)
+            sans.add(pos.san(m)); moves.add(Chess.uci(m)); played.add(m); pos.play(m)
+        }
+        resigned = null
+        mood = "idle"
         version++; save()
         rivalTurnIfDue()
     }

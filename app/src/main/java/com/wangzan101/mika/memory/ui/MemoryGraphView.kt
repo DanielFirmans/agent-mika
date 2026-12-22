@@ -65,7 +65,7 @@ internal class MemGraph(val nodes: List<MemNode>, val links: List<Pair<Int, Int>
     }
     var heat = 1f
 
-    fun neighbours(i: Int): List<Int> = near[i]
+    fun neighbours(i: Int): List<Int> = near.getOrNull(i).orEmpty()
 
     fun step(): Float {
         val n = nodes.size
@@ -243,7 +243,12 @@ internal fun MemoryGraphView(
     val appear = remember { Animatable(0f) }
 
     LaunchedEffect(shelves) {
-        graph = MemGraph.build(shelves, graph).also { it.heat = if (graph == null) 1f else 0.5f }
+        val next = MemGraph.build(shelves, graph).also { it.heat = if (graph == null) 1f else 0.5f }
+        graph = next
+        if (selected !in next.nodes.indices) {
+            selected = -1
+            onSelect(null)
+        }
         wake++
         if (appear.value < 1f) appear.animateTo(1f, tween(720, easing = LinearEasing))
     }
@@ -363,7 +368,7 @@ internal fun MemoryGraphView(
         Canvas(Modifier.fillMaxSize()) {
             tick
             val g = graph ?: return@Canvas
-            val sel = selected
+            val sel = if (selected in g.nodes.indices) selected else -1
             val lit = if (sel >= 0) (g.neighbours(sel) + sel).toSet() else emptySet()
             val a0 = appear.value
             val far = g.nodes.maxOfOrNull { hypot(it.x, it.y) }?.coerceAtLeast(1f) ?: 1f
