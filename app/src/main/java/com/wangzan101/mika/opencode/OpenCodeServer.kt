@@ -69,7 +69,7 @@ class OpenCodeServer(private val app: MikaApp, private val runtime: OpenCodeRunt
             try {
                 // 工作区根目录先建出来:挂载的宿主侧目录得存在
                 dirs.work.mkdirs()
-                runCatching { com.wangzan101.mika.settings.GitHubSandbox.sync(app) }
+                runCatching { com.wangzan101.mika.settings.GitHubSandbox.sync(dirs, app.github.account) }
                 val port = settings.port
                 val ghToken = app.github.account?.token?.takeIf { it.isNotBlank() }
                 val env = buildMap<String, String> {
