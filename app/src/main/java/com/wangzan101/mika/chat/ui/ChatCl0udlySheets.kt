@@ -321,8 +321,10 @@ internal fun RenameChatDialog(initialTitle: String, onSave: (String) -> Unit, on
             )
         },
         actions = {
-            MikaButton("Cancel", onClick = onDismiss, modifier = Modifier.weight(1f), kind = ButtonKind.Secondary, size = ButtonSize.Medium)
-            MikaButton("Save", onClick = { if (text.isNotBlank()) onSave(text.trim()); onDismiss() }, modifier = Modifier.weight(1f), size = ButtonSize.Medium)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MikaButton("Cancel", onClick = onDismiss, modifier = Modifier.weight(1f), kind = ButtonKind.Secondary, size = ButtonSize.Medium)
+                MikaButton("Save", onClick = { if (text.isNotBlank()) onSave(text.trim()); onDismiss() }, modifier = Modifier.weight(1f), size = ButtonSize.Medium)
+            }
         },
     )
 }
