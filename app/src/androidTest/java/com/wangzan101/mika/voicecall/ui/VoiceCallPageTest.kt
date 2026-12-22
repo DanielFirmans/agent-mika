@@ -169,9 +169,9 @@ class VoiceCallPageTest {
         })
         private val echoWindow = RingBuffer<String>(ECHO_WINDOW_CAPACITY_CHARS)
         private val gate = VoiceCallRequest(echoWindow)
-        private val executor = DeskToolExecutor(port, ledger, gate, System::currentTimeMillis, "conv-1") {
+        private val executor = DeskToolExecutor(port, ledger, gate, System::currentTimeMillis, "conv-1", onDispatched = {
             desk.track(it.taskId, it.title)
-        }
+        })
         private val bridge = VoiceDeskBridge(desk, executor, { rt }, { it.title }, echoWindow::append)
         val busy = desk.active.map { views -> views.any { it.state == DeskTaskPhase.Running || it.state == DeskTaskPhase.Queued } }
             .stateIn(scope, SharingStarted.Eagerly, false)
