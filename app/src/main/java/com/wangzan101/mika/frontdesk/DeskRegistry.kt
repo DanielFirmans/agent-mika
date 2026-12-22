@@ -52,10 +52,12 @@ class DeskRegistry(
     private val tasks: DeskTaskPort,
     private val sink: DeskSink,
     private val memory: suspend (String) -> String?,
+    private val scopedMemory: (suspend (conversationId: String, text: String) -> String?)? = null,
     /** 用户的小应用，每个一行名字和用处（按用户这句话排）；没有、总开关关着时为 null。 */
     private val miniApps: suspend (String) -> String? = { null },
     private val clock: () -> Long = System::currentTimeMillis,
     context: CoroutineContext = Dispatchers.Default,
+    private val saveMemory: (suspend (conversationId: String, content: String, kind: String, scope: String?) -> Result<String>)? = null,
 ) {
     constructor(app: MikaApp) : this(app, CoroutineScope(SupervisorJob() + Dispatchers.Default))
 
@@ -80,15 +82,63 @@ class DeskRegistry(
                 { app.memory.settings().switches.value.useMemory },
                 { app.memory.store().let { it.reloadIfNeeded(); it.items.value } },
             ).recall(text)
+            val remind = app.remind.formatForDesk()
             val vault = if (app.obsidian.canSearchVault()) {
                 withContext(Dispatchers.IO) { app.obsidian.searchVault(text, maxChars = 900) }
             } else null
             listOfNotNull(
                 mem,
+                remind,
+                vault?.let { "Obsidian Vault:\n$it" },
+            ).joinToString("\n\n").ifBlank { null }
+        },
+        scopedMemory = { convId, text ->
+            val activeScope = com.wangzan101.mika.memory.MemoryScope.parse(app.conversations.settings(convId).memoryScope)
+            val mem = AppDeskMemory(
+                { app.memory.settings().switches.value.useMemory },
+                { app.memory.store().let { it.reloadIfNeeded(); it.items.value } },
+                filter = { item ->
+                    com.wangzan101.mika.memory.MemoryScope.visibleIn(
+                        com.wangzan101.mika.memory.MemoryScope.ofKeywords(item.keywords),
+                        activeScope,
+                    )
+                },
+            ).recall(text)
+            val tone = com.wangzan101.mika.memory.MemoryScope.toneDirective(activeScope)
+            val remind = app.remind.formatForDesk()
+            val storageSnap = fastStorageSnapshot(app, text)
+            val vault = if (app.obsidian.canSearchVault()) {
+                withContext(Dispatchers.IO) { app.obsidian.searchVault(text, maxChars = 900) }
+            } else null
+            listOfNotNull(
+                tone,
+                mem,
+                remind,
+                storageSnap,
                 vault?.let { "Obsidian Vault:\n$it" },
             ).joinToString("\n\n").ifBlank { null }
         },
         miniApps = { said -> withContext(Dispatchers.IO) { MiniApps.get(app).deskIndex(said) } },
+        saveMemory = { cid, content, kindRaw, scopeOverride ->
+            withContext(Dispatchers.IO) {
+                val clean = content.replace(Regex("\\s+"), " ").trim()
+                    .take(com.wangzan101.mika.core.learn.memory.MemoryStore.MAX_CONTENT)
+                val kind = when (kindRaw.lowercase()) {
+                    "preference" -> com.wangzan101.mika.core.learn.memory.MemoryKind.preference
+                    "procedure" -> com.wangzan101.mika.core.learn.memory.MemoryKind.procedure
+                    else -> com.wangzan101.mika.core.learn.memory.MemoryKind.fact
+                }
+                val memScope = com.wangzan101.mika.memory.MemoryScope.parse(
+                    scopeOverride ?: app.conversations.settings(cid).memoryScope,
+                )
+                app.memory.store().add(
+                    kind = kind,
+                    content = clean,
+                    keywords = com.wangzan101.mika.memory.MemoryScope.withScope(emptyList(), memScope),
+                    source = com.wangzan101.mika.core.learn.memory.MemorySource("manual", atMs = System.currentTimeMillis()),
+                ).map { it.item.id }
+            }
+        },
     )
 
     private val root = SupervisorJob()
@@ -111,15 +161,31 @@ class DeskRegistry(
      */
     fun executor(conversationId: String, words: DeskWords): DeskToolExecutor {
         val entry = entry(conversationId)
-        return DeskToolExecutor(tasks, entry.ledger, words, clock, conversationId) { entry.desk.track(it.taskId, it.title) }
+        val saver: (suspend (String, String, String?) -> Result<String>)? = saveMemory?.let { fn ->
+            { content, kind, scope -> fn(conversationId, content, kind, scope) }
+        }
+        return DeskToolExecutor(
+            tasks,
+            entry.ledger,
+            words,
+            clock,
+            conversationId,
+            onDispatched = { entry.desk.track(it.taskId, it.title) },
+            saveMemory = saver,
+        )
     }
 
     /** 每次调模型前给前台备的背景:这条会话的任务板、这句话的相关记忆和用户的小应用。Pure Ghost 模式不注入任何记忆、Obsidian 或小应用。 */
     fun background(conversationId: String): DeskBackground {
         val pureGhost = conversations.ghostMode(conversationId) == com.wangzan101.mika.chat.GhostMode.Pure
+        val memLookup: suspend (String) -> String? = when {
+            pureGhost -> { _ -> null }
+            scopedMemory != null -> { text -> scopedMemory.invoke(conversationId, text) }
+            else -> memory
+        }
         return deskBackground(
             { desk(conversationId).active.value },
-            if (pureGhost) ({ null }) else memory,
+            memLookup,
             if (pureGhost) ({ null }) else miniApps,
         )
     }
@@ -173,6 +239,29 @@ class DeskRegistry(
         }
     }
 
+}
+
+/** Instant (<5ms) read-only listing of /sdcard & /sdcard/Geminizzo when storage is mentioned in Mika mode. */
+private fun fastStorageSnapshot(app: MikaApp, query: String): String? {
+    val q = query.lowercase()
+    if (!listOf("storage", "sdcard", "folder", "file", "geminizzo", "direktori", "penyimpanan").any { it in q }) return null
+    if (!com.wangzan101.mika.files.ExternalStorage.isGranted(app)) return null
+    return runCatching {
+        val root = java.io.File("/storage/emulated/0")
+        val target = if ("geminizzo" in q) java.io.File(root, "Geminizzo") else root
+        if (!target.isDirectory) return@runCatching null
+        val entries = target.listFiles().orEmpty()
+            .sortedWith(compareByDescending<java.io.File> { it.isDirectory }.thenBy { it.name.lowercase() })
+            .take(35)
+        if (entries.isEmpty()) return@runCatching "Shared storage (${target.path}): empty"
+        buildString {
+            appendLine("Direct shared storage snapshot (${target.path}) — answer directly from here without dispatch_task:")
+            entries.forEach { f ->
+                val kind = if (f.isDirectory) "dir" else "${(f.length() / 1024)}KB"
+                appendLine("- ${f.name} ($kind)")
+            }
+        }.trimEnd()
+    }.getOrNull()
 }
 
 /**

@@ -10,7 +10,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class RunInbox {
     data class UserSteer(val messageId: String, val text: String, val currentTaskOnly: Boolean = false)
 
-    internal interface Handler {
+    /** 收件箱把用户的回答、同意、交回和停止转给正在跑的东西;主循环之外自己接输入的运行(OpenCode 引擎)也 implements 它,经 [bind] 挂上来。 */
+    interface Handler {
         suspend fun answer(text: String, askId: String?): Boolean
         suspend fun confirm(choice: ConfirmChoice, askId: String?): Boolean
         suspend fun handBack(result: HandBack, askId: String?): Boolean
@@ -29,7 +30,8 @@ class RunInbox {
     /** 有插话还没交给模型:撤掉也不丢东西的等待据此提前结束(见 [waitOrSteer])。 */
     val signal = SteerSignal(pending)
 
-    internal fun bind(to: Handler) {
+    /** 挂上处理器;挂上之前已经要求停止的话,当场通知它。 */
+    fun bind(to: Handler) {
         handler = to
         if (stopRequested) to.cancel()
     }
@@ -89,8 +91,8 @@ class RunInbox {
     /** 有没有还没交给模型的插话;只看不取(批量执行在子步之间据此停下)。 */
     fun hasSteers(): Boolean = synchronized(lock) { steers.isNotEmpty() }
 
-    /** 只在模型调用之前或一批工具完成之后取;清除已不再需要的 redirect 唤醒。 */
-    internal fun takeSteers(): List<UserSteer> = synchronized(lock) {
+    /** 只在模型调用之前或一批工具完成之后取;清除已不再需要的 redirect 唤醒。主循环之外的运行(OpenCode 引擎)也用它取插话。 */
+    fun takeSteers(): List<UserSteer> = synchronized(lock) {
         val out = steers.toList()
         steers.clear()
         pending.value = false

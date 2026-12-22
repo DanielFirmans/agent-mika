@@ -116,6 +116,9 @@ class TaskCenterState(lowRam: Boolean) {
     /** 显示中的任务到此刻的活动(实际做过的事,来自运行事件)。 */
     val _activities = MutableStateFlow<List<RunEvent.Activity>>(emptyList())
     val activities: StateFlow<List<RunEvent.Activity>> = _activities.asStateFlow()
+    /** 显示中的任务里模型已给出的思考块(随回复 `model_reply.thinking` 到手);只增,新任务从空开始。 */
+    val _thoughts = MutableStateFlow<List<String>>(emptyList())
+    val thoughts: StateFlow<List<String>> = _thoughts.asStateFlow()
     /** 显示中的任务收到的插话和它们的去向。 */
     val _steers = MutableStateFlow<List<SteerNote>>(emptyList())
     val steers: StateFlow<List<SteerNote>> = _steers.asStateFlow()

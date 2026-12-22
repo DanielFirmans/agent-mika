@@ -308,4 +308,20 @@
     <string name="settings_search_empty">没有匹配的设置项</string>
     <string name="settings_splash_skip">自动跳过开屏广告</string>
     <string name="settings_splash_skip_sub">你打开 App 时出现开屏广告，自动点「跳过」</string>
+    <string name="github_title">GitHub</string>
+    <string name="github_not_signed_in">未登录</string>
+    <string name="github_signed_in_as">已登录为 @%1$s</string>
+    <string name="github_intro">在 github.com/login/device 设备码登录，之后 Mika 可以访问你的仓库。</string>
+    <string name="github_code">用户代码: %1$s</string>
+    <string name="github_sign_in">使用 GitHub 登录</string>
+    <string name="github_copy">复制</string>
+    <string name="github_cancel">取消</string>
+    <string name="github_done">完成</string>
+    <string name="github_retry">重试</string>
+    <string name="github_failed">失败: %1$s</string>
+    <string name="github_copied">URL 已复制</string>
+    <string name="settings_chess">国际象棋</string>
+    <string name="settings_chess_sub">和 Mika 的引擎下一盘棋</string>
+    <string name="settings_pong">乒乓球</string>
+    <string name="settings_pong_sub">和 Mika 对打乒乓球</string>
 </resources>

@@ -83,6 +83,8 @@ sealed interface RunEvent {
          * 改派掉的轻量模型回复和旧记录里没有。
          */
         val repliedAtMs: Long? = null,
+        /** 模型随这次回复的思考块(Thinking);没有或空白为 null。给聊天页的思考块看,不进给模型的上文。 */
+        val thinking: String? = null,
     ) : RunEvent {
         /** 这次回复真的驱动了这一步(改派掉的轻量模型回复不算)。 */
         val acted: Boolean get() = role != "light_rejected"
@@ -189,6 +191,10 @@ sealed interface RunEvent {
         val outward: Boolean = false,
         /** 这次调用走过的外部 MCP 连接器(配置里的名字);没走 MCP 为 null。 */
         val mcpConnector: String? = null,
+        /** 终端命令(run_command / root_run_command)的命令原文;步骤里画成终端卡片,不是命令为 null。 */
+        val command: String? = null,
+        /** 上面那条终端命令的输出摘要(已脱敏、截短);没有输出或不是命令为 null。 */
+        val output: String? = null,
     ) : RunEvent
 
     @Serializable @SerialName("state")

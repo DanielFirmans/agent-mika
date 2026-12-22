@@ -73,7 +73,8 @@ internal class TaskRunControl(
 
     /** 回答提问;已经不在等(超时后才答、已答过)时调 [tooLate] 告诉用户这条回答没用上。 */
     fun answer(text: String, tooLate: () -> Unit) {
-        if (loop() == null) return
+        // 没有智能体循环(OpenCode 引擎的运行):回答照样走收件箱,运行方自己绑了处理器接它
+        if (loop() == null && state._state.value !is TaskState.WaitingInput) return
         if (state._state.value is TaskState.WaitingInput) scope.launch {
             if (inbox.send(RunInput.Answer(text)) != InputReceipt.Accepted) tooLate()
         }

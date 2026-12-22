@@ -3,6 +3,7 @@ package com.wangzan101.mika.chat.ui
 import com.wangzan101.mika.core.agent.GoalChecklist
 import com.wangzan101.mika.core.agent.QuoteMessage
 import com.wangzan101.mika.core.agent.AttachedPage
+import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.ui.components.DirectionalIcon
 import android.widget.Toast
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -20,11 +21,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -41,6 +44,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -63,8 +67,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -117,9 +125,10 @@ internal fun LazyListScope.exchange(
     }
     if (ex.goal.isNotEmpty()) item("u$index") {
         JumpHighlight(highlightKey == "u$index", reduceMotion) {
-            UserBubble(ex.goal, conversationId, key = "u$index", edited = ex.edited, editHistory = ex.editHistory, turnIndex = index)
+            UserBubble(displayUserBubbleText(ex.goal), conversationId, key = "u$index", edited = ex.edited, editHistory = ex.editHistory, turnIndex = index)
         }
     }
+    // Thought lives inside CommandGroupCard; avoid rendering a duplicate ThoughtBlocks pill outside.
     val paused = ex.status is ExchangeStatus.Paused || ex.status is ExchangeStatus.WaitingUnlock ||
         ex.status is ExchangeStatus.NeedsTakeover || ex.status is ExchangeStatus.NeedsConfirmation ||
         ex.status is ExchangeStatus.NeedsInput || ex.status is ExchangeStatus.Queued
@@ -128,7 +137,9 @@ internal fun LazyListScope.exchange(
     // 插话:干活中作为右侧一步插进步骤里(见 [StepLine]);没在跑步骤(结束了、或在写总结)时收成紧跟
     // 用户消息下面的一条弱化小字,和前面的主对话区分主从。撤回的插话不显示。
     val steers = ex.steers.filterNot { it.state == SteerState.Withdrawn }
-    if (active && !answering) {
+    val hasLiveTimeline = ex.activities.any { it.kind == "thought" || it.command != null || it.kind == "plan" } ||
+        ex.thoughts.isNotEmpty() || ex.stepActions.isNotEmpty()
+    if (active && (!answering || hasLiveTimeline)) {
         item("s$index") { WorkBlock(ex, steers.map { it.text }, reduceMotion, backgroundNote, vm::openConversation, openRun) }
     } else {
         steers.forEach { n ->
@@ -136,11 +147,21 @@ internal fun LazyListScope.exchange(
                 JumpHighlight(highlightKey == "m$index-${n.id}", reduceMotion) { SteerSupplement(n.text) }
             }
         }
+        if (!active && ex.steps.isNotEmpty()) {
+            item("s$index") { WorkedSummary(ex, openRun) }
+        }
     }
     ex.draft?.takeIf(String::isNotBlank)?.let { draft -> item("d$index") { DraftText(draft, ex.waitingForModel) } }
     item("r$index") {
-        JumpHighlight(highlightKey == "r$index", reduceMotion) {
-            StatusCard(ex.status, stage, vm, ex.recordedRun, "r$index", conversationId = conversationId, recover = recover)
+        val ctx = LocalContext.current
+        val markVer by MessageMarksStore.version.collectAsState()
+        val hidden = remember(conversationId, markVer, index) {
+            MessageMarksStore.get(ctx, conversationId, "r$index").hidden
+        }
+        if (!hidden) {
+            JumpHighlight(highlightKey == "r$index", reduceMotion) {
+                StatusCard(ex.status, stage, vm, ex.recordedRun, "r$index", conversationId = conversationId, recover = recover)
+            }
         }
     }
     // 这一轮结束后留在后台运行的那一页:还开着是绿色一行(能关),关了是一句原因
@@ -298,7 +319,7 @@ internal fun UserBubble(
 
 @Composable
 private fun UserBubbleText(words: String) {
-    Text(words, Modifier.padding(horizontal = 13.dp, vertical = 9.dp), style = BubbleText, color = MikaTheme.colors.ink)
+    Text(displayUserBubbleText(words), Modifier.padding(horizontal = 13.dp, vertical = 9.dp), style = BubbleText, color = MikaTheme.colors.ink)
 }
 
 /** 长按抬起的那条消息:[color] 底、带阴影;太长时(最高半屏)只露开头,下面裁掉。 */
@@ -313,13 +334,15 @@ private fun LiftedMessage(shape: Shape, color: Color, content: @Composable () ->
 /** 对话页里截图缩略图的宽。 */
 private val ChatThumbWidth = 110.dp
 
-/** 正在生成的回答:和完成后的回答一样放在淡灰底上。 */
+/** 正在生成的回答:和完成后的回答一样直接排在背景上;streaming 时末尾附带 cl0udly 同款 `>_` 闪动光标。 */
 @Composable
 private fun DraftText(text: String, generating: Boolean) {
-    MarkdownText(
-        text, AnswerText.copy(color = MikaTheme.colors.ink),
-        Modifier.padding(bottom = ReplyGap).answerSurface(), streaming = generating,
-    )
+    Column(Modifier.padding(bottom = ReplyGap).answerPlain()) {
+        MarkdownText(text, AnswerText.copy(color = MikaTheme.colors.ink), streaming = generating)
+        if (generating) {
+            TerminalCursorBlink(Modifier.padding(top = 4.dp).size(18.dp), color = MikaTheme.colors.accent)
+        }
+    }
 }
 
 /** 结束后插话收成的弱化小字:右对齐、比正文淡一点点,紧跟用户消息下面,和主回答区分主从。 */
@@ -353,14 +376,19 @@ private fun SteerStepPill(text: String) {
 @Composable
 internal fun AnswerArea(key: String, answer: String, modifier: Modifier, content: @Composable () -> Unit) {
     val plain = remember(answer) { MarkdownModel.toPlainText(answer) }
-    MessageArea(
-        key, QuoteMessage.From.Mika, plain, "selectable-answer", modifier,
-        lifted = {
-            LiftedMessage(MikaShapes.AnswerBubble, MikaTheme.colors.surface) {
-                MarkdownText(answer, AnswerText.copy(color = MikaTheme.colors.ink), Modifier.padding(horizontal = 14.dp, vertical = 12.dp), streaming = false)
-            }
-        },
-    ) { content() }
+    Column(Modifier.fillMaxWidth()) {
+        MessageArea(
+            key, QuoteMessage.From.Mika, plain, "selectable-answer", modifier,
+            lifted = {
+                LiftedMessage(MikaShapes.AnswerBubble, MikaTheme.colors.surface) {
+                    MarkdownText(answer, AnswerText.copy(color = MikaTheme.colors.ink), Modifier.padding(horizontal = 14.dp, vertical = 12.dp), streaming = false)
+                }
+            },
+        ) { content() }
+        if (plain.isNotBlank()) {
+            MessageActionBar(markdown = answer, plainText = plain, msgKey = key)
+        }
+    }
 }
 
 /** 同一句话下面几条回复之间的距离。 */
@@ -374,6 +402,65 @@ internal val ReplyGap = 8.dp
 internal fun Modifier.answerSurface(joinedAbove: Boolean = false): Modifier =
     background(MikaTheme.colors.answer, if (joinedAbove) MikaShapes.AnswerBubbleJoined else MikaShapes.AnswerBubble)
         .padding(horizontal = 13.dp, vertical = 10.dp)
+
+/** 回答不再套灰底:直接排在对话背景上,只留一点点左右内边距。 */
+@Composable
+internal fun Modifier.answerPlain(): Modifier = padding(horizontal = 2.dp, vertical = 2.dp)
+
+/**
+ * 结束后收起来的一行「工作了多久 · 几步」,点开原地看每一步,还能进完整的运行过程。
+ * [chatItemKeys] 里这一步和 [WorkBlock] 占同一个 key「s$index」。
+ */
+@Composable
+private fun WorkedSummary(ex: Exchange, openRun: (String) -> Unit) {
+    val c = MikaTheme.colors
+    var expanded by rememberSaveable(ex.runId, ex.startedAt) { mutableStateOf(false) }
+    val steps = ex.steps.size
+    val elapsed = ex.elapsedMs?.let { ChatCopy.clock(it) }
+    val label = if (elapsed != null) pluralStringResource(R.plurals.chat_worked_summary, steps, elapsed, steps)
+        else pluralStringResource(R.plurals.chat_steps_only, steps, steps)
+    val cmdActions = remember(ex.stepActions) { ex.stepActions.values.flatten().filter { it.command != null } }
+    val timelineItems = remember(ex.activities) { dedupActivities(ex.activities.filter { it.kind == "thought" || it.command != null }) }
+    val latestPlan = remember(ex.activities) { ex.activities.lastOrNull { it.kind == "plan" && !it.output.isNullOrBlank() } }
+    Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+        if (timelineItems.isNotEmpty() || cmdActions.isNotEmpty() || ex.thoughts.isNotEmpty()) {
+            CommandGroupCard(
+                commands = cmdActions,
+                thoughts = ex.thoughts,
+                activities = timelineItems,
+                active = false,
+                stopped = ex.status is ExchangeStatus.Cancelled,
+                runId = ex.runId,
+                modifier = Modifier.padding(bottom = 4.dp),
+            )
+        }
+        latestPlan?.let { planAct ->
+            PlanCard(planAct, active = false, runId = ex.runId, modifier = Modifier.padding(bottom = 6.dp))
+        }
+        Row(
+            Modifier.clip(MikaShapes.Pill).clickable(role = Role.Button) { expanded = !expanded }.padding(vertical = 4.dp)
+                .testTag("worked-summary"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(label, style = DoneText, color = c.ink3)
+            Icon(if (expanded) MikaIcons.ChevronUp else MikaIcons.ChevronDown, null, Modifier.size(14.dp), tint = c.ink3)
+        }
+        if (expanded) {
+            StepLine(ex.steps, ex.stepActions, emptyList(), live = false, paused = false)
+            ex.recordedRun?.let { id ->
+                Row(
+                    Modifier.padding(top = 2.dp).clip(MikaShapes.Pill).clickable(role = Role.Button) { openRun(id) }
+                        .padding(horizontal = 4.dp, vertical = 4.dp).testTag("worked-view-process"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.chat_view_process), style = DoneText, color = c.ink3)
+                    DirectionalIcon(MikaIcons.Chevron, null, Modifier.size(12.dp), tint = c.ink3)
+                }
+            }
+        }
+    }
+}
 
 /** Mika 连发时两条回话之间的距离。 */
 internal val JoinedReplyGap = 3.dp
@@ -405,22 +492,46 @@ internal fun WorkBlock(
     val paused = ChatCopy.paused(ex.status)
     val elapsed = rememberElapsed(ex.startedAt)
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 24.dp),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            BreathingDot(paused, reduceMotion)
-            Text(
-                ChatCopy.progressLine(ex),
-                // 等手机座位时点这一行去占着手机的那个对话
-                Modifier.weight(1f).then(ex.seatHolder?.let { id -> Modifier.clickable(role = Role.Button) { openConversation(id) } } ?: Modifier),
-                style = NowText, color = c.ink,
-                maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
-            if (elapsed != null) Text(ChatCopy.clock(elapsed), style = ClockText, color = c.ink3)
+        if (!paused) {
+            Thinking(reduceMotion)
+            if (elapsed != null) {
+                Text(ChatCopy.clock(elapsed), style = ClockText, color = c.ink3, modifier = Modifier.padding(top = 4.dp))
+            }
+        } else {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 24.dp),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                BreathingDot(paused, reduceMotion)
+                Text(
+                    ChatCopy.progressLine(ex),
+                    // 等手机座位时点这一行去占着手机的那个对话
+                    Modifier.weight(1f).then(ex.seatHolder?.let { id -> Modifier.clickable(role = Role.Button) { openConversation(id) } } ?: Modifier),
+                    style = NowText, color = c.ink,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+                if (elapsed != null) Text(ChatCopy.clock(elapsed), style = ClockText, color = c.ink3)
+            }
         }
         ex.goals?.let { GoalChecklistRow(it, ex.runId) }
+        val liveCmds = remember(ex.stepActions) { ex.stepActions.values.flatten().filter { it.command != null } }
+        val liveTimeline = remember(ex.activities) { dedupActivities(ex.activities.filter { it.kind == "thought" || it.command != null }) }
+        val livePlan = remember(ex.activities) { ex.activities.lastOrNull { it.kind == "plan" && !it.output.isNullOrBlank() } }
+        if (liveTimeline.isNotEmpty() || liveCmds.isNotEmpty() || ex.thoughts.isNotEmpty()) {
+            CommandGroupCard(
+                commands = liveCmds,
+                thoughts = ex.thoughts,
+                activities = liveTimeline,
+                active = true,
+                stopped = false,
+                runId = ex.runId,
+                modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
+            )
+        }
+        livePlan?.let { planAct ->
+            PlanCard(planAct, active = true, runId = ex.runId, modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
+        }
         if (ex.steps.isNotEmpty() || steers.isNotEmpty()) StepLine(ex.steps, ex.stepActions, steers, live = true, paused = paused)
         // 跑的时候就能进运行过程(页面按秒接着长);结束后收进「做了 N 步 · 查看过程」那一行
         ex.recordedRun?.let { id ->
@@ -459,6 +570,54 @@ private fun GoalChecklistRow(goals: GoalChecklist, runId: String?) {
         }
         if (expanded) goals.items.forEachIndexed { i, goal ->
             Text("${if (i + 1 in goals.confirmed) "✓" else "○"}  $goal", style = NoteText, color = c.ink2)
+        }
+    }
+}
+
+/**
+ * 可收起的思考块:一行「在想 · 箭头」;点开把模型随回复给出的思考块(运行事件里的 Thinking,按到手先后)
+ * 显示成左侧竖线的正文,排在用户的话下面。
+ */
+@Composable
+private fun ThoughtBlocks(thoughts: List<String>, runId: String?) {
+    val c = MikaTheme.colors
+    var expanded by rememberSaveable(runId) { mutableStateOf(false) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+            .background(c.surface)
+            .border(1.dp, c.hair, androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+            .testTag("thought-blocks"),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button) { expanded = !expanded }
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text("Thought", style = DoneText, color = c.ink2, fontWeight = FontWeight.Medium)
+            Icon(
+                MikaIcons.Chevron,
+                null,
+                Modifier.size(12.dp).rotate(if (expanded) 90f else 0f),
+                tint = c.ink3,
+            )
+        }
+        if (expanded) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                thoughts.forEach { text ->
+                    MarkdownText(text, MikaType.Caption.copy(color = c.ink3))
+                }
+            }
         }
     }
 }
@@ -562,12 +721,16 @@ private fun StepItem(
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             if (subtitle.isNotEmpty()) Text(subtitle, style = MikaType.Hint, color = c.ink3, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            // 点开:这一步实际做的几件事,一件一行「做了什么 · 对什么 · 结果」,说法和运行过程页一样
+            // 点开:这一步实际做的几件事;终端命令画成 `$ 命令` + 输出的小卡片,其余一件一行「做了什么 · 对什么 · 结果」
             if (open) actions.forEach { a ->
-                Text(
-                    ChatCopy.actionLine(a), Modifier.padding(top = 2.dp),
-                    style = MikaType.Hint, color = if (a.failed) c.bad else c.ink3, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
+                if (a.command != null) {
+                    TerminalAction(a, Modifier.padding(top = 6.dp))
+                } else {
+                    Text(
+                        ChatCopy.actionLine(a), Modifier.padding(top = 2.dp),
+                        style = MikaType.Hint, color = if (a.failed) c.bad else c.ink3, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
         // 能点开的只有有动作的那些:右边一个小箭头,点开时朝下
@@ -576,6 +739,458 @@ private fun StepItem(
             Modifier.padding(start = 6.dp).size(12.dp).graphicsLayer { rotationZ = if (open) if (rtl) -90f else 90f else 0f },
             tint = c.ink3,
         )
+    }
+}
+
+/** 等宽字:终端命令卡片里的 `$ 命令` 和输出。 */
+private val TerminalText = MikaType.Hint.copy(fontFamily = FontFamily.Monospace)
+
+/** cl0udly `PulsingLogo`: blinking `>_` terminal cursor rendered while generating or running commands. */
+@Composable
+internal fun TerminalCursorBlink(modifier: Modifier = Modifier, color: Color = MikaTheme.colors.accent) {
+    val reduce = MikaTheme.reduceMotion
+    val blink = if (reduce) {
+        1f
+    } else {
+        androidx.compose.animation.core.rememberInfiniteTransition(label = "term-cursor").animateFloat(
+            initialValue = 0.12f,
+            targetValue = 1f,
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                animation = androidx.compose.animation.core.tween(520),
+                repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
+            ),
+            label = "term-blink",
+        ).value
+    }
+    androidx.compose.foundation.Canvas(modifier) {
+        val s = size.minDimension
+        val w = s * 0.13f
+        val p = androidx.compose.ui.graphics.Path().apply {
+            moveTo(s * 0.18f, s * 0.25f)
+            lineTo(s * 0.48f, s * 0.50f)
+            lineTo(s * 0.18f, s * 0.75f)
+        }
+        drawPath(
+            p,
+            color,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = w,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                join = androidx.compose.ui.graphics.StrokeJoin.Round,
+            ),
+        )
+        drawLine(
+            color = color.copy(alpha = blink),
+            start = Offset(s * 0.58f, s * 0.78f),
+            end = Offset(s * 0.86f, s * 0.78f),
+            strokeWidth = w,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        )
+    }
+}
+
+/** Red warning triangle matching cl0udly's failed/cancelled command indicator. */
+@Composable
+private fun WarningTriangleIcon(modifier: Modifier = Modifier, color: Color = MikaTheme.colors.bad) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = w * 0.11f
+        val p = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * 0.5f, h * 0.12f)
+            lineTo(w * 0.90f, h * 0.86f)
+            lineTo(w * 0.10f, h * 0.86f)
+            close()
+        }
+        drawPath(
+            p,
+            color,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = stroke,
+                join = androidx.compose.ui.graphics.StrokeJoin.Round,
+            ),
+        )
+        drawLine(color, Offset(w * 0.5f, h * 0.36f), Offset(w * 0.5f, h * 0.62f), strokeWidth = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        drawCircle(color, radius = stroke * 0.55f, center = Offset(w * 0.5f, h * 0.74f))
+    }
+}
+
+/** Collapsible `Plan X/Y` card matching cl0udly's `todowrite` card. */
+@Composable
+private fun PlanCard(
+    act: RunEvent.Activity,
+    active: Boolean,
+    runId: String?,
+    modifier: Modifier = Modifier,
+) {
+    val c = MikaTheme.colors
+    val items = remember(act.output) {
+        runCatching {
+            val arr = kotlinx.serialization.json.Json.parseToJsonElement(act.output.orEmpty()) as? kotlinx.serialization.json.JsonArray
+            arr?.mapNotNull { el ->
+                val o = el as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
+                val content = (o["content"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.trim().orEmpty()
+                val status = (o["status"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.trim().orEmpty()
+                if (content.isEmpty() || status == "cancelled") null else status to content
+            }.orEmpty()
+        }.getOrDefault(emptyList())
+    }
+    if (items.isEmpty()) return
+    val done = items.count { it.first == "completed" }
+    val allDone = done == items.size
+    var open by rememberSaveable(runId, "plan-card") { mutableStateOf(true) }
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(c.surface)
+            .border(1.dp, c.hair, shape),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button) { open = !open }
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(MikaIcons.ListChecks, null, Modifier.size(18.dp), tint = c.ink3)
+            Text("Plan $done/${items.size}", style = DoneText.copy(fontWeight = FontWeight.Medium, fontSize = 14.sp), color = c.ink, modifier = Modifier.weight(1f))
+            Icon(MikaIcons.ChevronDown, null, Modifier.size(16.dp).rotate(if (open) 0f else -90f), tint = c.ink3)
+            if (allDone || !active) {
+                Icon(MikaIcons.Check, null, Modifier.size(16.dp), tint = c.ok)
+            } else {
+                TerminalCursorBlink(Modifier.size(14.dp), color = c.accent)
+            }
+        }
+        if (open) {
+            Column(
+                Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp),
+            ) {
+                items.forEach { (status, text) ->
+                    val completed = status == "completed"
+                    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(
+                            Modifier
+                                .padding(top = 2.dp)
+                                .size(16.dp)
+                                .clip(CircleShape)
+                                .background(if (completed) c.ink3.copy(alpha = 0.7f) else Color.Transparent)
+                                .border(if (completed) 0.dp else 1.5.dp, if (completed) Color.Transparent else c.ink3, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (completed) Icon(MikaIcons.Check, null, Modifier.size(10.dp), tint = c.bg)
+                        }
+                        Text(
+                            text,
+                            style = MikaType.Caption.copy(fontSize = 13.5.sp, lineHeight = 19.sp),
+                            color = if (completed) c.ink2 else c.ink,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 3-level collapsible command group matching cl0udly:
+ * Level 1: `Thought, ran N commands, M failed ⌄`
+ * Level 2: chronological list of thoughts & commands (`$cmd` truncated + `›` + red warning triangle when failed)
+ * Level 3: `$ cmd` box + dark monospace output box + green/red status dot (`● exit 0, X.Xs` / `failed`).
+ */
+internal fun dedupActivities(list: List<RunEvent.Activity>): List<RunEvent.Activity> {
+    if (list.isEmpty()) return list
+    val out = ArrayList<RunEvent.Activity>(list.size)
+    val indexByCall = HashMap<String, Int>()
+    for (act in list) {
+        val cid = act.callId
+        val prev = if (cid != null) indexByCall[cid] else null
+        if (prev != null) {
+            out[prev] = act
+        } else {
+            if (cid != null) indexByCall[cid] = out.size
+            out += act
+        }
+    }
+    return out
+}
+
+@Composable
+internal fun CommandGroupCard(
+    commands: List<StepAction>,
+    thoughts: List<String> = emptyList(),
+    activities: List<RunEvent.Activity> = emptyList(),
+    active: Boolean,
+    stopped: Boolean,
+    runId: String?,
+    modifier: Modifier = Modifier,
+) {
+    val c = MikaTheme.colors
+    val useChrono = activities.isNotEmpty()
+    val thoughtCount = if (useChrono) activities.count { it.kind == "thought" } else thoughts.count { it.isNotBlank() }
+    val cmdCount = if (useChrono) activities.count { it.command != null } else commands.size
+    val failedCount = if (useChrono) activities.count { it.command != null && it.failed } else commands.count { it.failed }
+    var groupOpen by rememberSaveable(runId, "cmd-group") { mutableStateOf(active) }
+    val summary = buildString {
+        if (thoughtCount > 0) append("Thought")
+        if (cmdCount > 0) {
+            if (isNotEmpty()) append(", ")
+            append(
+                when {
+                    cmdCount == 1 && failedCount == 1 -> if (isEmpty()) "Ran a command, failed" else "ran a command, failed"
+                    cmdCount == 1 -> if (isEmpty()) "Ran a command" else "ran a command"
+                    failedCount > 0 -> if (isEmpty()) "Ran $cmdCount commands, $failedCount failed" else "ran $cmdCount commands, $failedCount failed"
+                    else -> if (isEmpty()) "Ran $cmdCount commands" else "ran $cmdCount commands"
+                },
+            )
+        }
+        if (isEmpty()) append("Working")
+    }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            Modifier
+                .clip(MikaShapes.Pill)
+                .clickable(role = Role.Button) { groupOpen = !groupOpen }
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (active) TerminalCursorBlink(Modifier.size(16.dp), color = c.accent)
+            Text(summary, style = DoneText, color = c.ink2, fontWeight = FontWeight.Medium)
+            Icon(
+                MikaIcons.ChevronDown,
+                null,
+                Modifier.size(14.dp).rotate(if (groupOpen) 0f else -90f),
+                tint = c.ink3,
+            )
+        }
+        if (groupOpen) {
+            val shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .background(c.surface)
+                    .border(1.dp, c.hair, shape),
+            ) {
+                if (useChrono) {
+                    activities.forEachIndexed { idx, act ->
+                        if (idx > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.hair.copy(alpha = 0.6f)))
+                        if (act.kind == "thought") {
+                            var thoughtOpen by rememberSaveable(runId, "cth-$idx") { mutableStateOf(false) }
+                            Column(Modifier.fillMaxWidth()) {
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable { thoughtOpen = !thoughtOpen }
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text("Thought", style = DoneText.copy(fontWeight = FontWeight.Medium), color = c.ink2, modifier = Modifier.weight(1f))
+                                    Icon(
+                                        MikaIcons.Chevron,
+                                        null,
+                                        Modifier.size(12.dp).rotate(if (thoughtOpen) 90f else 0f),
+                                        tint = c.ink3,
+                                    )
+                                }
+                                if (thoughtOpen && !act.output.isNullOrBlank()) {
+                                    Text(
+                                        act.output.orEmpty().trim(),
+                                        style = MikaType.Caption.copy(lineHeight = 18.sp),
+                                        color = c.ink3,
+                                        modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+                                    )
+                                }
+                            }
+                        } else {
+                            var cmdOpen by rememberSaveable(runId, "ccmd-$idx") { mutableStateOf(active && idx == activities.lastIndex) }
+                            val sa = StepAction(
+                                label = act.label,
+                                target = act.target,
+                                effect = act.effect,
+                                failed = act.failed,
+                                command = act.command,
+                                output = act.output,
+                            )
+                            Column(Modifier.fillMaxWidth()) {
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable { cmdOpen = !cmdOpen }
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        sa.command.orEmpty().replace('\n', ' '),
+                                        style = TerminalText,
+                                        color = c.ink,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (sa.effect == "running…") {
+                                        TerminalCursorBlink(Modifier.size(13.dp), color = c.accent)
+                                    }
+                                    Icon(
+                                        MikaIcons.Chevron,
+                                        null,
+                                        Modifier.size(12.dp).rotate(if (cmdOpen) 90f else 0f),
+                                        tint = c.ink3,
+                                    )
+                                    if (sa.failed) WarningTriangleIcon(Modifier.size(15.dp), color = c.bad)
+                                }
+                                if (cmdOpen) {
+                                    TerminalAction(sa, Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp))
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    var rowCount = 0
+                    thoughts.filter { it.isNotBlank() }.forEachIndexed { tIdx, thought ->
+                        var thoughtOpen by rememberSaveable(runId, "th-$tIdx") { mutableStateOf(false) }
+                        if (rowCount++ > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.hair.copy(alpha = 0.6f)))
+                        Column(Modifier.fillMaxWidth()) {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable { thoughtOpen = !thoughtOpen }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text("Thought", style = DoneText.copy(fontWeight = FontWeight.Medium), color = c.ink2, modifier = Modifier.weight(1f))
+                                Icon(
+                                    MikaIcons.Chevron,
+                                    null,
+                                    Modifier.size(12.dp).rotate(if (thoughtOpen) 90f else 0f),
+                                    tint = c.ink3,
+                                )
+                            }
+                            if (thoughtOpen) {
+                                Text(
+                                    thought.trim(),
+                                    style = MikaType.Caption.copy(lineHeight = 18.sp),
+                                    color = c.ink3,
+                                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+                                )
+                            }
+                        }
+                    }
+                    commands.forEachIndexed { idx, a ->
+                        var cmdOpen by rememberSaveable(runId, "cmd-$idx") { mutableStateOf(active && idx == commands.lastIndex) }
+                        if (rowCount++ > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.hair.copy(alpha = 0.6f)))
+                        Column(Modifier.fillMaxWidth()) {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable { cmdOpen = !cmdOpen }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    a.command.orEmpty().replace('\n', ' '),
+                                    style = TerminalText,
+                                    color = c.ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Icon(
+                                    MikaIcons.Chevron,
+                                    null,
+                                    Modifier.size(12.dp).rotate(if (cmdOpen) 90f else 0f),
+                                    tint = c.ink3,
+                                )
+                                if (a.failed) WarningTriangleIcon(Modifier.size(15.dp), color = c.bad)
+                            }
+                            if (cmdOpen) {
+                                TerminalAction(a, Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (stopped) {
+            Row(
+                Modifier.padding(start = 4.dp, top = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(Modifier.size(8.dp).background(c.ink3, androidx.compose.foundation.shape.RoundedCornerShape(2.dp)))
+                Text("Stopped", style = DoneText, color = c.ink3)
+            }
+        }
+    }
+}
+
+/** cl0udly-style terminal command card: `$ command`, dark monospace output block, and exit status dot. */
+@Composable
+private fun TerminalAction(a: StepAction, modifier: Modifier = Modifier) {
+    val c = MikaTheme.colors
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(c.surface)
+            .border(1.dp, c.hair, shape)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                .background(c.fill)
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text("$", style = TerminalText, color = c.ink3)
+            Text(a.command.orEmpty(), Modifier.weight(1f), style = TerminalText, color = c.ink)
+        }
+        val out = a.output?.takeIf(String::isNotBlank)
+        when {
+            out != null -> Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                    .background(if (c.isDark) Color(0xFF0A0A0C) else c.fill.copy(alpha = 0.6f))
+                    .border(1.dp, c.hair.copy(alpha = 0.6f), androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+            ) {
+                Text(out, style = TerminalText, color = if (a.failed) c.bad else c.ink2)
+            }
+            a.failed -> Text(ChatCopy.actionLine(a), style = TerminalText, color = c.bad)
+            a.effect == "running…" -> Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                TerminalCursorBlink(Modifier.size(13.dp), color = c.accent)
+                Text("Running…", style = TerminalText, color = c.accent)
+            }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Box(Modifier.size(6.dp).background(if (a.failed) c.bad else c.ok, CircleShape))
+            val statusLabel = a.effect?.takeIf { it.startsWith("exit ") || it.startsWith("failed") }
+                ?: if (a.failed) "failed" else "exit 0"
+            Text(
+                statusLabel,
+                style = TerminalText.copy(fontSize = 11.sp),
+                color = if (a.failed) c.bad else c.ink3,
+            )
+        }
     }
 }
 

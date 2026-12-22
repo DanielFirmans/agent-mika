@@ -326,4 +326,13 @@
     <string name="chat_edited_resend">Kirim ulang</string>
     <string name="chat_resend_edited_title">Kirim ulang pesan yang diedit</string>
     <string name="chat_hide_edits">Sembunyikan editan</string>
+    <string name="chat_share">Bagikan</string>
+    <string name="chat_listen">Bacakan</string>
+    <string name="chat_listen_stop">Hentikan bacaan</string>
+    <plurals name="chat_worked_summary">
+        <item quantity="other">Bekerja %1$s · %2$d langkah</item>
+    </plurals>
+    <plurals name="chat_steps_only">
+        <item quantity="other">%1$d langkah</item>
+    </plurals>
 </resources>

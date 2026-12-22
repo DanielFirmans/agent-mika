@@ -129,6 +129,8 @@ internal class ChatSendOps(private val vm: ChatViewModel, private val session: C
      * 不走前台时任务在跑就插给它(不另开),空着时开新任务。[editHistory] 是编辑重发时这句改前的版本。
      * 重发的 [beforeSend] 在入口确认接得下这句后才截断旧轮次。
      */
+    private fun openCodeDirect(id: String): Boolean = vm.openCodeEngineActive(id)
+
     private fun deliver(
         id: String,
         goal: String,
@@ -136,6 +138,13 @@ internal class ChatSendOps(private val vm: ChatViewModel, private val session: C
         editHistory: List<String> = emptyList(),
         beforeSend: (() -> Boolean)? = null,
     ): Boolean {
+        // Direct inline OpenCode: bypass front_desk so storage/coding runs in ~2-5s with live Thought + Command cards.
+        if (openCodeDirect(id)) {
+            if (composer == ComposerMode.Busy && beforeSend == null) return steer(id, goal)
+            if (composer != ComposerMode.Idle || beforeSend?.invoke() == false) return false
+            begin(goal, id, editHistory = editHistory)
+            return true
+        }
         val desk = vm.deskFor(id)
         if (desk != null) {
             claim(id)

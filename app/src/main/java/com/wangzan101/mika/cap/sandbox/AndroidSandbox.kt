@@ -129,6 +129,8 @@ class AndroidSandbox internal constructor(
     private val workspaceMax: () -> Long = { SANDBOX_WORKSPACE_MAX_BYTES },
     /** 这个工作区里的命令都带上的环境变量(项目级,见 [com.wangzan101.mika.chat.ProjectEnvStore]);只经进程环境进沙箱。 */
     private val workspaceEnv: (workspace: String) -> Map<String, String> = { emptyMap() },
+    /** 起命令前把 App 里的账号配置(如 GitHub 的 git 身份和凭据)同步进沙箱家目录;在 IO 线程里调,不抛错。 */
+    private val syncHome: () -> Unit = {},
 ) : SandboxPort {
     override val tree get() = dirs.tree
 
@@ -143,6 +145,10 @@ class AndroidSandbox internal constructor(
         clientScript = { context.assets.open("sandbox/mika").use { it.readBytes() } },
         folderFiles = GrantedFolderFiles(context.applicationContext),
         workspaceEnv = { ws -> (context.applicationContext as? com.wangzan101.mika.MikaApp)?.workspaceEnv(ws).orEmpty() },
+        syncHome = {
+            val app = context.applicationContext as? com.wangzan101.mika.MikaApp
+            com.wangzan101.mika.settings.GitHubSandbox.sync(SandboxDirs(context), app?.github?.account)
+        },
     )
 
     override fun workspaceMaxBytes(): Long =
@@ -194,6 +200,7 @@ class AndroidSandbox internal constructor(
                 dir(workspace).also {
                     dirs.ensureBindSources(it)
                     syncClientScript()
+                    syncHome()
                     // cwd 在工作区里不存在就建上(逐段、不跟随链接);建不了的不建,让 PRoot 自己报错
                     rel.takeIf { c -> c.isNotEmpty() }?.let { c -> runCatching { files.mkdirs(it, c) } }
                     if (network) writeResolvConf()
@@ -233,7 +240,18 @@ class AndroidSandbox internal constructor(
      * 一来就先停掉进程、收回许可,不会被一个任务里开着的 server 挡上一个小时;之后再调这个进程就报连接已断。
      * 建目录到启动这一段另拿一次短的 shared,独占的要等它做完才删,启动完再核一次有没有被收回。
      */
-    override suspend fun openProcess(workspace: String, argv: List<String>, cwd: String?, environment: Map<String, String>): SandboxProcess {
+    override suspend fun openProcess(workspace: String, argv: List<String>, cwd: String?, environment: Map<String, String>): SandboxProcess =
+        openProcess(workspace, argv, cwd, environment, 3600)
+
+    /**
+     * [openProcess] 的限时版:启动器的时限由 [timeoutSec] 定(0 为不限时)。OpenCode 引擎的常驻 server 用不限时,
+     * 免得跑超过一小时被启动器收掉;[extraBinds] 是追加的挂载(形如 `-b 宿主路径:容器路径`),OpenCode 引擎靠它
+     * 把整个工作区根目录挂进去,server 里的会话才够得着各对话的工作区。其余照旧。
+     */
+    suspend fun openProcess(
+        workspace: String, argv: List<String>, cwd: String?, environment: Map<String, String>,
+        timeoutSec: Int, extraBinds: List<String> = emptyList(),
+    ): SandboxProcess {
         val network = (status() as? SandboxStatus.Ready)?.network == true
         val rel = cwd?.takeIf { it.isNotEmpty() }?.let { c ->
             val n = SandboxPaths.normalize(c)?.takeIf(SandboxPaths::isWritable)
@@ -249,6 +267,7 @@ class AndroidSandbox internal constructor(
                     dir(workspace).also {
                         dirs.ensureBindSources(it)
                         syncClientScript()
+                        syncHome()
                         rel.takeIf { c -> c.isNotEmpty() }?.let { c -> runCatching { files.mkdirs(it, c) } }
                         if (network) writeResolvConf()
                     }
@@ -256,17 +275,17 @@ class AndroidSandbox internal constructor(
                 val hostModelsDir = environment[ProcRunner.LOCAL_AI_HOST_DIR_ENV]
                     ?.let(::File)
                     ?.takeIf { it.isDirectory && it.canRead() }
-                val extraBinds = if (hostModelsDir != null) {
+                val extraBinds = (if (hostModelsDir != null) {
                     listOf("-b", "${hostModelsDir.path}:${ProcRunner.LOCAL_AI_CONTAINER_MOUNT}")
                 } else {
                     emptyList()
-                }
+                }) + extraBinds
                 val cleanEnvironment = if (environment.containsKey(ProcRunner.LOCAL_AI_HOST_DIR_ENV)) {
                     environment - ProcRunner.LOCAL_AI_HOST_DIR_ENV
                 } else {
                     environment
                 }
-                val cmd = ProcRunner.argv(dirs, ws, rel, 3600, network, standIns(), argv, maxFileMb = maxFileMb(), extraBinds = extraBinds)
+                val cmd = ProcRunner.argv(dirs, ws, rel, timeoutSec, network, standIns(), argv, maxFileMb = maxFileMb(), extraBinds = extraBinds)
                 val env = ProcRunner.env(dirs, null, null, workspace, if (network) proxy() else "", extra = envOf(workspace) + cleanEnvironment)
                 val p = withContext(launcherThread + NonCancellable) {
                     sandboxProcess(cmd, env, mergeStderr = false).start()
@@ -319,6 +338,7 @@ class AndroidSandbox internal constructor(
                     dir(workspace).also {
                         dirs.ensureBindSources(it)
                         syncClientScript()
+                        syncHome()
                         if (network) writeResolvConf()
                     }
                 }

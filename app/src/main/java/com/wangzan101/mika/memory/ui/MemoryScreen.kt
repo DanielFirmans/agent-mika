@@ -8,10 +8,29 @@ import androidx.compose.ui.res.stringResource
 import com.wangzan101.mika.ui.components.keepsKeyboard
 import com.wangzan101.mika.ui.components.KeyboardDismissArea
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import com.wangzan101.mika.ui.components.MikaDialog
 import com.wangzan101.mika.ui.components.MikaNoticeDialog
 import com.wangzan101.mika.ui.components.MikaTextField
@@ -37,6 +56,7 @@ import com.wangzan101.mika.core.learn.memory.MemoryKind
 import com.wangzan101.mika.core.learn.memory.MemoryStore
 import com.wangzan101.mika.core.learn.memory.TaskMemory
 import com.wangzan101.mika.memory.MemoryRuntime
+import com.wangzan101.mika.memory.MemoryScope
 import com.wangzan101.mika.ui.components.ActionSheet
 import com.wangzan101.mika.ui.components.BarIconButton
 import com.wangzan101.mika.ui.components.ButtonKind
@@ -144,7 +164,6 @@ fun MemoryScreen(
     /** 系统分享来的技能文件:进来就打开导入页预览它。 */
     importRequest: SkillImportRequest? = null,
 ) {
-    BackHandler(onBack = onBack)
     var market by rememberSaveable { mutableStateOf(false) }
     var importing by rememberSaveable(importRequest) { mutableStateOf(importRequest != null) }
     if (market) {
@@ -156,11 +175,186 @@ fun MemoryScreen(
         return
     }
     val ui by vm.ui.collectAsState()
+    val tasks by vm.tasks.collectAsState()
+    var showMap by rememberSaveable { mutableStateOf(importRequest == null) }
+    BackHandler { if (!showMap) showMap = true else onBack() }
+    var pickedNode by remember { mutableStateOf<MemNode?>(null) }
+    var scopeFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var mapEditing by remember { mutableStateOf<Row?>(null) }
     var searching by rememberSaveable { mutableStateOf(false) }
     val searchable = ui.segment != Segment.Skills
 
+    if (showMap) {
+        val c = MikaTheme.colors
+        val activeFilter = scopeFilter?.let(MemoryScope::parse)
+        val scopedRows = remember(ui.rows, activeFilter) {
+            if (activeFilter == null) ui.rows else ui.rows.filter { MemoryScope.ofKeywords(it.keywords) == activeFilter }
+        }
+        val shelves = remember(scopedRows, ui.skills, tasks, activeFilter) {
+            listOf(
+                "About you" to scopedRows.filter { it.kind == MemoryKind.fact }.map { it.content },
+                "Preferences" to scopedRows.filter { it.kind == MemoryKind.preference }.map { it.content },
+                "Procedures" to scopedRows.filter { it.kind == MemoryKind.procedure }.map { it.content },
+                "Skills" to if (activeFilter == null) ui.skills.installed.map { it.name } else emptyList(),
+                "Tasks" to if (activeFilter == null) tasks.map { it.conclusion.ifBlank { it.goal } } else emptyList(),
+            ).filter { it.second.isNotEmpty() }
+        }
+        val totalFacts = shelves.sumOf { it.second.size }
+        Box(Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding()) {
+            MemoryGraphView(
+                shelves = shelves,
+                colors = GraphColors(
+                    line = c.hair,
+                    text = c.ink,
+                    dim = c.ink3,
+                    accent = if (c.isDark) Color(0xFFF1EFE9) else Color(0xFF18181A),
+                    node = if (c.isDark) Color(0xFFE5E5E0) else Color(0xFF3A3A3C),
+                ),
+                modifier = Modifier.fillMaxSize(),
+                onSelect = { pickedNode = it },
+            )
+            // Top bar matching cl0udly Memory Map + Scope filter strip
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape).background(c.surface).border(1.dp, c.hair, CircleShape).clickable(onClick = onBack),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(MikaIcons.Back, contentDescription = "Back", tint = c.ink, modifier = Modifier.size(20.dp))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape).background(c.surface).border(1.dp, c.hair, CircleShape).clickable { importing = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(MikaIcons.Download, contentDescription = "Import", tint = c.ink, modifier = Modifier.size(18.dp))
+                    }
+                }
+                Text(
+                    "Memory",
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = c.ink,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+                // Symmetrical scope filter strip: All | Global | Work | Private | Custom
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(c.surface.copy(alpha = 0.92f))
+                        .border(1.dp, c.hair, RoundedCornerShape(12.dp))
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    val tabs = listOf<Pair<String?, String>>(null to "All") + MemoryScope.entries.map { it.id to it.label }
+                    tabs.forEach { (id, label) ->
+                        val active = scopeFilter == id
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .height(30.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(if (active) c.accentSoft else Color.Transparent)
+                                .clickable { scopeFilter = id; pickedNode = null },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                label,
+                                fontSize = 11.sp,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (active) c.accent else c.ink3,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+            // Bottom info + symmetric Edit/Delete + More pill matching cl0udly Memory Map
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                pickedNode?.takeIf { it.kind > 0 }?.let { n ->
+                    val matchedRow = remember(n, scopedRows) {
+                        if (n.kind == 2) scopedRows.firstOrNull { it.content == n.label } else null
+                    }
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).border(1.dp, c.hair, RoundedCornerShape(14.dp))
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Column {
+                            Text(n.label, fontSize = 14.sp, color = c.ink, fontWeight = if (n.kind == 1) FontWeight.SemiBold else FontWeight.Normal)
+                            val meta = buildString {
+                                if (n.kind == 2 && n.shelfName.isNotEmpty()) append(n.shelfName)
+                                matchedRow?.let {
+                                    val sc = MemoryScope.ofKeywords(it.keywords).label
+                                    if (isNotEmpty()) append(" · ")
+                                    append(sc)
+                                }
+                            }
+                            if (meta.isNotEmpty()) Text(meta, fontSize = 12.sp, color = c.ink3)
+                        }
+                        if (matchedRow != null) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(
+                                    Modifier
+                                        .weight(1f)
+                                        .height(36.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(c.fill)
+                                        .border(1.dp, c.hair, RoundedCornerShape(10.dp))
+                                        .clickable { mapEditing = matchedRow },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text("Edit", style = MikaType.Caption.copy(fontWeight = FontWeight.Medium), color = c.ink)
+                                }
+                                Box(
+                                    Modifier
+                                        .weight(1f)
+                                        .height(36.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(c.badSoft)
+                                        .clickable { vm.delete(matchedRow.id); pickedNode = null },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text("Delete", style = MikaType.Caption.copy(fontWeight = FontWeight.Medium), color = c.bad)
+                                }
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (totalFacts == 0) "Nothing saved yet" else "$totalFacts facts on ${shelves.size} shelves",
+                        fontSize = 13.sp,
+                        color = c.ink3,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Box(
+                        Modifier.clip(RoundedCornerShape(999.dp)).background(c.surface).border(1.dp, c.hair, RoundedCornerShape(999.dp))
+                            .clickable { showMap = false }
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                    ) {
+                        Text("More", fontSize = 14.sp, color = c.ink, fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+            mapEditing?.let { r ->
+                EditDialog(stringResource(R.string.edit_it), r.content, r.keywords, onDismiss = { mapEditing = null }) { content, keywords, kind ->
+                    val res = vm.save(r.id, kind, content, keywords)
+                    if (res == null) pickedNode = null
+                    res
+                }
+            }
+        }
+        return
+    }
+
     SubPage(
-        stringResource(R.string.settings_memory_data), onBack,
+        stringResource(R.string.settings_memory_data), onBack = { showMap = true },
         right = if (searchable) ({
             BarIconButton(MikaIcons.Search, stringResource(R.string.search), { searching = !searching; if (!searching) vm.search("") })
         }) else null,
@@ -335,8 +529,9 @@ private fun SwitchRow(title: String, subtitle: String, on: Boolean, first: Boole
 
 @Composable
 private fun MemoryRow(r: Row, first: Boolean, onClick: (() -> Unit)?) {
+    val scopeBadge = MemoryScope.ofKeywords(r.keywords).label
     val subtitle = listOfNotNull(
-        (if (r.pinned) stringResource(R.string.memory_pinned_prefix) else "") + r.source,
+        (if (r.pinned) stringResource(R.string.memory_pinned_prefix) else "") + "$scopeBadge · ${r.source}",
         r.replaces?.let { stringResource(R.string.memory_was, it) },
     ).joinToString("\n")
     androidx.compose.foundation.layout.Box(Modifier.testTag("memory-row")) {
@@ -359,9 +554,11 @@ private fun EditDialog(
     withKind: Boolean = false, onSave: (String, List<String>, MemoryKind) -> String?,
 ) {
     var kind by remember { mutableIntStateOf(0) }
+    var scope by remember(keywords) { mutableStateOf(MemoryScope.ofKeywords(keywords)) }
     var text by remember { mutableStateOf(content) }
-    var words by remember { mutableStateOf(keywords.joinToString(" ")) }
+    var words by remember(keywords) { mutableStateOf(MemoryScope.displayKeywords(keywords).joinToString(" ")) }
     var problem by remember { mutableStateOf<String?>(null) }
+    val c = MikaTheme.colors
     val length = MemoryStore.storedLength(text)
     val overLength = length > MemoryStore.MAX_CONTENT
     MikaDialog(
@@ -370,6 +567,39 @@ private fun EditDialog(
         text = {
             KeyboardDismissArea { Column {
                 if (withKind) SegmentedControl(KIND_NAMES, kind, { kind = it }, Modifier.padding(bottom = 8.dp), tags = listOf("memory-kind-fact", "memory-kind-preference", "memory-kind-procedure"))
+                // Symmetrical Memory Scope picker: Global | Work | Private | Custom
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(c.fill)
+                        .border(1.dp, c.hair, RoundedCornerShape(10.dp))
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    MemoryScope.entries.forEach { sc ->
+                        val active = scope == sc
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .height(30.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (active) c.surface else Color.Transparent)
+                                .then(if (active) Modifier.border(1.dp, c.hair, RoundedCornerShape(8.dp)) else Modifier)
+                                .clickable { scope = sc },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                sc.label,
+                                fontSize = 11.sp,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (active) c.accent else c.ink3,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
                 MikaTextField(
                     text, { text = it; problem = null }, Modifier.fillMaxWidth().keepsKeyboard().testTag("memory-content"),
                     label = { Text(stringResource(R.string.memory_content)) },
@@ -384,7 +614,8 @@ private fun EditDialog(
         },
         confirmButton = {
             TextButton({
-                val reason = onSave(text, words.split(Regex("\\s+")).filter { it.isNotBlank() }, KIND_GROUPS[kind].first)
+                val cleanWords = words.split(Regex("\\s+")).filter { it.isNotBlank() }
+                val reason = onSave(text, MemoryScope.withScope(cleanWords, scope), KIND_GROUPS[kind].first)
                 problem = reason
                 // 存进去了才关框;存不进去框留着,原因写在框里,打的字和检索词都不动
                 if (reason == null) onDismiss()

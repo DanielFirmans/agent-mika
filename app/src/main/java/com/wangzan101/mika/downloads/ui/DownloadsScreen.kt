@@ -8,6 +8,8 @@ import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -37,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -88,6 +92,7 @@ fun DownloadsScreen(onBack: () -> Unit) {
     var filter by remember { mutableStateOf(DownloadFilter.All) }
     var openNotice by remember { mutableStateOf<String?>(null) }
     var inspectedId by remember { mutableStateOf<String?>(null) }
+    var deleteTarget by remember { mutableStateOf<DownloadItem?>(null) }
 
     LaunchedEffect(Unit) {
         clipboardUrl = readClipboardUrl(context)
@@ -407,7 +412,13 @@ fun DownloadsScreen(onBack: () -> Unit) {
                         onPause = { manager.pause(item.id) },
                         onResume = { manager.resume(item.id) },
                         onCancel = { manager.cancel(item.id) },
-                        onDelete = { manager.remove(item.id) },
+                        onDelete = {
+                            if (item.status == DownloadStatus.Completed && (item.contentUri != null || item.savedPath != null)) {
+                                deleteTarget = item
+                            } else {
+                                manager.remove(item.id, deleteFile = false)
+                            }
+                        },
                         onOpen = {
                             if (!manager.openFile(context, item)) {
                                 openNotice = context.getString(R.string.downloads_open_unavailable, item.savedPath ?: item.folderLabel)
@@ -439,6 +450,75 @@ fun DownloadsScreen(onBack: () -> Unit) {
                 onToggleLimit = { enabled, bps -> manager.setSpeedLimit(enabled, bps) },
             )
         }
+    }
+    deleteTarget?.let { target ->
+        val dc = MikaTheme.colors
+        com.wangzan101.mika.ui.components.MikaDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("Delete download") },
+            text = { Text("Remove \"${target.fileName}\" from history only, or also delete the file from storage?") },
+            actions = {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DlPillButton(
+                        text = "Delete file too",
+                        textColor = dc.bad,
+                        onClick = {
+                            manager.remove(target.id, deleteFile = true)
+                            deleteTarget = null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        heightDp = 40,
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DlPillButton(
+                            text = "Cancel",
+                            textColor = dc.accent,
+                            onClick = { deleteTarget = null },
+                            modifier = Modifier.weight(1f),
+                            heightDp = 40,
+                        )
+                        DlPillButton(
+                            text = "History only",
+                            textColor = dc.bad,
+                            onClick = {
+                                manager.remove(target.id, deleteFile = false)
+                                deleteTarget = null
+                            },
+                            modifier = Modifier.weight(1f),
+                            heightDp = 40,
+                        )
+                    }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun DlPillButton(
+    text: String,
+    textColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    heightDp: Int = 34,
+) {
+    val c = MikaTheme.colors
+    Box(
+        modifier = modifier
+            .height(heightDp.dp)
+            .clip(CircleShape)
+            .background(c.fill)
+            .border(1.dp, c.hair, CircleShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold),
+            color = textColor,
+            maxLines = 1,
+        )
     }
 }
 
@@ -554,65 +634,56 @@ private fun DownloadItemCard(
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                MikaButton(
+                DlPillButton(
                     text = stringResource(R.string.downloads_inspect),
+                    textColor = c.accent,
                     onClick = onInspect,
-                    kind = ButtonKind.Secondary,
-                    size = ButtonSize.Small,
                 )
                 if (item.isActive) {
-                    MikaButton(
+                    DlPillButton(
                         text = stringResource(R.string.downloads_pause),
+                        textColor = c.accent,
                         onClick = onPause,
-                        kind = ButtonKind.Tonal,
-                        size = ButtonSize.Small,
                     )
-                    MikaButton(
+                    DlPillButton(
                         text = stringResource(R.string.downloads_cancel),
+                        textColor = c.accent,
                         onClick = onCancel,
-                        kind = ButtonKind.Text,
-                        size = ButtonSize.Small,
                     )
                 } else if (item.status == DownloadStatus.Paused || item.status == DownloadStatus.Failed) {
-                    MikaButton(
+                    DlPillButton(
                         text = stringResource(if (item.status == DownloadStatus.Failed) R.string.downloads_retry else R.string.downloads_resume),
+                        textColor = c.accent,
                         onClick = onResume,
-                        kind = ButtonKind.Tonal,
-                        size = ButtonSize.Small,
                     )
-                    MikaButton(
+                    DlPillButton(
                         text = stringResource(R.string.downloads_delete),
+                        textColor = c.bad,
                         onClick = onDelete,
-                        kind = ButtonKind.Text,
-                        size = ButtonSize.Small,
                     )
                 } else if (item.status == DownloadStatus.Completed) {
                     if (item.contentUri != null) {
-                        MikaButton(
+                        DlPillButton(
                             text = stringResource(R.string.downloads_open),
+                            textColor = c.accent,
                             onClick = onOpen,
-                            kind = ButtonKind.Tonal,
-                            size = ButtonSize.Small,
                         )
-                        MikaButton(
+                        DlPillButton(
                             text = stringResource(R.string.downloads_share),
+                            textColor = c.accent,
                             onClick = onShare,
-                            kind = ButtonKind.Text,
-                            size = ButtonSize.Small,
                         )
                     }
-                    MikaButton(
+                    DlPillButton(
                         text = stringResource(R.string.downloads_delete),
+                        textColor = c.bad,
                         onClick = onDelete,
-                        kind = ButtonKind.Text,
-                        size = ButtonSize.Small,
                     )
                 } else {
-                    MikaButton(
+                    DlPillButton(
                         text = stringResource(R.string.downloads_delete),
+                        textColor = c.bad,
                         onClick = onDelete,
-                        kind = ButtonKind.Text,
-                        size = ButtonSize.Small,
                     )
                 }
             }

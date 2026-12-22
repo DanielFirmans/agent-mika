@@ -122,7 +122,77 @@ private val GEMINI_STARFIELD: List<StarParticle> = List(22) { idx ->
 /** Antigravity-styled model switcher pill inside the composer bottom bar. */
 @Composable
 fun MainModelChip(ui: MainModelUi, onClick: () -> Unit, onReset: () -> Unit, modifier: Modifier = Modifier) {
-    if (!ui.available) return
+    val ctx = LocalContext.current
+    val appRef = ctx.applicationContext as? MikaApp
+    val ocServer by (appRef?.openCode?.server?.status?.collectAsState() ?: remember { mutableStateOf(null) })
+    val ocSel by (appRef?.openCode?.settings?.modelSelection?.collectAsState() ?: remember { mutableStateOf(null to null) })
+    val ocModelId = ocSel.second
+    val chatUiState by (appRef?.chat?.ui?.collectAsState() ?: remember { mutableStateOf(null) })
+    val store = remember(ctx) { com.wangzan101.mika.chat.ConversationStore.shared(ctx) }
+    val storeTick by store.version.collectAsState()
+    val flags = remember(ctx) { com.wangzan101.mika.settings.FeatureFlags.get(ctx) }
+    val globalEngine by remember(flags) { flags.executionEngineChanges() }.collectAsState(flags.executionEngine())
+    val activeCid = chatUiState?.conversationId
+    val ocEngineOn = remember(activeCid, storeTick, globalEngine) {
+        val per = activeCid?.let { store.runEngine(it) }
+        val eng = if (per != null) com.wangzan101.mika.settings.ExecutionEngine.parse(per) else globalEngine
+        eng == com.wangzan101.mika.settings.ExecutionEngine.OpenCode
+    }
+    val showOpenCodeChip = appRef != null && (ocEngineOn || (!ui.available && (ocServer?.state == com.wangzan101.mika.opencode.OpenCodeServerState.Running || !ocModelId.isNullOrBlank())))
+    if (showOpenCodeChip) {
+        val c = MikaTheme.colors
+        val label = ocModelId?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: "OpenCode"
+        Row(
+            modifier
+                .heightIn(min = 34.dp)
+                .clip(CircleShape)
+                .background(c.fill)
+                .border(1.dp, c.edge, CircleShape)
+                .clickable(onClickLabel = stringResource(R.string.chat_model_switch), onClick = onClick)
+                .padding(horizontal = 10.dp)
+                .testTag("main-model-chip"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(MikaIcons.Terminal, null, Modifier.size(14.dp), tint = c.ink2)
+            Text(
+                label,
+                style = MikaType.Hint.copy(fontWeight = FontWeight.Medium),
+                color = c.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 148.dp),
+            )
+            Icon(MikaIcons.Down, null, Modifier.size(12.dp), tint = c.ink3)
+        }
+        return
+    }
+    if (!ui.available || (ui.label == null && ui.globalLabel == null)) {
+        val c = MikaTheme.colors
+        Row(
+            modifier
+                .heightIn(min = 34.dp)
+                .clip(CircleShape)
+                .background(c.fill)
+                .border(1.dp, c.edge, CircleShape)
+                .clickable(onClickLabel = stringResource(R.string.chat_model_switch), onClick = onClick)
+                .padding(horizontal = 10.dp)
+                .testTag("main-model-chip"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(MikaIcons.Spark, null, Modifier.size(14.dp), tint = c.ink2)
+            Text(
+                "Select model",
+                style = MikaType.Hint.copy(fontWeight = FontWeight.Medium),
+                color = c.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Icon(MikaIcons.Down, null, Modifier.size(12.dp), tint = c.ink3)
+        }
+        return
+    }
     val rawLabel = ui.label ?: ui.globalLabel ?: return
     val iconRawId = ui.rawLabel ?: ui.globalRawLabel ?: rawLabel
     val c = MikaTheme.colors
@@ -210,11 +280,6 @@ fun MainModelSheet(
     val c = MikaTheme.colors
     var usageSheetOpen by remember { mutableStateOf(false) }
 
-    val selectOption: (MainModelOption?) -> Unit = { opt ->
-        if (onPickOption != null) onPickOption(opt)
-        else onPick(opt?.choice)
-    }
-
     val activeModelId = ui.rawLabel ?: ui.globalRawLabel ?: ui.label ?: ui.globalLabel
     val activeBaseKey = activeModelId?.let(::modelEffortBaseKey)
     val activeEffortBadge = activeModelId?.let { formatModelDisplay(it).second }
@@ -236,6 +301,46 @@ fun MainModelSheet(
         map.entries.map { (k, v) -> k to v.toList() }
     }
     val expandedProviders = remember { mutableStateMapOf<String, Boolean>() }
+    val ctx = LocalContext.current
+    val appRef = ctx.applicationContext as? MikaApp
+    var ocProviders by remember { mutableStateOf(appRef?.openCode?.api?.cachedProviders.orEmpty()) }
+    var ocLoading by remember { mutableStateOf(false) }
+    var ocError by remember { mutableStateOf<String?>(null) }
+    var ocExpanded by remember { mutableStateOf(false) }
+    val ocServerState by (appRef?.openCode?.server?.status?.collectAsState() ?: remember { mutableStateOf(null) })
+    val ocSel by (appRef?.openCode?.settings?.modelSelection?.collectAsState() ?: remember { mutableStateOf(null to null) })
+    val sheetChatUi by (appRef?.chat?.ui?.collectAsState() ?: remember { mutableStateOf(null) })
+    val sheetStore = remember(ctx) { com.wangzan101.mika.chat.ConversationStore.shared(ctx) }
+    val sheetStoreTick by sheetStore.version.collectAsState()
+    val sheetFlags = remember(ctx) { com.wangzan101.mika.settings.FeatureFlags.get(ctx) }
+    val sheetGlobalEngine by remember(sheetFlags) { sheetFlags.executionEngineChanges() }.collectAsState(sheetFlags.executionEngine())
+    val isCurrentlyOpenCode = remember(sheetChatUi?.conversationId, sheetStoreTick, sheetGlobalEngine) {
+        val cid = sheetChatUi?.conversationId
+        val per = cid?.let { sheetStore.runEngine(it) }
+        val eng = if (per != null) com.wangzan101.mika.settings.ExecutionEngine.parse(per) else sheetGlobalEngine
+        eng == com.wangzan101.mika.settings.ExecutionEngine.OpenCode
+    }
+    val selectOption: (MainModelOption?) -> Unit = { opt ->
+        if (isCurrentlyOpenCode && appRef != null && opt != null && !opt.providerId.isNullOrBlank() && !opt.modelId.isNullOrBlank()) {
+            val ocProvId = "mika-" + opt.providerId.lowercase().replace(Regex("[^a-z0-9_-]"), "-")
+            appRef.openCode.settings.setModel(ocProvId, opt.modelId)
+            android.widget.Toast.makeText(ctx, "OpenCode · ${opt.title}", android.widget.Toast.LENGTH_SHORT).show()
+        } else {
+            if (onPickOption != null) onPickOption(opt)
+            else onPick(opt?.choice)
+        }
+    }
+    LaunchedEffect(appRef) {
+        if (appRef != null) {
+            ocLoading = true
+            ocError = null
+            val res = appRef.openCode.api.providersResult()
+            val live = res.getOrNull().orEmpty()
+            ocError = res.exceptionOrNull()?.message
+            ocProviders = live.ifEmpty { appRef.openCode.api.cachedProviders }
+            ocLoading = false
+        }
+    }
     val siblingEffortOptions = remember(ui.options, ui.override, activeModelId, activeBaseKey) {
         if (ui.efforts.isNotEmpty() || activeBaseKey == null) emptyList()
         else {
@@ -303,7 +408,7 @@ fun MainModelSheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item(key = "follow") {
-                    val isDefaultSelected = ui.override == null
+                    val isDefaultSelected = !isCurrentlyOpenCode && ui.override == null
                     val followDisplay = ui.globalLabel?.let { lbl ->
                         if (ui.globalRawLabel != null && lbl != ui.globalRawLabel) lbl
                         else formatCompactModelLabel(lbl).first
@@ -329,7 +434,7 @@ fun MainModelSheet(
                         title = option.title,
                         effortBadge = null,
                         subtitle = stringResource(R.string.chat_model_group_members, option.memberCount),
-                        selected = grouped.selected,
+                        selected = !isCurrentlyOpenCode && grouped.selected,
                         modelId = option.title,
                         isGroup = true,
                         providerKind = option.providerKind,
@@ -345,9 +450,104 @@ fun MainModelSheet(
                         providerKey = providerKey,
                         providerRows = bucketRows,
                         expanded = expanded,
+                        suppressSelection = isCurrentlyOpenCode,
                         onToggleExpand = { expandedProviders[providerKey] = !expanded },
                         onSelect = { opt -> selectOption(opt); onDismiss() },
                     )
+                }
+                if (appRef != null) {
+                    item(key = "opencode-group") {
+                        val ocCount = ocProviders.sumOf { it.models.size }
+                        val serverRunning = ocServerState?.state == com.wangzan101.mika.opencode.OpenCodeServerState.Running
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(c.fill)
+                                .border(1.dp, c.edge, RoundedCornerShape(14.dp)),
+                        ) {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable { ocExpanded = !ocExpanded }
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(MikaIcons.Terminal, null, Modifier.size(18.dp), tint = c.ink2)
+                                Text("OpenCode", style = MikaType.BodyStrong, color = c.ink, modifier = Modifier.weight(1f))
+                                Text(
+                                    when {
+                                        ocLoading && ocCount == 0 -> "…"
+                                        ocCount > 0 -> "$ocCount"
+                                        serverRunning -> "0"
+                                        else -> "Off"
+                                    },
+                                    style = MikaType.Caption,
+                                    color = c.ink3,
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(c.surface)
+                                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                                )
+                                Icon(
+                                    MikaIcons.Down,
+                                    null,
+                                    Modifier.size(14.dp).rotate(if (ocExpanded) 180f else 0f),
+                                    tint = c.ink3,
+                                )
+                            }
+                            AnimatedVisibility(visible = ocExpanded) {
+                                Column(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    if (ocProviders.isEmpty()) {
+                                        Text(
+                                            when {
+                                                ocLoading -> "Loading OpenCode models…"
+                                                ocError != null -> "Error: $ocError"
+                                                !serverRunning -> "OpenCode server is stopped. Start it in Settings › OpenCode engine."
+                                                else -> "No models returned by OpenCode yet."
+                                            },
+                                            style = MikaType.Hint,
+                                            color = if (ocError != null) c.warn else c.ink3,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                        )
+                                    }
+                                    ocProviders.forEach { prov ->
+                                        prov.models.forEach { model ->
+                                            val isSelected = isCurrentlyOpenCode && ocSel.first == prov.id && ocSel.second == model.id
+                                            Row(
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(if (isSelected) c.accentSoft else Color.Transparent)
+                                                    .clickable {
+                                                        appRef.openCode.settings.setModel(prov.id, model.id)
+                                                        sheetFlags.setExecutionEngine(com.wangzan101.mika.settings.ExecutionEngine.OpenCode)
+                                                        sheetChatUi?.conversationId?.let { cid ->
+                                                            sheetStore.setSettings(cid, sheetStore.settings(cid).copy(engine = com.wangzan101.mika.settings.ExecutionEngine.OpenCode.name.lowercase()))
+                                                        }
+                                                        android.widget.Toast.makeText(
+                                                            ctx,
+                                                            "OpenCode: ${model.name}",
+                                                            android.widget.Toast.LENGTH_SHORT,
+                                                        ).show()
+                                                        onDismiss()
+                                                    }
+                                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(model.name, style = MikaType.Body, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    Text("OpenCode · ${prov.name}", style = MikaType.Hint, color = c.ink3, maxLines = 1)
+                                                }
+                                                if (isSelected) Icon(MikaIcons.Check, null, Modifier.size(16.dp), tint = c.accent)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 item(key = "more") {
                     Row(
@@ -434,6 +634,7 @@ private fun ProviderModelDropdownCard(
     providerKey: String,
     providerRows: List<GroupedModelOption>,
     expanded: Boolean,
+    suppressSelection: Boolean = false,
     onToggleExpand: () -> Unit,
     onSelect: (MainModelOption) -> Unit,
 ) {
@@ -442,7 +643,7 @@ private fun ProviderModelDropdownCard(
     val reduceMotion = remember(context) { animationsOff(context) }
     val firstRep = providerRows.first().representative
     val providerName = firstRep.subtitle?.takeIf { it.isNotBlank() } ?: stringResource(R.string.model_provider_other)
-    val selectedRow = providerRows.firstOrNull { it.selected }
+    val selectedRow = if (suppressSelection) null else providerRows.firstOrNull { it.selected }
     val hasSelection = selectedRow != null
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) -90f else 90f,

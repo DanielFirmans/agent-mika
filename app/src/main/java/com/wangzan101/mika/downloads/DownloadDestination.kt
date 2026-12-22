@@ -241,4 +241,25 @@ internal object DownloadDestination {
         }
         return runCatching { context.startActivity(chooser); true }.getOrDefault(false)
     }
+
+    /** Deletes the downloaded file from MediaStore/SAF and/or local disk. */
+    fun deleteFile(context: Context, item: DownloadItem): Boolean {
+        var deleted = false
+        item.contentUri?.let { raw ->
+            val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: return@let
+            deleted = runCatching {
+                if (uri.scheme == "file") {
+                    uri.path?.let { File(it).delete() } == true
+                } else {
+                    context.contentResolver.delete(uri, null, null) > 0 ||
+                        runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }.getOrDefault(false)
+                }
+            }.getOrDefault(false)
+        }
+        item.savedPath?.takeIf { it.startsWith("/") }?.let { path ->
+            val f = File(path)
+            if (f.exists() && f.delete()) deleted = true
+        }
+        return deleted
+    }
 }
