@@ -137,13 +137,17 @@ internal fun DrawScope.drawIconCloud(
     }
 }
 
-/** Banner matching cl0udly's game room: shown while any Mika task is actively running. */
+/** Banner matching cl0udly's game room: shown while any Mika/OpenCode/front-desk task is running. */
 @Composable
 internal fun RunningTaskBanner(onBackToChat: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext as? MikaApp ?: return
     val runs by app.taskState.runs.collectAsState()
-    if (runs.isEmpty()) return
+    val busy by app.taskState.busy.collectAsState()
+    val chatUi by app.chat.ui.collectAsState()
+    val working = runs.isNotEmpty() || busy ||
+        chatUi.exchanges.any { it.status is com.wangzan101.mika.chat.ui.ExchangeStatus.Working || it.waitingForModel }
+    if (!working) return
     val c = MikaTheme.colors
     Row(
         Modifier

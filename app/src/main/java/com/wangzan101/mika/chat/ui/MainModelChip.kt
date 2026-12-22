@@ -125,15 +125,20 @@ fun MainModelChip(ui: MainModelUi, onClick: () -> Unit, onReset: () -> Unit, mod
     val ctx = LocalContext.current
     val appRef = ctx.applicationContext as? MikaApp
     val ocServer by (appRef?.openCode?.server?.status?.collectAsState() ?: remember { mutableStateOf(null) })
-    val ocModelId = appRef?.openCode?.settings?.modelId
-    val ocEngineOn = remember(ui.available, ocModelId, ocServer?.state) {
-        val cid = appRef?.chat?.ui?.value?.conversationId
-        val per = cid?.let { com.wangzan101.mika.chat.ConversationStore.shared(ctx).runEngine(it) }
-        val eng = if (per != null) com.wangzan101.mika.settings.ExecutionEngine.parse(per)
-        else com.wangzan101.mika.settings.FeatureFlags.get(ctx).executionEngine()
+    val ocSel by (appRef?.openCode?.settings?.modelSelection?.collectAsState() ?: remember { mutableStateOf(null to null) })
+    val ocModelId = ocSel.second
+    val chatUiState by (appRef?.chat?.ui?.collectAsState() ?: remember { mutableStateOf(null) })
+    val store = remember(ctx) { com.wangzan101.mika.chat.ConversationStore.shared(ctx) }
+    val storeTick by store.changes.collectAsState(initial = "")
+    val flags = remember(ctx) { com.wangzan101.mika.settings.FeatureFlags.get(ctx) }
+    val globalEngine by remember(flags) { flags.executionEngineChanges() }.collectAsState(flags.executionEngine())
+    val activeCid = chatUiState?.conversationId
+    val ocEngineOn = remember(activeCid, storeTick, globalEngine) {
+        val per = activeCid?.let { store.runEngine(it) }
+        val eng = if (per != null) com.wangzan101.mika.settings.ExecutionEngine.parse(per) else globalEngine
         eng == com.wangzan101.mika.settings.ExecutionEngine.OpenCode
     }
-    val showOpenCodeChip = appRef != null && (ocEngineOn || !ui.available && (ocServer?.state == com.wangzan101.mika.opencode.OpenCodeServerState.Running || !ocModelId.isNullOrBlank()))
+    val showOpenCodeChip = appRef != null && (ocEngineOn || (!ui.available && (ocServer?.state == com.wangzan101.mika.opencode.OpenCodeServerState.Running || !ocModelId.isNullOrBlank())))
     if (showOpenCodeChip) {
         val c = MikaTheme.colors
         val label = ocModelId?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: "OpenCode"
@@ -278,20 +283,22 @@ fun MainModelSheet(
     var ocError by remember { mutableStateOf<String?>(null) }
     var ocExpanded by remember { mutableStateOf(false) }
     val ocServerState by (appRef?.openCode?.server?.status?.collectAsState() ?: remember { mutableStateOf(null) })
-    val isCurrentlyOpenCode = remember(appRef) {
-        if (appRef == null) false else {
-            val cid = appRef.chat.ui.value.conversationId
-            val per = cid?.let { com.wangzan101.mika.chat.ConversationStore.shared(ctx).runEngine(it) }
-            val eng = if (per != null) com.wangzan101.mika.settings.ExecutionEngine.parse(per)
-            else com.wangzan101.mika.settings.FeatureFlags.get(ctx).executionEngine()
-            eng == com.wangzan101.mika.settings.ExecutionEngine.OpenCode
-        }
+    val ocSel by (appRef?.openCode?.settings?.modelSelection?.collectAsState() ?: remember { mutableStateOf(null to null) })
+    val sheetChatUi by (appRef?.chat?.ui?.collectAsState() ?: remember { mutableStateOf(null) })
+    val sheetStore = remember(ctx) { com.wangzan101.mika.chat.ConversationStore.shared(ctx) }
+    val sheetStoreTick by sheetStore.changes.collectAsState(initial = "")
+    val sheetFlags = remember(ctx) { com.wangzan101.mika.settings.FeatureFlags.get(ctx) }
+    val sheetGlobalEngine by remember(sheetFlags) { sheetFlags.executionEngineChanges() }.collectAsState(sheetFlags.executionEngine())
+    val isCurrentlyOpenCode = remember(sheetChatUi?.conversationId, sheetStoreTick, sheetGlobalEngine) {
+        val cid = sheetChatUi?.conversationId
+        val per = cid?.let { sheetStore.runEngine(it) }
+        val eng = if (per != null) com.wangzan101.mika.settings.ExecutionEngine.parse(per) else sheetGlobalEngine
+        eng == com.wangzan101.mika.settings.ExecutionEngine.OpenCode
     }
     val selectOption: (MainModelOption?) -> Unit = { opt ->
         if (isCurrentlyOpenCode && appRef != null && opt != null && !opt.providerId.isNullOrBlank() && !opt.modelId.isNullOrBlank()) {
             val ocProvId = "mika-" + opt.providerId.lowercase().replace(Regex("[^a-z0-9_-]"), "-")
-            appRef.openCode.settings.modelProvider = ocProvId
-            appRef.openCode.settings.modelId = opt.modelId
+            appRef.openCode.settings.setModel(ocProvId, opt.modelId)
             android.widget.Toast.makeText(ctx, "OpenCode · ${opt.title}", android.widget.Toast.LENGTH_SHORT).show()
         } else {
             if (onPickOption != null) onPickOption(opt)
@@ -376,7 +383,7 @@ fun MainModelSheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item(key = "follow") {
-                    val isDefaultSelected = ui.override == null
+                    val isDefaultSelected = !isCurrentlyOpenCode && ui.override == null
                     val followDisplay = ui.globalLabel?.let { lbl ->
                         if (ui.globalRawLabel != null && lbl != ui.globalRawLabel) lbl
                         else formatCompactModelLabel(lbl).first
@@ -402,7 +409,7 @@ fun MainModelSheet(
                         title = option.title,
                         effortBadge = null,
                         subtitle = stringResource(R.string.chat_model_group_members, option.memberCount),
-                        selected = grouped.selected,
+                        selected = !isCurrentlyOpenCode && grouped.selected,
                         modelId = option.title,
                         isGroup = true,
                         providerKind = option.providerKind,
@@ -418,6 +425,7 @@ fun MainModelSheet(
                         providerKey = providerKey,
                         providerRows = bucketRows,
                         expanded = expanded,
+                        suppressSelection = isCurrentlyOpenCode,
                         onToggleExpand = { expandedProviders[providerKey] = !expanded },
                         onSelect = { opt -> selectOption(opt); onDismiss() },
                     )
@@ -481,21 +489,17 @@ fun MainModelSheet(
                                     }
                                     ocProviders.forEach { prov ->
                                         prov.models.forEach { model ->
-                                            val isSelected = appRef.openCode.settings.modelProvider == prov.id &&
-                                                appRef.openCode.settings.modelId == model.id
+                                            val isSelected = isCurrentlyOpenCode && ocSel.first == prov.id && ocSel.second == model.id
                                             Row(
                                                 Modifier
                                                     .fillMaxWidth()
                                                     .clip(RoundedCornerShape(10.dp))
                                                     .background(if (isSelected) c.accentSoft else Color.Transparent)
                                                     .clickable {
-                                                        appRef.openCode.settings.modelProvider = prov.id
-                                                        appRef.openCode.settings.modelId = model.id
-                                                        com.wangzan101.mika.settings.FeatureFlags.get(ctx)
-                                                            .setExecutionEngine(com.wangzan101.mika.settings.ExecutionEngine.OpenCode)
-                                                        appRef.chat.ui.value.conversationId?.let { cid ->
-                                                            val cs = com.wangzan101.mika.chat.ConversationStore.shared(ctx)
-                                                            cs.setSettings(cid, cs.settings(cid).copy(engine = com.wangzan101.mika.settings.ExecutionEngine.OpenCode.name.lowercase()))
+                                                        appRef.openCode.settings.setModel(prov.id, model.id)
+                                                        sheetFlags.setExecutionEngine(com.wangzan101.mika.settings.ExecutionEngine.OpenCode)
+                                                        sheetChatUi?.conversationId?.let { cid ->
+                                                            sheetStore.setSettings(cid, sheetStore.settings(cid).copy(engine = com.wangzan101.mika.settings.ExecutionEngine.OpenCode.name.lowercase()))
                                                         }
                                                         android.widget.Toast.makeText(
                                                             ctx,
@@ -605,6 +609,7 @@ private fun ProviderModelDropdownCard(
     providerKey: String,
     providerRows: List<GroupedModelOption>,
     expanded: Boolean,
+    suppressSelection: Boolean = false,
     onToggleExpand: () -> Unit,
     onSelect: (MainModelOption) -> Unit,
 ) {
@@ -613,7 +618,7 @@ private fun ProviderModelDropdownCard(
     val reduceMotion = remember(context) { animationsOff(context) }
     val firstRep = providerRows.first().representative
     val providerName = firstRep.subtitle?.takeIf { it.isNotBlank() } ?: stringResource(R.string.model_provider_other)
-    val selectedRow = providerRows.firstOrNull { it.selected }
+    val selectedRow = if (suppressSelection) null else providerRows.firstOrNull { it.selected }
     val hasSelection = selectedRow != null
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) -90f else 90f,

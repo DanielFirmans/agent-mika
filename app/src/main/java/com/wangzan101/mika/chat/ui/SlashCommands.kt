@@ -748,21 +748,26 @@ fun extractLearnBlocks(text: String): Triple<String, LearnModePrompt?, List<Lear
         var ans = ""
         var exp = ""
         val opts = linkedMapOf<String, String>()
+        val optLineRegex = Regex("""^([A-F])\s*[:.)]\s*(.+)$""", RegexOption.IGNORE_CASE)
         raw.lines().forEach { l ->
             val line = l.trim()
+            val optMatch = optLineRegex.matchEntire(line)
             when {
                 line.startsWith("Q:", true) -> question = line.substring(2).trim()
-                line.startsWith("A:", true) -> opts["A"] = line.substring(2).trim()
-                line.startsWith("B:", true) -> opts["B"] = line.substring(2).trim()
-                line.startsWith("C:", true) -> opts["C"] = line.substring(2).trim()
-                line.startsWith("D:", true) -> opts["D"] = line.substring(2).trim()
                 line.startsWith("ANS:", true) -> ans = line.substring(4).trim().uppercase().take(1)
                 line.startsWith("EXP:", true) -> exp = line.substring(4).trim()
+                optMatch != null -> opts[optMatch.groupValues[1].uppercase()] = optMatch.groupValues[2].trim()
             }
         }
-        opts.putIfAbsent("D", "Belum tahu")
+        val hasUnknown = opts.values.any { it.equals("Belum tahu", ignoreCase = true) }
+        if (!hasUnknown) {
+            val nextLetter = ('A'..'F').firstOrNull { it.toString() !in opts }?.toString() ?: "F"
+            opts[nextLetter] = "Belum tahu"
+        }
         if (question.isNotBlank() && opts.size >= 3) {
-            val ordered = listOf("A", "B", "C", "D").mapNotNull { k -> opts[k]?.let { k to it } }
+            val ordered = opts.entries
+                .sortedWith(compareBy({ it.value.equals("Belum tahu", ignoreCase = true) }, { it.key }))
+                .map { it.key to it.value }
             quizzes += LearnQuiz(question, ordered, ans, exp)
             cleaned = cleaned.replace(m.value, "")
         }
@@ -774,20 +779,22 @@ fun extractLearnBlocks(text: String): Triple<String, LearnModePrompt?, List<Lear
 internal fun LearnModeCard(mode: LearnModePrompt, modifier: Modifier = Modifier) {
     val c = MikaTheme.colors
     val host = LocalSlashHost.current
+    var quizCount by remember { mutableIntStateOf(5) }
+    val choiceCount = if (quizCount >= 5) 4 else 3
+    val lastLetter = ('A' + choiceCount).toString()
+    val quizLetters = (0 until choiceCount).map { ('A' + it).toString() }
     val options = listOf(
         "A" to ("Jelaskan lebih dalam" to "$LEARN_TAG_OPEN" + "Jelaskan lebih dalam$LEARN_TAG_CLOSE\nJelaskan lebih dalam tentang ${mode.topic} secara bertahap dan mudah dipahami. Gunakan LaTeX untuk rumus matematika."),
         "B" to ("Mindmap" to "$LEARN_TAG_OPEN" + "Mindmap$LEARN_TAG_CLOSE\nBuatkan mindmap terstruktur yang jelas tentang ${mode.topic}."),
         "C" to ("Workflow" to "$LEARN_TAG_OPEN" + "Workflow$LEARN_TAG_CLOSE\nBuatkan workflow langkah-demi-langkah tentang ${mode.topic}."),
-        "D" to ("Mulai Quiz (3 soal)" to buildString {
-            appendLine("${LEARN_TAG_OPEN}Mulai Quiz (3 soal)$LEARN_TAG_CLOSE")
-            appendLine("Buatkan 3 soal kuis bertingkat tentang ${mode.topic} menggunakan EXACTLY format ini untuk setiap soal (jangan lewatkan [/LEARN_QUIZ]):")
+        "D" to ("Mulai Quiz ($quizCount soal · A–$lastLetter)" to buildString {
+            appendLine("${LEARN_TAG_OPEN}Mulai Quiz ($quizCount soal)$LEARN_TAG_CLOSE")
+            appendLine("Buatkan $quizCount soal kuis bertingkat tentang ${mode.topic} menggunakan EXACTLY format ini untuk setiap soal (jangan lewatkan [/LEARN_QUIZ]):")
             appendLine("[LEARN_QUIZ]")
             appendLine("Q: <pertanyaan>")
-            appendLine("A: <pilihan A>")
-            appendLine("B: <pilihan B>")
-            appendLine("C: <pilihan C>")
-            appendLine("D: Belum tahu")
-            appendLine("ANS: <A|B|C>")
+            quizLetters.forEach { l -> appendLine("$l: <pilihan $l>") }
+            appendLine("$lastLetter: Belum tahu")
+            appendLine("ANS: <${quizLetters.joinToString("|")}>")
             appendLine("EXP: <penjelasan singkat dan jelas>")
             appendLine("[/LEARN_QUIZ]")
         }),
@@ -798,6 +805,22 @@ internal fun LearnModeCard(mode: LearnModePrompt, modifier: Modifier = Modifier)
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text("Mau belajar dengan cara apa?", style = MikaType.BodyStrong, color = c.ink)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Quiz:", style = MikaType.Hint, color = c.ink3)
+            listOf(3, 5, 10).forEach { cnt ->
+                val sel = quizCount == cnt
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(if (sel) c.accentSoft else c.fill)
+                        .border(1.dp, if (sel) c.accent else c.hair, RoundedCornerShape(999.dp))
+                        .clickable { quizCount = cnt }
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    Text("$cnt soal", style = MikaType.Hint.copy(fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal), color = if (sel) c.accent else c.ink2)
+                }
+            }
+        }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             options.forEach { (key, pair) ->
                 Row(
@@ -850,11 +873,12 @@ internal fun LearnQuizDeckCard(quizzes: List<LearnQuiz>, modifier: Modifier = Mo
             }
         }
         Text(quiz.question, style = MikaType.BodyStrong, color = c.ink, lineHeight = 22.sp)
+        val unknownKey = quiz.options.lastOrNull { it.second.equals("Belum tahu", ignoreCase = true) }?.first
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             quiz.options.forEach { (key, label) ->
                 val isPicked = picked == key
                 val isRight = picked != null && key == quiz.answerKey
-                val isWrong = isPicked && key != "D" && key != quiz.answerKey
+                val isWrong = isPicked && key != unknownKey && key != quiz.answerKey
                 val bg = when {
                     isRight -> c.okSoft
                     isWrong -> c.badSoft
@@ -893,12 +917,12 @@ internal fun LearnQuizDeckCard(quizzes: List<LearnQuiz>, modifier: Modifier = Mo
         }
         if (picked != null) {
             val verdict = when {
-                picked == "D" -> "Belum tahu — ini jawabannya (${quiz.answerKey}):"
+                picked == unknownKey -> "Belum tahu — ini jawabannya (${quiz.answerKey}):"
                 picked == quiz.answerKey -> "Benar!"
                 else -> "Kurang tepat — jawaban yang benar adalah ${quiz.answerKey}:"
             }
             val verdictColor = when {
-                picked == "D" -> c.accent
+                picked == unknownKey -> c.accent
                 picked == quiz.answerKey -> c.ok
                 else -> c.bad
             }
@@ -929,8 +953,12 @@ internal fun LearnQuizDeckCard(quizzes: List<LearnQuiz>, modifier: Modifier = Mo
                             if (safeIdx < quizzes.lastIndex) {
                                 qIndex = safeIdx + 1
                             } else {
+                                val nextCount = quizzes.size.coerceAtLeast(5)
+                                val choiceCount = (quiz.options.size - 1).coerceIn(3, 5)
+                                val lastL = ('A' + choiceCount).toString()
+                                val ansLetters = (0 until choiceCount).joinToString("|") { ('A' + it).toString() }
                                 host.sendPrompt(
-                                    "${LEARN_TAG_OPEN}Lanjut Quiz ›$LEARN_TAG_CLOSE\nLanjut 3 soal kuis berikutnya tentang topik yang sama dengan format [LEARN_QUIZ] ... [/LEARN_QUIZ] (D selalu Belum tahu).",
+                                    "${LEARN_TAG_OPEN}Lanjut Quiz ›$LEARN_TAG_CLOSE\nLanjut $nextCount soal kuis berikutnya tentang topik yang sama dengan format [LEARN_QUIZ] ... [/LEARN_QUIZ] (pilihan A–$lastL, $lastL selalu Belum tahu, ANS: <$ansLetters>).",
                                 )
                             }
                         },

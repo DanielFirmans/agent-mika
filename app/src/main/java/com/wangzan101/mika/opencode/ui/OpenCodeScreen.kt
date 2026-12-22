@@ -30,6 +30,7 @@ import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.R
 import com.wangzan101.mika.files.ExternalStorage
 import com.wangzan101.mika.opencode.OpenCodeInstallState
+import com.wangzan101.mika.opencode.OpenCodePermissionMode
 import com.wangzan101.mika.opencode.OpenCodeProvider
 import com.wangzan101.mika.opencode.OpenCodeServerState
 import com.wangzan101.mika.settings.ExecutionEngine
@@ -76,6 +77,9 @@ fun OpenCodeScreen(onBack: () -> Unit) {
     var modelLoading by remember { mutableStateOf(false) }
     var modelError by remember { mutableStateOf<String?>(null) }
     var modelDialogOpen by remember { mutableStateOf(false) }
+    val modelSelection by engine.settings.modelSelection.collectAsState()
+    val permMode by engine.settings.permissionState.collectAsState()
+    var permDialogOpen by remember { mutableStateOf(false) }
 
     PageBackground {
         Column(Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.navigationBars)) {
@@ -124,10 +128,8 @@ fun OpenCodeScreen(onBack: () -> Unit) {
                         subtitle = stringResource(R.string.opencode_port_note),
                     ) { RowValue("${engine.settings.port}") }
 
-                    // modelDialogOpen ikut jadi kunci: habis dialog ditutup, label dihitung ulang
-                    val currentModel = remember(engine.settings.modelProvider, engine.settings.modelId, modelProviders, modelDialogOpen) {
-                        val p = engine.settings.modelProvider
-                        val m = engine.settings.modelId
+                    val currentModel = remember(modelSelection, modelProviders) {
+                        val (p, m) = modelSelection
                         if (p == null || m == null) null
                         else {
                             val prov = modelProviders.firstOrNull { it.id == p }
@@ -168,6 +170,13 @@ fun OpenCodeScreen(onBack: () -> Unit) {
                             flags.setExecutionEngine(if (v) ExecutionEngine.OpenCode else ExecutionEngine.Mika)
                         })
                     }
+
+                    ListRow(
+                        MikaIcons.Shield,
+                        "Permissions",
+                        subtitle = permMode.summary,
+                        onClick = { permDialogOpen = true },
+                    ) { RowValue(permMode.label, if (permMode == OpenCodePermissionMode.Turbo) ValueTone.Ok else ValueTone.Plain) }
                 }
 
                 if (install.state == OpenCodeInstallState.Installing) {
@@ -249,11 +258,10 @@ fun OpenCodeScreen(onBack: () -> Unit) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     RadioRow(
                         title = stringResource(R.string.opencode_model_default),
-                        selected = engine.settings.modelProvider == null,
+                        selected = modelSelection.first == null,
                         first = true,
                         onClick = {
-                            engine.settings.modelProvider = null
-                            engine.settings.modelId = null
+                            engine.settings.setModel(null, null)
                             modelDialogOpen = false
                         },
                     )
@@ -262,10 +270,9 @@ fun OpenCodeScreen(onBack: () -> Unit) {
                             RadioRow(
                                 title = model.name,
                                 subtitle = prov.name,
-                                selected = engine.settings.modelProvider == prov.id && engine.settings.modelId == model.id,
+                                selected = modelSelection.first == prov.id && modelSelection.second == model.id,
                                 onClick = {
-                                    engine.settings.modelProvider = prov.id
-                                    engine.settings.modelId = model.id
+                                    engine.settings.setModel(prov.id, model.id)
                                     modelDialogOpen = false
                                 },
                             )
@@ -296,6 +303,34 @@ fun OpenCodeScreen(onBack: () -> Unit) {
             },
             confirmButton = {
                 TextButton(onClick = { modelDialogOpen = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    if (permDialogOpen) {
+        MikaDialog(
+            onDismissRequest = { permDialogOpen = false },
+            title = { Text("OpenCode Permissions") },
+            text = {
+                Column {
+                    OpenCodePermissionMode.entries.forEachIndexed { idx, mode ->
+                        RadioRow(
+                            title = mode.label,
+                            subtitle = mode.summary,
+                            selected = permMode == mode,
+                            first = idx == 0,
+                            onClick = {
+                                engine.settings.permissionMode = mode
+                                permDialogOpen = false
+                            },
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { permDialogOpen = false }) {
                     Text(stringResource(R.string.cancel))
                 }
             },

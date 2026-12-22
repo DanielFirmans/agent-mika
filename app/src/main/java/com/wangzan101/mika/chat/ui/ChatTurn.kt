@@ -3,6 +3,7 @@ package com.wangzan101.mika.chat.ui
 import com.wangzan101.mika.core.agent.GoalChecklist
 import com.wangzan101.mika.core.agent.QuoteMessage
 import com.wangzan101.mika.core.agent.AttachedPage
+import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.ui.components.DirectionalIcon
 import android.widget.Toast
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -408,7 +409,24 @@ private fun WorkedSummary(ex: Exchange, openRun: (String) -> Unit) {
     val elapsed = ex.elapsedMs?.let { ChatCopy.clock(it) }
     val label = if (elapsed != null) pluralStringResource(R.plurals.chat_worked_summary, steps, elapsed, steps)
         else pluralStringResource(R.plurals.chat_steps_only, steps, steps)
+    val cmdActions = remember(ex.stepActions) { ex.stepActions.values.flatten().filter { it.command != null } }
+    val timelineItems = remember(ex.activities) { ex.activities.filter { it.kind == "thought" || it.command != null } }
+    val latestPlan = remember(ex.activities) { ex.activities.lastOrNull { it.kind == "plan" && !it.output.isNullOrBlank() } }
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+        if (timelineItems.isNotEmpty() || cmdActions.isNotEmpty() || ex.thoughts.isNotEmpty()) {
+            CommandGroupCard(
+                commands = cmdActions,
+                thoughts = ex.thoughts,
+                activities = timelineItems,
+                active = false,
+                stopped = ex.status is ExchangeStatus.Cancelled,
+                runId = ex.runId,
+                modifier = Modifier.padding(bottom = 4.dp),
+            )
+        }
+        latestPlan?.let { planAct ->
+            PlanCard(planAct, active = false, runId = ex.runId, modifier = Modifier.padding(bottom = 6.dp))
+        }
         Row(
             Modifier.clip(MikaShapes.Pill).clickable(role = Role.Button) { expanded = !expanded }.padding(vertical = 4.dp)
                 .testTag("worked-summary"),
@@ -419,17 +437,6 @@ private fun WorkedSummary(ex: Exchange, openRun: (String) -> Unit) {
             Icon(if (expanded) MikaIcons.ChevronUp else MikaIcons.ChevronDown, null, Modifier.size(14.dp), tint = c.ink3)
         }
         if (expanded) {
-            val cmdActions = remember(ex.stepActions) { ex.stepActions.values.flatten().filter { it.command != null } }
-            if (cmdActions.isNotEmpty() || ex.thoughts.isNotEmpty()) {
-                CommandGroupCard(
-                    commands = cmdActions,
-                    thoughts = ex.thoughts,
-                    active = false,
-                    stopped = ex.status is ExchangeStatus.Cancelled,
-                    runId = ex.runId,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
-                )
-            }
             StepLine(ex.steps, ex.stepActions, emptyList(), live = false, paused = false)
             ex.recordedRun?.let { id ->
                 Row(
@@ -492,15 +499,21 @@ internal fun WorkBlock(
         }
         ex.goals?.let { GoalChecklistRow(it, ex.runId) }
         val liveCmds = remember(ex.stepActions) { ex.stepActions.values.flatten().filter { it.command != null } }
-        if (liveCmds.isNotEmpty() || ex.thoughts.isNotEmpty()) {
+        val liveTimeline = remember(ex.activities) { ex.activities.filter { it.kind == "thought" || it.command != null } }
+        val livePlan = remember(ex.activities) { ex.activities.lastOrNull { it.kind == "plan" && !it.output.isNullOrBlank() } }
+        if (liveTimeline.isNotEmpty() || liveCmds.isNotEmpty() || ex.thoughts.isNotEmpty()) {
             CommandGroupCard(
                 commands = liveCmds,
                 thoughts = ex.thoughts,
+                activities = liveTimeline,
                 active = true,
                 stopped = false,
                 runId = ex.runId,
                 modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
             )
+        }
+        livePlan?.let { planAct ->
+            PlanCard(planAct, active = true, runId = ex.runId, modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
         }
         if (ex.steps.isNotEmpty() || steers.isNotEmpty()) StepLine(ex.steps, ex.stepActions, steers, live = true, paused = paused)
         // 跑的时候就能进运行过程(页面按秒接着长);结束后收进「做了 N 步 · 查看过程」那一行
@@ -792,27 +805,111 @@ private fun WarningTriangleIcon(modifier: Modifier = Modifier, color: Color = Mi
  * Level 3: `$ cmd` box + dark monospace output box + green/red status dot (`● done` / `failed`).
  */
 @Composable
+/** Collapsible `Plan X/Y` card matching cl0udly's `todowrite` card. */
+@Composable
+private fun PlanCard(
+    act: RunEvent.Activity,
+    active: Boolean,
+    runId: String?,
+    modifier: Modifier = Modifier,
+) {
+    val c = MikaTheme.colors
+    val items = remember(act.output) {
+        runCatching {
+            val arr = kotlinx.serialization.json.Json.parseToJsonElement(act.output.orEmpty()) as? kotlinx.serialization.json.JsonArray
+            arr?.mapNotNull { el ->
+                val o = el as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
+                val content = (o["content"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.trim().orEmpty()
+                val status = (o["status"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.trim().orEmpty()
+                if (content.isEmpty() || status == "cancelled") null else status to content
+            }.orEmpty()
+        }.getOrDefault(emptyList())
+    }
+    if (items.isEmpty()) return
+    val done = items.count { it.first == "completed" }
+    val allDone = done == items.size
+    var open by rememberSaveable(runId, "plan-card") { mutableStateOf(true) }
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(c.surface)
+            .border(1.dp, c.hair, shape),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button) { open = !open }
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(MikaIcons.ListChecks, null, Modifier.size(18.dp), tint = c.ink3)
+            Text("Plan $done/${items.size}", style = DoneText.copy(fontWeight = FontWeight.Medium, fontSize = 14.sp), color = c.ink, modifier = Modifier.weight(1f))
+            Icon(MikaIcons.ChevronDown, null, Modifier.size(16.dp).rotate(if (open) 0f else -90f), tint = c.ink3)
+            if (allDone || !active) {
+                Icon(MikaIcons.Check, null, Modifier.size(16.dp), tint = c.ok)
+            } else {
+                TerminalCursorBlink(Modifier.size(14.dp), color = c.accent)
+            }
+        }
+        if (open) {
+            Column(
+                Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp),
+            ) {
+                items.forEach { (status, text) ->
+                    val completed = status == "completed"
+                    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(
+                            Modifier
+                                .padding(top = 2.dp)
+                                .size(16.dp)
+                                .clip(CircleShape)
+                                .background(if (completed) c.ink3.copy(alpha = 0.7f) else Color.Transparent)
+                                .border(if (completed) 0.dp else 1.5.dp, if (completed) Color.Transparent else c.ink3, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (completed) Icon(MikaIcons.Check, null, Modifier.size(10.dp), tint = c.bg)
+                        }
+                        Text(
+                            text,
+                            style = MikaType.Caption.copy(fontSize = 13.5.sp, lineHeight = 19.sp),
+                            color = if (completed) c.ink2 else c.ink,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 private fun CommandGroupCard(
     commands: List<StepAction>,
     thoughts: List<String> = emptyList(),
+    activities: List<RunEvent.Activity> = emptyList(),
     active: Boolean,
     stopped: Boolean,
     runId: String?,
     modifier: Modifier = Modifier,
 ) {
     val c = MikaTheme.colors
+    val useChrono = activities.isNotEmpty()
+    val thoughtCount = if (useChrono) activities.count { it.kind == "thought" } else thoughts.count { it.isNotBlank() }
+    val cmdCount = if (useChrono) activities.count { it.command != null } else commands.size
+    val failedCount = if (useChrono) activities.count { it.command != null && it.failed } else commands.count { it.failed }
     var groupOpen by rememberSaveable(runId, "cmd-group") { mutableStateOf(active) }
-    val failedCount = commands.count { it.failed }
     val summary = buildString {
-        if (thoughts.isNotEmpty()) append("Thought")
-        if (commands.isNotEmpty()) {
+        if (thoughtCount > 0) append("Thought")
+        if (cmdCount > 0) {
             if (isNotEmpty()) append(", ")
             append(
                 when {
-                    commands.size == 1 && failedCount == 1 -> if (isEmpty()) "Ran a command, failed" else "ran a command, failed"
-                    commands.size == 1 -> if (isEmpty()) "Ran a command" else "ran a command"
-                    failedCount > 0 -> if (isEmpty()) "Ran ${commands.size} commands, $failedCount failed" else "ran ${commands.size} commands, $failedCount failed"
-                    else -> if (isEmpty()) "Ran ${commands.size} commands" else "ran ${commands.size} commands"
+                    cmdCount == 1 && failedCount == 1 -> if (isEmpty()) "Ran a command, failed" else "ran a command, failed"
+                    cmdCount == 1 -> if (isEmpty()) "Ran a command" else "ran a command"
+                    failedCount > 0 -> if (isEmpty()) "Ran $cmdCount commands, $failedCount failed" else "ran $cmdCount commands, $failedCount failed"
+                    else -> if (isEmpty()) "Ran $cmdCount commands" else "ran $cmdCount commands"
                 },
             )
         }
@@ -830,9 +927,9 @@ private fun CommandGroupCard(
             if (active) TerminalCursorBlink(Modifier.size(16.dp), color = c.accent)
             Text(summary, style = DoneText, color = c.ink2, fontWeight = FontWeight.Medium)
             Icon(
-                MikaIcons.Chevron,
+                MikaIcons.ChevronDown,
                 null,
-                Modifier.size(12.dp).rotate(if (groupOpen) 90f else 0f),
+                Modifier.size(14.dp).rotate(if (groupOpen) 0f else -90f),
                 tint = c.ink3,
             )
         }
@@ -845,67 +942,141 @@ private fun CommandGroupCard(
                     .background(c.surface)
                     .border(1.dp, c.hair, shape),
             ) {
-                var rowCount = 0
-                thoughts.filter { it.isNotBlank() }.forEachIndexed { tIdx, thought ->
-                    var thoughtOpen by rememberSaveable(runId, "th-$tIdx") { mutableStateOf(false) }
-                    if (rowCount++ > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.hair.copy(alpha = 0.6f)))
-                    Column(Modifier.fillMaxWidth()) {
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable { thoughtOpen = !thoughtOpen }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text("Thought", style = DoneText.copy(fontWeight = FontWeight.Medium), color = c.ink2, modifier = Modifier.weight(1f))
-                            Icon(
-                                MikaIcons.Chevron,
-                                null,
-                                Modifier.size(12.dp).rotate(if (thoughtOpen) 90f else 0f),
-                                tint = c.ink3,
+                if (useChrono) {
+                    activities.forEachIndexed { idx, act ->
+                        if (idx > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.hair.copy(alpha = 0.6f)))
+                        if (act.kind == "thought") {
+                            var thoughtOpen by rememberSaveable(runId, "cth-$idx") { mutableStateOf(false) }
+                            Column(Modifier.fillMaxWidth()) {
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable { thoughtOpen = !thoughtOpen }
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text("Thought", style = DoneText.copy(fontWeight = FontWeight.Medium), color = c.ink2, modifier = Modifier.weight(1f))
+                                    Icon(
+                                        MikaIcons.Chevron,
+                                        null,
+                                        Modifier.size(12.dp).rotate(if (thoughtOpen) 90f else 0f),
+                                        tint = c.ink3,
+                                    )
+                                }
+                                if (thoughtOpen && !act.output.isNullOrBlank()) {
+                                    Text(
+                                        act.output.orEmpty().trim(),
+                                        style = MikaType.Caption.copy(lineHeight = 18.sp),
+                                        color = c.ink3,
+                                        modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+                                    )
+                                }
+                            }
+                        } else {
+                            var cmdOpen by rememberSaveable(runId, "ccmd-$idx") { mutableStateOf(active && idx == activities.lastIndex) }
+                            val sa = StepAction(
+                                label = act.label,
+                                target = act.target,
+                                effect = act.effect,
+                                failed = act.failed,
+                                command = act.command,
+                                output = act.output,
                             )
-                        }
-                        if (thoughtOpen) {
-                            Text(
-                                thought.trim(),
-                                style = MikaType.Caption.copy(lineHeight = 18.sp),
-                                color = c.ink3,
-                                modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
-                            )
+                            Column(Modifier.fillMaxWidth()) {
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable { cmdOpen = !cmdOpen }
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        sa.command.orEmpty().replace('\n', ' '),
+                                        style = TerminalText,
+                                        color = c.ink,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Icon(
+                                        MikaIcons.Chevron,
+                                        null,
+                                        Modifier.size(12.dp).rotate(if (cmdOpen) 90f else 0f),
+                                        tint = c.ink3,
+                                    )
+                                    if (sa.failed) WarningTriangleIcon(Modifier.size(15.dp), color = c.bad)
+                                }
+                                if (cmdOpen) {
+                                    TerminalAction(sa, Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp))
+                                }
+                            }
                         }
                     }
-                }
-                commands.forEachIndexed { idx, a ->
-                    var cmdOpen by rememberSaveable(runId, "cmd-$idx") { mutableStateOf(active && idx == commands.lastIndex) }
-                    if (rowCount++ > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.hair.copy(alpha = 0.6f)))
-                    Column(Modifier.fillMaxWidth()) {
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable { cmdOpen = !cmdOpen }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                a.command.orEmpty().replace('\n', ' '),
-                                style = TerminalText,
-                                color = c.ink,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Icon(
-                                MikaIcons.Chevron,
-                                null,
-                                Modifier.size(12.dp).rotate(if (cmdOpen) 90f else 0f),
-                                tint = c.ink3,
-                            )
-                            if (a.failed) WarningTriangleIcon(Modifier.size(15.dp), color = c.bad)
+                } else {
+                    var rowCount = 0
+                    thoughts.filter { it.isNotBlank() }.forEachIndexed { tIdx, thought ->
+                        var thoughtOpen by rememberSaveable(runId, "th-$tIdx") { mutableStateOf(false) }
+                        if (rowCount++ > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.hair.copy(alpha = 0.6f)))
+                        Column(Modifier.fillMaxWidth()) {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable { thoughtOpen = !thoughtOpen }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text("Thought", style = DoneText.copy(fontWeight = FontWeight.Medium), color = c.ink2, modifier = Modifier.weight(1f))
+                                Icon(
+                                    MikaIcons.Chevron,
+                                    null,
+                                    Modifier.size(12.dp).rotate(if (thoughtOpen) 90f else 0f),
+                                    tint = c.ink3,
+                                )
+                            }
+                            if (thoughtOpen) {
+                                Text(
+                                    thought.trim(),
+                                    style = MikaType.Caption.copy(lineHeight = 18.sp),
+                                    color = c.ink3,
+                                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+                                )
+                            }
                         }
-                        if (cmdOpen) {
-                            TerminalAction(a, Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp))
+                    }
+                    commands.forEachIndexed { idx, a ->
+                        var cmdOpen by rememberSaveable(runId, "cmd-$idx") { mutableStateOf(active && idx == commands.lastIndex) }
+                        if (rowCount++ > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.hair.copy(alpha = 0.6f)))
+                        Column(Modifier.fillMaxWidth()) {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable { cmdOpen = !cmdOpen }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    a.command.orEmpty().replace('\n', ' '),
+                                    style = TerminalText,
+                                    color = c.ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Icon(
+                                    MikaIcons.Chevron,
+                                    null,
+                                    Modifier.size(12.dp).rotate(if (cmdOpen) 90f else 0f),
+                                    tint = c.ink3,
+                                )
+                                if (a.failed) WarningTriangleIcon(Modifier.size(15.dp), color = c.bad)
+                            }
+                            if (cmdOpen) {
+                                TerminalAction(a, Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp))
+                            }
                         }
                     }
                 }
