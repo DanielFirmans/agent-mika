@@ -139,8 +139,12 @@ internal fun SlashCommandPopup(
     onPick: (SlashCommandSpec) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (!text.startsWith("/") || text.contains(' ') || text.contains('\n')) return
-    val query = text.removePrefix("/").lowercase()
+    if (!text.startsWith("/") || text.contains('\n')) return
+    val spaceIdx = text.indexOf(' ')
+    val firstToken = (if (spaceIdx < 0) text.drop(1) else text.substring(1, spaceIdx)).lowercase()
+    // Hide once a complete command is already typed followed by arguments (e.g. "/download https://...").
+    if (spaceIdx >= 0 && firstToken.isNotEmpty() && SLASH_COMMANDS.any { it.name == firstToken }) return
+    val query = firstToken
     val matches = remember(query) {
         SLASH_COMMANDS.filter { query.isEmpty() || it.name.startsWith(query) || it.description.lowercase().contains(query) }
     }
@@ -210,12 +214,34 @@ sealed interface SlashOutcome {
 
 private const val LEARN_TAG_OPEN = "[LEARN_USER:"
 private const val LEARN_TAG_CLOSE = "]"
+private const val COMPACT_TAG_OPEN = "[COMPACT_USER:"
+private const val DEEPER_THINKING_SUFFIX = "(Pikirkan lebih mendalam dan jelaskan langkah demi langkah.)"
 
-/** Strips the hidden `/learn` instruction block so the user chat bubble only displays `/learn <topic>`. */
+/** Structured /compact checkpoint prompt that every API & model understands consistently. */
+internal fun buildCompactPrompt(): String = buildString {
+    appendLine("$COMPACT_TAG_OPEN/compact$LEARN_TAG_CLOSE")
+    appendLine("Ringkas seluruh percakapan ini secara padat dan jelas sebagai checkpoint konteks baru:")
+    appendLine("1. Tujuan utama & preferensi pengguna")
+    appendLine("2. Keputusan, fakta penting, dan hasil yang sudah selesai")
+    appendLine("3. File, perintah, atau data penting yang masih relevan")
+    appendLine("4. Langkah berikutnya yang belum selesai")
+    append("Langsung tulis ringkasannya tanpa basa-basi.")
+}
+
+/** Strips hidden instruction blocks/suffixes so the user chat bubble stays clean. */
 fun displayUserBubbleText(raw: String): String {
-    if (!raw.startsWith(LEARN_TAG_OPEN)) return raw
-    val end = raw.indexOf(LEARN_TAG_CLOSE)
-    return if (end > LEARN_TAG_OPEN.length) raw.substring(LEARN_TAG_OPEN.length, end).trim() else raw
+    var out = raw
+    for (open in listOf(LEARN_TAG_OPEN, COMPACT_TAG_OPEN)) {
+        if (out.startsWith(open)) {
+            val end = out.indexOf(LEARN_TAG_CLOSE)
+            if (end > open.length) return out.substring(open.length, end).trim()
+        }
+    }
+    out = out.trimEnd()
+    if (out.endsWith(DEEPER_THINKING_SUFFIX)) {
+        out = out.removeSuffix(DEEPER_THINKING_SUFFIX).trimEnd()
+    }
+    return out
 }
 
 suspend fun handleSlashCommand(
@@ -361,9 +387,7 @@ suspend fun handleSlashCommand(
             if (arg.isEmpty()) SlashOutcome.ShowDialog("Shell", "Usage: /sh <command>")
             else runSandboxCmd(app, arg, "$ $arg")
         }
-        "compact" -> SlashOutcome.ForwardPrompt(
-            "Summarize our entire conversation so far concisely into key decisions, completed items, open tasks, and important file paths or facts so we can continue with minimal context.",
-        )
+        "compact" -> SlashOutcome.ForwardPrompt(buildCompactPrompt())
         "learn" -> {
             val topic = if (arg.isNotEmpty()) arg else "materi/file yang saya kirim"
             val display = if (arg.isNotEmpty()) "/learn $arg" else "/learn"
@@ -539,6 +563,9 @@ private fun InlineDownloadCard(card: SlashFeedCard.DownloadCard, conversationId:
         if (item.segments > 0) append(" • ").append(item.segments).append(" rays")
     }
 
+    var showInspector by remember(item.id) { mutableStateOf(false) }
+    val telemetryMap by app.downloads.telemetry.collectAsState()
+
     Column(
         Modifier.fillMaxWidth().clip(cardShape).background(c.surface).border(1.dp, c.hair, cardShape).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -570,11 +597,11 @@ private fun InlineDownloadCard(card: SlashFeedCard.DownloadCard, conversationId:
                 trackColor = c.fill,
             )
         }
-        Text(stats, style = MikaType.Caption, color = c.ink2, maxLines = 1)
+        Text(stats, style = MikaType.Caption, color = c.ink2, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
                 Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(10.dp)).background(c.fill)
-                    .clickable { host.openDownloads() },
+                    .clickable { showInspector = true },
                 contentAlignment = Alignment.Center,
             ) { Text("Inspect", style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.accent, maxLines = 1) }
             if (item.isActive) {
@@ -597,15 +624,44 @@ private fun InlineDownloadCard(card: SlashFeedCard.DownloadCard, conversationId:
                     contentAlignment = Alignment.Center,
                 ) { Text("Open", style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.ink, maxLines = 1) }
             }
-            Box(
-                Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(10.dp)).background(c.badSoft)
-                    .clickable {
-                        if (item.isActive) app.downloads.cancel(item.id)
-                        SlashChatFeed.remove(conversationId, card.cardId)
-                    },
-                contentAlignment = Alignment.Center,
-            ) { Text(if (item.isActive) "Cancel" else "Dismiss", style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.bad, maxLines = 1) }
+            if (item.status == DownloadStatus.Completed) {
+                Box(
+                    Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(10.dp)).background(c.accentSoft)
+                        .clickable {
+                            if (!app.downloads.shareFile(context, item)) {
+                                Toast.makeText(context, "File unavailable to share", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) { Text("Share", style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.accent, maxLines = 1) }
+            } else {
+                Box(
+                    Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(10.dp)).background(c.badSoft)
+                        .clickable {
+                            if (item.isActive) app.downloads.cancel(item.id)
+                            SlashChatFeed.remove(conversationId, card.cardId)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) { Text(if (item.isActive) "Cancel" else "Dismiss", style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.bad, maxLines = 1) }
+            }
         }
+    }
+    if (showInspector) {
+        com.wangzan101.mika.downloads.ui.PrismDownloadInspectorSheet(
+            item = item,
+            telemetry = telemetryMap[item.id],
+            config = dlState.config,
+            onDismiss = { showInspector = false },
+            onPause = { app.downloads.pause(item.id) },
+            onResume = { app.downloads.resume(item.id) },
+            onCancel = { app.downloads.cancel(item.id) },
+            onOpenFolder = {
+                if (!app.downloads.openFile(context, item)) {
+                    Toast.makeText(context, "File unavailable", Toast.LENGTH_SHORT).show()
+                }
+            },
+            onToggleLimit = { enabled, bps -> app.downloads.setSpeedLimit(enabled, bps) },
+        )
     }
 }
 

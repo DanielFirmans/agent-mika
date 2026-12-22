@@ -697,7 +697,7 @@ fun ChatScreen(
                                         }
                                     }
                                 } else null,
-                                onCompact = { vm.send("/compact", check) },
+                                onCompact = { vm.send(buildCompactPrompt(), check) },
                                 onRestartServer = {
                                     (context.applicationContext as? com.wangzan101.mika.MikaApp)?.let { a ->
                                         a.openCode.server.stopServer()
@@ -924,8 +924,19 @@ fun ChatScreen(
         }
 
         // 面板里的「当前模型」跟着本对话在主模型入口里存的选择走,和这个对话下一次任务用的一致
-        if (showUsage) ConversationUsageSheet(ui.conversationId, onDismiss = { showUsage = false }, onOpenUsage = openUsage,
-            mainOverride = ui.mainModel.override)
+        if (showUsage) {
+            val usageEngine = ui.conversationId?.let { com.wangzan101.mika.chat.ConversationStore.shared(context).runEngine(it) }
+            val usageIsOc = (usageEngine?.let { com.wangzan101.mika.settings.ExecutionEngine.parse(it) }
+                ?: com.wangzan101.mika.settings.FeatureFlags.get(context).executionEngine()) == com.wangzan101.mika.settings.ExecutionEngine.OpenCode
+            val ocMod = (context.applicationContext as? com.wangzan101.mika.MikaApp)?.openCode?.settings?.modelSelection?.collectAsState()?.value?.second
+            ConversationUsageSheet(
+                ui.conversationId,
+                onDismiss = { showUsage = false },
+                onOpenUsage = openUsage,
+                mainOverride = ui.mainModel.override,
+                openCodeModel = if (usageIsOc) ocMod else null,
+            )
+        }
     if (showExport) {
         ui.conversationId?.let { id ->
             ExportConversationDialog(id, ChatCopy.title(ui.exchanges), onDismiss = { showExport = false })

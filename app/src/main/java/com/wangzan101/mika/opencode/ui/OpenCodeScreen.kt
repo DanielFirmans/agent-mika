@@ -171,6 +171,21 @@ fun OpenCodeScreen(onBack: () -> Unit) {
                         })
                     }
 
+                    val keepAlive by engine.settings.keepAliveState.collectAsState()
+                    ListRow(
+                        MikaIcons.Refresh,
+                        "Keep server alive",
+                        subtitle = "Auto-start on launch and restart automatically if stopped",
+                    ) {
+                        MikaSwitch(checked = keepAlive, onCheckedChange = { v ->
+                            engine.settings.keepServerAlive = v
+                            if (v) {
+                                engine.server.startWatchdog()
+                                scope.launch { engine.server.ensureServerRunning() }
+                            }
+                        })
+                    }
+
                     ListRow(
                         MikaIcons.Shield,
                         "Permissions",

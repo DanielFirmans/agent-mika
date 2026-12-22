@@ -52,6 +52,35 @@ internal fun TaskRun.openCodeEngineSelected(): Boolean {
 private fun JsonObject.strOrNull(k: String): String? =
     (this[k] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull
 
+/** Turn raw OpenCode/Bun errors into 1 concise human-readable line without stack traces or internal UUIDs. */
+internal fun humanizeOpenCodeError(raw: String, modelFallback: String? = null): String {
+    val noStack = raw.lines()
+        .map { it.trim() }
+        .takeWhile { !it.startsWith("at ") }
+        .joinToString(" ")
+        .replace(Regex("""mika-[0-9a-f-]+/""", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("""\s+"""), " ")
+        .trim()
+    val modelClean = modelFallback?.replace(Regex("""mika-[0-9a-f-]+/""", RegexOption.IGNORE_CASE), "")
+    return when {
+        noStack.contains("ProviderModelNotFoundError", ignoreCase = true) ||
+            noStack.contains("Model not found", ignoreCase = true) -> {
+            val found = Regex("""Model not found:\s*([^\s.]+)""", RegexOption.IGNORE_CASE).find(noStack)?.groupValues?.getOrNull(1)
+            val label = found ?: modelClean ?: "selected model"
+            "Model '$label' is not registered on the OpenCode server. Restart server or pick another model."
+        }
+        noStack.contains("401") || noStack.contains("Unauthorized", ignoreCase = true) ||
+            noStack.contains("invalid api key", ignoreCase = true) ->
+            "API key rejected (401 Unauthorized). Check your key in Settings → Models."
+        noStack.contains("429") || noStack.contains("rate limit", ignoreCase = true) ->
+            "Rate limit reached (429). Wait a moment and try again."
+        noStack.contains("ECONNREFUSED", ignoreCase = true) || noStack.contains("timeout", ignoreCase = true) ->
+            "Connection to OpenCode or model provider timed out. Check network and retry."
+        noStack.isNotBlank() -> noStack.take(240)
+        else -> "OpenCode request failed."
+    }
+}
+
 /**
  * 用 OpenCode 引擎跑一个任务:把目标发给沙箱里 OpenCode server 的会话,跟着事件流显示进展
  * (助手文字就是预览),提问转成聊天里的问题卡,停止就中止会话;会话空闲后取最后一条助手消息当回答。
@@ -116,6 +145,8 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
     val emittedThoughtActivities = HashSet<String>()
     val toolStartMs = java.util.concurrent.ConcurrentHashMap<String, Long>()
     val emittedUsageByMsg = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, Int>>()
+    val runStartedAt = System.currentTimeMillis()
+    val lastStepAtMs = java.util.concurrent.atomic.AtomicLong(runStartedAt)
     var stepNo = 1
 
     fun emitPlanActivity(todos: JsonArray?) {
@@ -226,6 +257,7 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                             emittedUsageByMsg[mid] = tokIn to totalOut
                             val modelName = info.strOrNull("modelID") ?: oc.settings.modelId
                             val now = System.currentTimeMillis()
+                            val lat = (now - lastStepAtMs.getAndSet(now)).coerceAtLeast(1L)
                             emitEvent(
                                 com.wangzan101.mika.core.run.record.RunEvent.ModelReply(
                                     atMs = now,
@@ -236,12 +268,29 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                                     inputTokens = tokIn,
                                     outputTokens = totalOut,
                                     cachedTokens = tokCached,
+                                    latencyMs = lat,
                                     model = modelName,
                                     role = "main",
                                     repliedAtMs = now,
                                     thinking = null,
                                 ),
                             )
+                            if (tokIn > 0) {
+                                runCatching {
+                                    ConversationStore.shared(service).meter(conversationId).request(
+                                        com.wangzan101.mika.core.model.usage.RequestComposition(
+                                            model = modelName ?: "opencode",
+                                            step = stepNo,
+                                            window = 128_000,
+                                            instructions = 0L,
+                                            dialogue = tokIn.toLong(),
+                                            references = 0L,
+                                            toolsAndMedia = 0L,
+                                            runtime = 0L,
+                                        ),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -321,7 +370,8 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                                 val outText = stateObj.strOrNull("output") ?: stateObj.strOrNull("error")
                                 val now = System.currentTimeMillis()
                                 val startedAt = toolStartMs.remove(pid) ?: now
-                                val durTag = String.format(java.util.Locale.US, "%.1fs", ((now - startedAt).coerceAtLeast(100L)) / 1000.0)
+                                val durMs = (now - startedAt).coerceAtLeast(100L)
+                                val durTag = String.format(java.util.Locale.US, "%.1fs", durMs / 1000.0)
                                 emitEvent(
                                     RunEvent.Activity(
                                         atMs = now,
@@ -336,7 +386,20 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                                         output = outText?.take(2000)?.let { Redactor.text(it) },
                                     ),
                                 )
+                                emitEvent(
+                                    RunEvent.ToolResult(
+                                        atMs = now,
+                                        step = stepNo,
+                                        tool = label,
+                                        resultJson = if (status == "error") "{\"ok\":false}" else "{\"ok\":true}",
+                                        changed = status != "error",
+                                        screenshotId = null,
+                                        durationMs = durMs,
+                                        callId = pid,
+                                    ),
+                                )
                                 stepNo++
+                                lastStepAtMs.set(now)
                                 stateFlow.value = TaskState.Running(stepNo, "", preview = previewText())
                             }
                         }
@@ -434,6 +497,14 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
         append("[System note: For a task with 3 or more steps, maintain a plan using the todowrite tool and mark each item completed as soon as it finishes.]")
     }
     val promptText = if (!hadSession) seedFromTurns(priorTurns, shownGoal, storageHint) else shownGoal
+    // Ensure Mika external provider (`mika-<uuid>`) is loaded in the live OpenCode server before prompting.
+    if (modelProvider?.startsWith("mika-") == true && !modelId.isNullOrBlank()) {
+        val liveProviders = api.providersResult().getOrNull().orEmpty()
+        val registered = liveProviders.any { p -> p.id == modelProvider && p.models.any { m -> m.id == modelId } }
+        if (!registered) {
+            oc.server.ensureServerRunning(forceRestart = true)
+        }
+    }
     // Wait briefly for SSE /global/event to open so early message.updated/delta events aren't missed.
     withTimeoutOrNull(2_000L) { sseReady.await() }
     val send = runCatching { api.promptAsync(session.id, dir, api.textParts(promptText), modelProvider, modelId) }
@@ -441,7 +512,8 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
     val result: TaskState = if (send.isFailure) {
         eventsJob.cancel()
         collectJob.cancel()
-        TaskState.Failed(tr(R.string.task_error, send.exceptionOrNull()?.message ?: "?"), FailKind.Model)
+        val rawErr = send.exceptionOrNull()?.message ?: "?"
+        TaskState.Failed(humanizeOpenCodeError(rawErr, modelId), FailKind.Model)
     } else {
         prompted.set(true)
         // 等收尾;期间把插进来的话也发给会话,并每 2s 兜底轮询一次防止 SSE 漏掉完成/报错事件
@@ -483,7 +555,7 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
         when {
             inbox.wasCancelled -> TaskState.Cancelled
             timedOut -> TaskState.Failed(tr(R.string.opencode_timeout), FailKind.TimeLimit)
-            failure.get() != null -> TaskState.Failed(tr(R.string.task_error, failure.get() ?: "?"), FailKind.Model)
+            failure.get() != null -> TaskState.Failed(humanizeOpenCodeError(failure.get().orEmpty(), modelId), FailKind.Model)
             else -> {
                 val lastMsg = runCatching {
                     api.messages(session.id, dir, limit = 20).lastOrNull { it.role == "assistant" && it.id !in priorAssistantIds }
@@ -492,7 +564,7 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                 val text = lastMsg?.parts?.filter { it.type == "text" }?.joinToString("") { it.text }?.trim()?.takeIf { it.isNotEmpty() }
                 when {
                     text != null -> TaskState.Succeeded(text, verified = false, reviewed = false)
-                    err != null -> TaskState.Failed(tr(R.string.task_error, err), FailKind.Model)
+                    err != null -> TaskState.Failed(humanizeOpenCodeError(err, modelId), FailKind.Model)
                     else -> TaskState.Failed(tr(R.string.task_error, "no answer"), FailKind.Model)
                 }
             }
@@ -523,12 +595,22 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
     handle?.let { h ->
         val now = System.currentTimeMillis()
         when (result) {
-            is TaskState.Succeeded -> h.event(
-                RunEvent.ModelReply(now, stepNo, RunEvent.clip(Redactor.text(result.answer)), null, null,
-                    null, null, null, model = oc.settings.modelId, repliedAtMs = now, thinking = null),
-            )
-            is TaskState.Failed -> h.event(RunEvent.State(now, "opencode_error", Redactor.text(result.reason)))
-            TaskState.Cancelled -> h.event(RunEvent.State(now, "opencode_cancelled", ""))
+            is TaskState.Succeeded -> {
+                h.event(
+                    RunEvent.ModelReply(now, stepNo, RunEvent.clip(Redactor.text(result.answer)), null, null,
+                        null, null, null, latencyMs = (now - lastStepAtMs.get()).coerceAtLeast(1L),
+                        model = oc.settings.modelId, repliedAtMs = now, thinking = null),
+                )
+                h.event(RunEvent.TaskEnded(now, "succeeded", RunEvent.clip(Redactor.text(result.answer))))
+            }
+            is TaskState.Failed -> {
+                h.event(RunEvent.State(now, "opencode_error", Redactor.text(failure.get() ?: result.reason)))
+                h.event(RunEvent.TaskEnded(now, "failed", Redactor.text(result.reason), kind = result.kind.name.lowercase()))
+            }
+            TaskState.Cancelled -> {
+                h.event(RunEvent.State(now, "opencode_cancelled", ""))
+                h.event(RunEvent.TaskEnded(now, "cancelled", ""))
+            }
             else -> Unit
         }
         h.close()

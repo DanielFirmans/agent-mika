@@ -67,12 +67,13 @@ internal fun ConversationUsageSheet(
     store: ProviderStore? = null,
     /** 本对话自己存的主模型选择(输入框上方的主模型入口);不传按全局主模型算。 */
     mainOverride: ModelChoice? = null,
+    openCodeModel: String? = null,
 ) {
     val c = MikaTheme.colors
     BackHandler(onBack = onDismiss)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = c.surface, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)) {
-        ConversationUsageContent(id, onDismiss, onOpenUsage, store, mainOverride)
+        ConversationUsageContent(id, onDismiss, onOpenUsage, store, mainOverride, openCodeModel)
     }
 }
 
@@ -80,6 +81,7 @@ internal fun ConversationUsageSheet(
 @Composable
 internal fun ConversationUsageContent(
     id: String?, onDismiss: () -> Unit, onOpenUsage: () -> Unit, store: ProviderStore?, mainOverride: ModelChoice? = null,
+    openCodeModel: String? = null,
 ) {
     val c = MikaTheme.colors
     val context = LocalContext.current
@@ -101,7 +103,7 @@ internal fun ConversationUsageContent(
         when {
             usage != null -> {
                 ConversationTokens(usage)
-                CurrentModelSection(providers, mainOverride)
+                CurrentModelSection(providers, mainOverride, openCodeModel)
                 RequestContextDetails(usage)
             }
             result == null -> CircularProgressIndicator(Modifier.padding(top = 12.dp).size(24.dp))
@@ -139,12 +141,18 @@ private fun ConversationTokens(usage: ConversationUsage) {
 
 /** 本对话的主模型和它服务商的余额:面板打开时现查,不缓存旧值;没有可用的主模型时整个区不显示。 */
 @Composable
-private fun CurrentModelSection(store: ProviderStore, mainOverride: ModelChoice?) {
+private fun CurrentModelSection(store: ProviderStore, mainOverride: ModelChoice?, openCodeModel: String? = null) {
     val roles by store.roles.collectAsState()
     val configs by store.configs.collectAsState()
     val groups by store.groups.collectAsState()
     val providers by store.providers.collectAsState()
     val revisions by store.providerKeyRevisions.collectAsState()
+    if (!openCodeModel.isNullOrBlank()) {
+        GroupLabel(stringResource(R.string.chat_current_model), Modifier.padding(top = 12.dp))
+        Text(openCodeModel, Modifier.padding(top = 2.dp), style = MikaType.BodyStrong, color = MikaTheme.colors.ink)
+        Text("OpenCode engine", style = MikaType.Hint, color = MikaTheme.colors.ink3)
+        return
+    }
     // 收集这四个流只为在全局选择、配置、组、服务商变化时重算;取值与解析覆盖走 store 同一刻的快照
     val current = remember(roles, configs, groups, providers, mainOverride) { currentModelAllowance(store, mainOverride) }
         ?: return
@@ -167,7 +175,10 @@ private fun AllowanceLine(provider: Provider, store: ProviderStore, revision: Lo
         route.selfHosted -> stringResource(R.string.usage_allowance_self_hosted)
         else -> stringResource(R.string.usage_allowance_unsupported)
     }
-    CountRow(provider.name, value)
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(provider.name, style = MikaType.Caption, color = MikaTheme.colors.ink2, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(value, style = MikaType.Label, color = MikaTheme.colors.ink)
+    }
 }
 
 @Composable
