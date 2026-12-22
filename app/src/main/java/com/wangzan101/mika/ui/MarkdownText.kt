@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -153,10 +154,27 @@ internal fun MarkdownDocument(markdown: String, streaming: Boolean = false, repo
     // 流式片段更新频繁，在后台解析；上一帧保留到新片段准备好，避免主线程卡顿和文字闪空。
     val colors = MikaTheme.colors
     val look = LocalMarkdownLook.current
-    val styles = remember(colors, reportStyle, look) {
+    val context = LocalContext.current
+    val flags = remember(context) { com.wangzan101.mika.settings.FeatureFlags.get(context) }
+    val codePreset by remember(flags) { flags.codeHighlightColorChanges() }.collectAsState(flags.codeHighlightColor())
+    val codeTint = remember(codePreset, colors.accent) {
+        when (codePreset) {
+            "blue" -> Color(0xFF5DA9FF)
+            "violet" -> Color(0xFFA78BFA)
+            "green" -> Color(0xFF4ADE80)
+            "amber" -> Color(0xFFFBBF24)
+            "rose" -> Color(0xFFFB7185)
+            "slate" -> Color(0xFF94A3B8)
+            else -> colors.accent
+        }
+    }
+    val styles = remember(colors, reportStyle, look, codeTint) {
         MarkdownModel.Styles.of(
-            colors, if (reportStyle) FontWeight.Bold else FontWeight.SemiBold,
-            strongColor = look.strongInk, codeFill = look.codeFill.takeOrElse { colors.fill },
+            colors,
+            if (reportStyle) FontWeight.Bold else FontWeight.SemiBold,
+            strongColor = look.strongInk,
+            codeFill = look.codeFill.takeOrElse { codeTint.copy(alpha = if (colors.isDark) 0.16f else 0.12f) },
+            codeInk = codeTint,
         )
     }
     val blocks = if (streaming) {
@@ -165,7 +183,6 @@ internal fun MarkdownDocument(markdown: String, streaming: Boolean = false, repo
         }
         parsed
     } else remember(markdown, styles) { MarkdownModel.parse(markdown, styles) }
-    val context = LocalContext.current
     val uriHandler = remember(context) {
         object : UriHandler {
             override fun openUri(uri: String) {

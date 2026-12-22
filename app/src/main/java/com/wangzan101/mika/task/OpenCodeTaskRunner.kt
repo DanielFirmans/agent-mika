@@ -98,6 +98,9 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
     val previews = LinkedHashMap<String, StringBuilder>()
     val thoughts = LinkedHashMap<String, StringBuilder>()
     val emittedTools = HashSet<String>()
+    val toolStartMs = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    val emittedUsageByMsg = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, Int>>()
+    val emittedThinking = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     var stepNo = 1
 
     fun previewText(): String? = previews.values.joinToString("").trim().takeIf { it.isNotEmpty() }
@@ -145,7 +148,41 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                 "message.updated" -> {
                     val info = props["info"] as? JsonObject ?: return@collect
                     val mid = info.strOrNull("id") ?: return@collect
-                    roleByMessage[mid] = info.strOrNull("role").orEmpty()
+                    val role = info.strOrNull("role").orEmpty()
+                    roleByMessage[mid] = role
+                    // Real-time token usage & model call tracking from OpenCode SSE
+                    if (role == "assistant") {
+                        val tokens = info["tokens"] as? JsonObject
+                        val tokIn = (tokens?.get("input") as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 0
+                        val tokOut = (tokens?.get("output") as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 0
+                        val tokReas = (tokens?.get("reasoning") as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 0
+                        val cacheObj = tokens?.get("cache") as? JsonObject
+                        val tokCached = (cacheObj?.get("read") as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
+                        val totalOut = tokOut + tokReas
+                        val prev = emittedUsageByMsg[mid]
+                        if ((tokIn > 0 || totalOut > 0) && prev != (tokIn to totalOut)) {
+                            emittedUsageByMsg[mid] = tokIn to totalOut
+                            val thinkingNow = thoughtText()?.take(2000)
+                            val modelName = info.strOrNull("modelID") ?: oc.settings.modelId
+                            val now = System.currentTimeMillis()
+                            handle?.event(
+                                com.wangzan101.mika.core.run.record.RunEvent.ModelReply(
+                                    atMs = now,
+                                    step = stepNo,
+                                    text = previewText()?.take(2000).orEmpty(),
+                                    tool = null,
+                                    argsJson = null,
+                                    inputTokens = tokIn,
+                                    outputTokens = totalOut,
+                                    cachedTokens = tokCached,
+                                    model = modelName,
+                                    role = "main",
+                                    repliedAtMs = now,
+                                    thinking = thinkingNow,
+                                ),
+                            )
+                        }
+                    }
                 }
                 "message.part.updated" -> {
                     val part = props["part"] as? JsonObject ?: return@collect
@@ -161,7 +198,29 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                         }
                         "reasoning" -> {
                             val t = part.strOrNull("text").orEmpty()
-                            if (t.isNotBlank()) thoughts[pid] = StringBuilder(t)
+                            if (t.isNotBlank()) {
+                                thoughts[pid] = StringBuilder(t)
+                                stateFlow.value = TaskState.Running(stepNo, "Thinking…", preview = previewText())
+                                if (emittedThinking.add(pid)) {
+                                    val now = System.currentTimeMillis()
+                                    handle?.event(
+                                        com.wangzan101.mika.core.run.record.RunEvent.ModelReply(
+                                            atMs = now,
+                                            step = stepNo,
+                                            text = "",
+                                            tool = null,
+                                            argsJson = null,
+                                            inputTokens = null,
+                                            outputTokens = null,
+                                            cachedTokens = null,
+                                            model = oc.settings.modelId,
+                                            role = "main",
+                                            repliedAtMs = now,
+                                            thinking = t.take(2000),
+                                        ),
+                                    )
+                                }
+                            }
                         }
                         "tool" -> {
                             val stateObj = part["state"] as? JsonObject ?: return@collect
@@ -174,10 +233,13 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                                 ?: inputObj?.strOrNull("pattern")
                             val label = if (toolName.isNotBlank()) toolName else "command"
                             if (status == "running") {
+                                toolStartMs.putIfAbsent(pid, System.currentTimeMillis())
                                 stateFlow.value = TaskState.Running(stepNo, cmd?.let { "$label: ${it.take(60)}" } ?: label, preview = previewText())
                             } else if ((status == "completed" || status == "error") && emittedTools.add(pid)) {
                                 val outText = stateObj.strOrNull("output") ?: stateObj.strOrNull("error")
                                 val now = System.currentTimeMillis()
+                                val startedAt = toolStartMs.remove(pid) ?: now
+                                val durTag = String.format(java.util.Locale.US, "%.1fs", ((now - startedAt).coerceAtLeast(100L)) / 1000.0)
                                 handle?.event(
                                     RunEvent.Activity(
                                         atMs = now,
@@ -185,9 +247,10 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                                         kind = if (cmd != null && (toolName == "bash" || toolName == "shell")) "command" else "tool",
                                         label = label,
                                         target = cmd?.take(120),
+                                        effect = if (status == "error") "failed, $durTag" else "exit 0, $durTag",
                                         failed = status == "error",
                                         command = cmd?.take(400),
-                                        output = outText?.take(1200)?.let { Redactor.text(it) },
+                                        output = outText?.take(2000)?.let { Redactor.text(it) },
                                     ),
                                 )
                                 stepNo++
@@ -208,6 +271,7 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                         }
                         "reasoning" -> {
                             thoughts.getOrPut(pid) { StringBuilder() }.append(props.strOrNull("delta").orEmpty())
+                            stateFlow.value = TaskState.Running(stepNo, "Thinking…", preview = previewText())
                         }
                     }
                 }

@@ -53,6 +53,7 @@ import com.wangzan101.mika.obsidian.RemindKind
 import com.wangzan101.mika.obsidian.RemindStore
 import com.wangzan101.mika.settings.McpServerConfig
 import com.wangzan101.mika.ui.components.MikaDialog
+import com.wangzan101.mika.ui.components.keepsKeyboard
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
@@ -154,6 +155,7 @@ internal fun SlashCommandPopup(
             .clip(shape)
             .background(c.surface)
             .border(1.dp, c.hair, shape)
+            .keepsKeyboard()
             .verticalScroll(rememberScrollState()),
     ) {
         matches.forEachIndexed { idx, cmd ->
@@ -773,10 +775,11 @@ internal fun LearnModeCard(mode: LearnModePrompt, modifier: Modifier = Modifier)
     val c = MikaTheme.colors
     val host = LocalSlashHost.current
     val options = listOf(
-        "A" to ("Jelaskan lebih dalam" to "Jelaskan lebih dalam tentang ${mode.topic} secara bertahap dan mudah dipahami. Gunakan LaTeX untuk rumus matematika."),
-        "B" to ("Mindmap" to "Buatkan mindmap terstruktur yang jelas tentang ${mode.topic}."),
-        "C" to ("Workflow" to "Buatkan workflow langkah-demi-langkah tentang ${mode.topic}."),
+        "A" to ("Jelaskan lebih dalam" to "$LEARN_TAG_OPEN" + "Jelaskan lebih dalam$LEARN_TAG_CLOSE\nJelaskan lebih dalam tentang ${mode.topic} secara bertahap dan mudah dipahami. Gunakan LaTeX untuk rumus matematika."),
+        "B" to ("Mindmap" to "$LEARN_TAG_OPEN" + "Mindmap$LEARN_TAG_CLOSE\nBuatkan mindmap terstruktur yang jelas tentang ${mode.topic}."),
+        "C" to ("Workflow" to "$LEARN_TAG_OPEN" + "Workflow$LEARN_TAG_CLOSE\nBuatkan workflow langkah-demi-langkah tentang ${mode.topic}."),
         "D" to ("Mulai Quiz (3 soal)" to buildString {
+            appendLine("${LEARN_TAG_OPEN}Mulai Quiz (3 soal)$LEARN_TAG_CLOSE")
             appendLine("Buatkan 3 soal kuis bertingkat tentang ${mode.topic} menggunakan EXACTLY format ini untuk setiap soal (jangan lewatkan [/LEARN_QUIZ]):")
             appendLine("[LEARN_QUIZ]")
             appendLine("Q: <pertanyaan>")
@@ -915,7 +918,7 @@ internal fun LearnQuizDeckCard(quizzes: List<LearnQuiz>, modifier: Modifier = Mo
                     Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(10.dp))
                         .background(c.fill).border(1.dp, c.hair, RoundedCornerShape(10.dp))
                         .clickable {
-                            host.sendPrompt("Jelaskan lebih dalam konsep dari pertanyaan ini: \"${quiz.question}\" dengan rumus LaTeX jika ada.")
+                            host.sendPrompt("${LEARN_TAG_OPEN}Jelaskan lagi$LEARN_TAG_CLOSE\nJelaskan lebih dalam konsep dari pertanyaan ini: \"${quiz.question}\" dengan rumus LaTeX jika ada.")
                         },
                     contentAlignment = Alignment.Center,
                 ) { Text("Jelaskan lagi", style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.ink, maxLines = 1) }
@@ -927,7 +930,7 @@ internal fun LearnQuizDeckCard(quizzes: List<LearnQuiz>, modifier: Modifier = Mo
                                 qIndex = safeIdx + 1
                             } else {
                                 host.sendPrompt(
-                                    "Lanjut 3 soal kuis berikutnya tentang topik yang sama dengan format [LEARN_QUIZ] ... [/LEARN_QUIZ] (D selalu Belum tahu).",
+                                    "${LEARN_TAG_OPEN}Lanjut Quiz ›$LEARN_TAG_CLOSE\nLanjut 3 soal kuis berikutnya tentang topik yang sama dengan format [LEARN_QUIZ] ... [/LEARN_QUIZ] (D selalu Belum tahu).",
                                 )
                             }
                         },

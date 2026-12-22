@@ -289,6 +289,22 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         prefs.edit().putString(THEME_ACCENT, accent.name).commit()
     }
 
+    /** Custom inline code highlight color preset ("accent", "blue", "violet", "green", "amber", "rose", "slate"). */
+    fun codeHighlightColor(): String = prefs.getString(CODE_HIGHLIGHT_COLOR, "accent") ?: "accent"
+
+    fun codeHighlightColorChanges(): Flow<String> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == CODE_HIGHLIGHT_COLOR) trySend(codeHighlightColor())
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        send(codeHighlightColor())
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.distinctUntilChanged()
+
+    fun setCodeHighlightColor(preset: String) {
+        prefs.edit().putString(CODE_HIGHLIGHT_COLOR, preset).commit()
+    }
+
     /** 背景图片怎么显示(见 [SkinSpec]);存的值超出范围时拉回范围内。跟着 [skinChanges] 当场换,不用重建。 */
     fun skin(): SkinSpec = SkinSpec(
         version = prefs.getLong(SKIN_VERSION, 0L),
@@ -791,6 +807,7 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         private const val THEME_MODE = "theme_mode"
         private const val SPLASH_SKIP = "splash_skip"
         private const val THEME_ACCENT = "theme_accent"
+        private const val CODE_HIGHLIGHT_COLOR = "code_highlight_color"
         private const val SKIN_VERSION = "skin_version"
         private const val SKIN_SCRIM = "skin_scrim"
         private const val SKIN_BLUR = "skin_blur"

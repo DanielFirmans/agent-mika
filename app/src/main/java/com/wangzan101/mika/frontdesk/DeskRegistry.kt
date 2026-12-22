@@ -105,6 +105,7 @@ class DeskRegistry(
             ).recall(text)
             val tone = com.wangzan101.mika.memory.MemoryScope.toneDirective(activeScope)
             val remind = app.remind.formatForDesk()
+            val storageSnap = fastStorageSnapshot(app, text)
             val vault = if (app.obsidian.canSearchVault()) {
                 withContext(Dispatchers.IO) { app.obsidian.searchVault(text, maxChars = 900) }
             } else null
@@ -112,6 +113,7 @@ class DeskRegistry(
                 tone,
                 mem,
                 remind,
+                storageSnap,
                 vault?.let { "Obsidian Vault:\n$it" },
             ).joinToString("\n\n").ifBlank { null }
         },
@@ -205,6 +207,29 @@ class DeskRegistry(
         }
     }
 
+}
+
+/** Instant (<5ms) read-only listing of /sdcard & /sdcard/Geminizzo when storage is mentioned in Mika mode. */
+private fun fastStorageSnapshot(app: MikaApp, query: String): String? {
+    val q = query.lowercase()
+    if (!listOf("storage", "sdcard", "folder", "file", "geminizzo", "direktori", "penyimpanan").any { it in q }) return null
+    if (!com.wangzan101.mika.files.ExternalStorage.isGranted(app)) return null
+    return runCatching {
+        val root = java.io.File("/storage/emulated/0")
+        val target = if ("geminizzo" in q) java.io.File(root, "Geminizzo") else root
+        if (!target.isDirectory) return@runCatching null
+        val entries = target.listFiles().orEmpty()
+            .sortedWith(compareByDescending<java.io.File> { it.isDirectory }.thenBy { it.name.lowercase() })
+            .take(35)
+        if (entries.isEmpty()) return@runCatching "Shared storage (${target.path}): empty"
+        buildString {
+            appendLine("Direct shared storage snapshot (${target.path}) — answer directly from here without dispatch_task:")
+            entries.forEach { f ->
+                val kind = if (f.isDirectory) "dir" else "${(f.length() / 1024)}KB"
+                appendLine("- ${f.name} ($kind)")
+            }
+        }.trimEnd()
+    }.getOrNull()
 }
 
 /**

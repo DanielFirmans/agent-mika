@@ -173,8 +173,170 @@ internal fun MessageMenu(
         },
         onDismiss = onDismiss,
         alignEnd = target.from == QuoteMessage.From.You,
+        showPanel = false,
         lifted = target.lifted,
     )
+}
+
+/** System TextToSpeech toggle matching cl0udly's Speaker helper (always works even with no voice model configured). */
+internal object ReplySpeaker {
+    private var tts: android.speech.tts.TextToSpeech? = null
+    private var ready = false
+    @Volatile var speaking = false
+        private set
+
+    fun toggle(context: Context, text: String) {
+        if (speaking) {
+            runCatching { tts?.stop() }
+            speaking = false
+            return
+        }
+        val clean = text.replace(Regex("[`*#>_]"), " ").trim()
+        if (clean.isEmpty()) return
+        val go = {
+            runCatching {
+                tts?.speak(clean, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "mika-reply")
+                speaking = true
+            }
+        }
+        if (ready && tts != null) {
+            go()
+        } else {
+            tts = android.speech.tts.TextToSpeech(context.applicationContext) { st ->
+                if (st == android.speech.tts.TextToSpeech.SUCCESS) {
+                    ready = true
+                    tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                        override fun onStart(id: String?) {}
+                        override fun onDone(id: String?) { speaking = false }
+                        @Deprecated("api") override fun onError(id: String?) { speaking = false }
+                    })
+                    go()
+                }
+            }
+        }
+    }
+}
+
+/** cl0udly-style horizontal action bar rendered below each assistant reply: Copy · Share · Sound · Retry · ⋮. */
+@Composable
+internal fun MessageActionBar(
+    markdown: String,
+    plainText: String,
+    modifier: Modifier = Modifier,
+) {
+    val c = MikaTheme.colors
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val app = context.applicationContext as? com.wangzan101.mika.MikaApp
+    val host = LocalSlashHost.current
+    var moreOpen by remember { mutableStateOf(false) }
+    var remindSub by remember { mutableStateOf(false) }
+    val shareText = {
+        runCatching {
+            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(android.content.Intent.EXTRA_TEXT, plainText)
+            }
+            context.startActivity(android.content.Intent.createChooser(intent, "Share"))
+        }
+    }
+
+    Row(
+        modifier.padding(top = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
+    ) {
+        ActionBarIcon(MikaIcons.Copy, "Copy") { copyMessage(context, plainText) }
+        ActionBarIcon(MikaIcons.Share, "Share") { shareText() }
+        ActionBarIcon(MikaIcons.Sound, "Read aloud") { ReplySpeaker.toggle(context, plainText) }
+        ActionBarIcon(MikaIcons.Refresh, "Retry") {
+            host.sendPrompt(plainText.take(0).ifEmpty { "Ulangi jawaban terakhir dengan lebih jelas." })
+        }
+        Box {
+            ActionBarIcon(MikaIcons.More, "More") { remindSub = false; moreOpen = true }
+            com.wangzan101.mika.ui.components.MikaDropdownMenu(moreOpen, { moreOpen = false }, minWidth = 220.dp) {
+                if (remindSub) {
+                    com.wangzan101.mika.ui.components.MikaDropdownItem(
+                        "Keep (Save note)",
+                        {
+                            moreOpen = false
+                            app?.remind?.add(com.wangzan101.mika.obsidian.RemindKind.Keep, markdown)
+                            Toast.makeText(context, "Saved to Keep", Toast.LENGTH_SHORT).show()
+                        },
+                        icon = MikaIcons.Book,
+                    )
+                    com.wangzan101.mika.ui.components.MikaDropdownItem(
+                        "Reminded (Save task)",
+                        {
+                            moreOpen = false
+                            app?.remind?.add(com.wangzan101.mika.obsidian.RemindKind.Reminded, markdown)
+                            Toast.makeText(context, "Saved to Reminded", Toast.LENGTH_SHORT).show()
+                        },
+                        icon = MikaIcons.ListChecks,
+                        showDividerBelow = true,
+                    )
+                    com.wangzan101.mika.ui.components.MikaDropdownItem(
+                        "‹ Back",
+                        { remindSub = false },
+                        icon = MikaIcons.Back,
+                    )
+                } else {
+                    com.wangzan101.mika.ui.components.MikaDropdownItem(
+                        "Copy",
+                        { moreOpen = false; copyMessage(context, plainText) },
+                        icon = MikaIcons.Copy,
+                    )
+                    com.wangzan101.mika.ui.components.MikaDropdownItem(
+                        "Copy as Markdown",
+                        { moreOpen = false; copyMessage(context, markdown) },
+                        icon = MikaIcons.Terminal,
+                    )
+                    com.wangzan101.mika.ui.components.MikaDropdownItem(
+                        "Keep / Reminded ›",
+                        { remindSub = true },
+                        icon = MikaIcons.Book,
+                        showDividerBelow = true,
+                    )
+                    com.wangzan101.mika.ui.components.MikaDropdownItem(
+                        "Share",
+                        { moreOpen = false; shareText() },
+                        icon = MikaIcons.Share,
+                    )
+                    com.wangzan101.mika.ui.components.MikaDropdownItem(
+                        "Save to Memory",
+                        {
+                            moreOpen = false
+                            app?.memory?.store()?.add(
+                                kind = com.wangzan101.mika.core.learn.memory.MemoryKind.fact,
+                                content = plainText.take(240),
+                                keywords = emptyList(),
+                                source = com.wangzan101.mika.core.learn.memory.MemorySource("manual", atMs = System.currentTimeMillis()),
+                            )
+                            Toast.makeText(context, "Saved to Memory", Toast.LENGTH_SHORT).show()
+                        },
+                        icon = MikaIcons.Spark,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionBarIcon(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+) {
+    val c = MikaTheme.colors
+    Box(
+        Modifier
+            .size(32.dp)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, label, Modifier.size(16.dp), tint = c.ink3)
+    }
 }
 
 /** 菜单开着时后面那层:安卓 12 起按出现的进度模糊([MenuBlur]),无障碍也只读菜单。菜单没开时什么也不加。 */

@@ -69,7 +69,12 @@ fun OpenCodeScreen(onBack: () -> Unit) {
     var storageGranted by remember { mutableStateOf(ExternalStorage.isGranted(context)) }
     val flags = remember { FeatureFlags.get(context) }
     var defaultEngine by remember { mutableStateOf(flags.executionEngine() == ExecutionEngine.OpenCode) }
-    var modelProviders by remember { mutableStateOf<List<OpenCodeProvider>>(emptyList()) }
+    var modelProviders by remember {
+        val cached = engine.api.cachedProviders
+        mutableStateOf(if (cached.isNotEmpty()) cached else mikaFallbackProviders(app))
+    }
+    var modelLoading by remember { mutableStateOf(false) }
+    var modelError by remember { mutableStateOf<String?>(null) }
     var modelDialogOpen by remember { mutableStateOf(false) }
 
     PageBackground {
@@ -136,9 +141,19 @@ fun OpenCodeScreen(onBack: () -> Unit) {
                         subtitle = stringResource(R.string.opencode_model_note),
                         onClick = {
                             modelDialogOpen = true
+                            modelError = null
+                            if (modelProviders.isEmpty()) modelProviders = engine.api.cachedProviders.ifEmpty { mikaFallbackProviders(app) }
+                            modelLoading = true
                             scope.launch {
-                                val live = runCatching { engine.api.providers() }.getOrDefault(emptyList())
-                                modelProviders = if (live.isNotEmpty()) live else mikaFallbackProviders(app)
+                                val res = engine.api.providersResult()
+                                val live = res.getOrNull().orEmpty()
+                                modelError = res.exceptionOrNull()?.message
+                                modelProviders = when {
+                                    live.isNotEmpty() -> live
+                                    engine.api.cachedProviders.isNotEmpty() -> engine.api.cachedProviders
+                                    else -> mikaFallbackProviders(app)
+                                }
+                                modelLoading = false
                             }
                         },
                     ) { RowValue(currentModel ?: stringResource(R.string.opencode_model_default)) }
@@ -256,7 +271,21 @@ fun OpenCodeScreen(onBack: () -> Unit) {
                             )
                         }
                     }
-                    if (modelProviders.isEmpty()) {
+                    if (modelLoading) {
+                        Text(
+                            "Loading models from OpenCode…",
+                            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            style = MikaType.Hint, color = MikaTheme.colors.ink3,
+                        )
+                    }
+                    modelError?.let { err ->
+                        Text(
+                            "OpenCode error: $err",
+                            Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                            style = MikaType.Hint, color = MikaTheme.colors.warn,
+                        )
+                    }
+                    if (!modelLoading && modelProviders.isEmpty()) {
                         Text(
                             stringResource(R.string.opencode_model_none),
                             Modifier.padding(horizontal = 16.dp, vertical = 8.dp),

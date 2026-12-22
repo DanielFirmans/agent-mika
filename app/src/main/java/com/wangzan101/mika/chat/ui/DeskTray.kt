@@ -171,7 +171,7 @@ private fun TrayTask(view: DeskTaskView, onStop: () -> Unit, onDetail: () -> Uni
             )
         }
         view.goal?.takeIf { it.isNotBlank() }?.let {
-            Text(it, Modifier.padding(top = 2.dp), style = MikaType.Hint, color = c.ink3, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(displayUserBubbleText(it), Modifier.padding(top = 2.dp), style = MikaType.Hint, color = c.ink3, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (view.steps.isNotEmpty()) {
             // 等手机座位时点步骤跳到占着手机的那个对话
