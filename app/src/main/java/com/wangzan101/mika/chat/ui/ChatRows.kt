@@ -50,7 +50,9 @@ internal fun chatItemKeys(
         if (!showSteps) {
             ex.steers.filterNot { it.state == SteerState.Withdrawn }.forEach { note -> add("m$index-${note.id}") }
         }
-        if (showSteps || (!active && ex.steps.isNotEmpty())) add("s$index")
+        val effEx = ex.withHydratedRun()
+        val hasWork = effEx.steps.isNotEmpty() || effEx.activities.isNotEmpty() || effEx.thoughts.isNotEmpty()
+        if (showSteps || (!active && hasWork)) add("s$index")
         if (!ex.draft.isNullOrBlank()) add("d$index")
         add("r$index")
         if (KeptRow.of(ex, kept) != null) add("k$index")

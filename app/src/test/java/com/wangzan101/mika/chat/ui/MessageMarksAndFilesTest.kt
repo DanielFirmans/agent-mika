@@ -119,4 +119,30 @@ class MessageMarksAndFilesTest {
         assertTrue(aria.speedBytesPerSec > 3_000_000L)
         assertEquals(27L, aria.etaSeconds)
     }
+
+    @Test fun activityGroupSummaryAndHostOfUrlMatchCl0udly() {
+        assertEquals("github.com", hostOfUrl("https://github.com/tt-a1i/archify"))
+        assertEquals("google.com", hostOfUrl("https://www.google.com/search?q=mika"))
+        assertEquals(
+            "Thought, browsed a page",
+            buildActivityGroupSummary(thoughtCount = 2, cmdCount = 0, failedCount = 0, browseCount = 1, searchCount = 0),
+        )
+        assertEquals(
+            "Thought, browsed 2 pages, ran a command, failed",
+            buildActivityGroupSummary(thoughtCount = 1, cmdCount = 1, failedCount = 1, browseCount = 2, searchCount = 0),
+        )
+        assertEquals(
+            "Searched the web, ran 3 commands",
+            buildActivityGroupSummary(thoughtCount = 0, cmdCount = 3, failedCount = 0, browseCount = 0, searchCount = 1),
+        )
+    }
+
+    @Test fun chatReduceRowsDeduplicatesRunningAndCompletedByCallId() {
+        val run = RunEvent.Activity(1L, 1, "command", "bash", "ls", "running…", callId = "p1", failed = false, command = "ls", output = null)
+        val done = RunEvent.Activity(2L, 1, "command", "bash", "ls", "exit 0, 0.2s", callId = "p1", failed = false, command = "ls", output = "ok")
+        val ex = Exchange("check", emptyList(), ExchangeStatus.Working, live = true, activities = listOf(run, done))
+        val rows = ChatReduce.rows(ex, { it }, { it })
+        assertEquals(1, rows.size)
+        assertEquals("bash · ls", rows[0].title)
+    }
 }

@@ -444,6 +444,29 @@ fun ChatScreen(
     val slashFeedAll by SlashChatFeed.byConv.collectAsState()
     val convSlashCards = slashFeedAll[ui.conversationId ?: "__draft__"].orEmpty()
     val hasSlashCards = convSlashCards.isNotEmpty()
+    val runIdsKey = remember(ui.exchanges) { ui.exchanges.mapNotNull { it.recordedRun } }
+    LaunchedEffect(ui.conversationId, runIdsKey) {
+        val app = context.applicationContext as? com.wangzan101.mika.MikaApp ?: return@LaunchedEffect
+        val missing = ui.exchanges.mapNotNull { ex ->
+            val rid = ex.recordedRun ?: return@mapNotNull null
+            if (!ex.status.isActive() && ex.activities.isEmpty() && !hasHydratedRun(rid)) rid else null
+        }.distinct()
+        if (missing.isEmpty()) return@LaunchedEffect
+        val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            missing.associateWith { rid ->
+                runCatching {
+                    val events = app.runStore.events(rid)
+                    val acts = dedupActivities(events.filterIsInstance<com.wangzan101.mika.core.run.record.RunEvent.Activity>())
+                    val startMs = events.firstOrNull()?.atMs
+                    val endMs = events.filterIsInstance<com.wangzan101.mika.core.run.record.RunEvent.TaskEnded>().lastOrNull()?.atMs
+                        ?: events.lastOrNull()?.atMs
+                    val elapsed = if (startMs != null && endMs != null && endMs > startMs) endMs - startMs else null
+                    HydratedRun(acts, elapsed)
+                }.getOrNull() ?: HydratedRun(emptyList(), null)
+            }
+        }
+        putHydratedRuns(loaded)
+    }
     val emptyConversation = ui.exchanges.isEmpty() && ui.blocked == null && calls.isEmpty() && !hasSlashCards
     val baseSlashHost = LocalSlashHost.current
     val slashHost = remember(baseSlashHost, check) {

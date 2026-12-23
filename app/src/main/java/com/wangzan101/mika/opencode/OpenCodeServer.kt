@@ -76,9 +76,18 @@ class OpenCodeServer(private val app: MikaApp, private val runtime: OpenCodeRunt
     suspend fun ensureServerRunning(forceRestart: Boolean = false): Boolean = startMutex.withLock {
         manualStop = false
         val desiredConfig = buildProvidersConfigJson()
-        val desiredHash = desiredConfig?.hashCode()
-        val configChanged = desiredHash != lastConfigHash && (lastConfigHash != null || desiredHash != null)
+        val storageGranted = com.wangzan101.mika.files.ExternalStorage.isGranted(app)
+        val ghToken = app.github.account?.token?.takeIf { it.isNotBlank() }
+        val desiredHash = listOf(
+            desiredConfig.orEmpty(),
+            storageGranted.toString(),
+            ghToken.orEmpty().hashCode().toString(),
+        ).joinToString("|").hashCode()
+        val configChanged = lastConfigHash != null && desiredHash != lastConfigHash
         if (!forceRestart && !configChanged && _status.value.state == OpenCodeServerState.Running && api.healthVersion() != null) {
+            withContext(Dispatchers.IO) {
+                runCatching { com.wangzan101.mika.settings.GitHubSandbox.sync(dirs, app.github.account) }
+            }
             return@withLock true
         }
         if (forceRestart || configChanged) stopProcessLocked()
@@ -103,7 +112,6 @@ class OpenCodeServer(private val app: MikaApp, private val runtime: OpenCodeRunt
                 dirs.work.mkdirs()
                 runCatching { com.wangzan101.mika.settings.GitHubSandbox.sync(dirs, app.github.account) }
                 val port = settings.port
-                val ghToken = app.github.account?.token?.takeIf { it.isNotBlank() }
                 val logFile = java.io.File(dirs.work, ".opencode-serve.log")
                 val cfgFile = java.io.File(dirs.work, ".mika-opencode-config.json")
                 if (desiredConfig != null) {
@@ -116,6 +124,7 @@ class OpenCodeServer(private val app: MikaApp, private val runtime: OpenCodeRunt
                     put("OPENCODE_SERVER_PASSWORD", settings.password)
                     put("OPENCODE_DISABLE_AUTOUPDATE", "true")
                     put("GIT_CONFIG_NOSYSTEM", "1")
+                    put("GIT_TERMINAL_PROMPT", "0")
                     if (ghToken != null) {
                         put("GH_TOKEN", ghToken)
                         put("GITHUB_TOKEN", ghToken)
