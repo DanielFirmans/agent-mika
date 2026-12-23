@@ -145,7 +145,7 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
     val emittedRunningTools = HashSet<String>()
     val emittedThoughtActivities = HashSet<String>()
     val toolStartMs = java.util.concurrent.ConcurrentHashMap<String, Long>()
-    val emittedUsageByMsg = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, Int>>()
+    val emittedUsageByMsg = java.util.concurrent.ConcurrentHashMap<String, Triple<Int, Int, Int>>()
     val runStartedAt = System.currentTimeMillis()
     val lastStepAtMs = java.util.concurrent.atomic.AtomicLong(runStartedAt)
     var stepNo = 1
@@ -253,9 +253,14 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                         val cacheObj = tokens?.get("cache") as? JsonObject
                         val tokCached = (cacheObj?.get("read") as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
                         val totalOut = tokOut + tokReas
+                        val cachedVal = tokCached ?: 0
                         val prev = emittedUsageByMsg[mid]
-                        if ((tokIn > 0 || totalOut > 0) && prev != (tokIn to totalOut)) {
-                            emittedUsageByMsg[mid] = tokIn to totalOut
+                        val curTuple = Triple(tokIn, totalOut, cachedVal)
+                        if ((tokIn > 0 || totalOut > 0) && prev != curTuple) {
+                            val deltaIn = (tokIn - (prev?.first ?: 0)).coerceAtLeast(0)
+                            val deltaOut = (totalOut - (prev?.second ?: 0)).coerceAtLeast(0)
+                            val deltaCached = (cachedVal - (prev?.third ?: 0)).coerceAtLeast(0)
+                            emittedUsageByMsg[mid] = curTuple
                             val modelName = info.strOrNull("modelID") ?: oc.settings.modelId
                             val now = System.currentTimeMillis()
                             val lat = (now - lastStepAtMs.getAndSet(now)).coerceAtLeast(1L)
@@ -266,9 +271,9 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                                     text = previewText()?.take(2000).orEmpty(),
                                     tool = null,
                                     argsJson = null,
-                                    inputTokens = tokIn,
-                                    outputTokens = totalOut,
-                                    cachedTokens = tokCached,
+                                    inputTokens = deltaIn,
+                                    outputTokens = deltaOut,
+                                    cachedTokens = if (tokCached != null) deltaCached else null,
                                     latencyMs = lat,
                                     model = modelName,
                                     role = "main",
@@ -276,9 +281,24 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                                     thinking = null,
                                 ),
                             )
+                            val meter = ConversationStore.shared(service).meter(conversationId)
+                            if (deltaIn > 0 || deltaOut > 0) {
+                                runCatching {
+                                    meter.record(
+                                        com.wangzan101.mika.core.model.Usage(
+                                            inputTokens = deltaIn,
+                                            outputTokens = deltaOut,
+                                            cachedInputTokens = deltaCached,
+                                            reasoningTokens = if (prev == null) tokReas else 0,
+                                            cacheReported = tokCached != null,
+                                        ),
+                                        attempts = if (prev == null) 1 else 0,
+                                    )
+                                }
+                            }
                             if (tokIn > 0) {
                                 runCatching {
-                                    ConversationStore.shared(service).meter(conversationId).request(
+                                    meter.request(
                                         com.wangzan101.mika.core.model.usage.RequestComposition(
                                             model = modelName ?: "opencode",
                                             step = stepNo,
@@ -342,10 +362,29 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                                 emitPlanActivity(inputObj?.get("todos") as? JsonArray)
                                 return@collect
                             }
+                            val isBrowse = toolName.equals("webfetch", true) ||
+                                toolName.equals("fetch", true) ||
+                                toolName.equals("browse", true) ||
+                                toolName.equals("open_url", true)
+                            val isSearch = toolName.equals("websearch", true) || toolName.equals("search", true)
+                            val urlArg = inputObj?.strOrNull("url") ?: inputObj?.strOrNull("uri")
+                            val queryArg = inputObj?.strOrNull("query") ?: inputObj?.strOrNull("q")
                             val cmd = inputObj?.strOrNull("command")
                                 ?: inputObj?.strOrNull("cmd")
                                 ?: inputObj?.strOrNull("path")
                                 ?: inputObj?.strOrNull("pattern")
+                            val actKind = when {
+                                isBrowse && !urlArg.isNullOrBlank() -> "browse"
+                                isSearch && !queryArg.isNullOrBlank() -> "search"
+                                cmd != null && (toolName == "bash" || toolName == "shell") -> "command"
+                                else -> "tool"
+                            }
+                            val actTarget = when (actKind) {
+                                "browse" -> urlArg?.take(300)
+                                "search" -> queryArg?.take(200)
+                                else -> cmd?.take(120)
+                            }
+                            val actCommand = if (actKind == "command") cmd?.take(400) else null
                             val label = if (toolName.isNotBlank()) toolName else "command"
                             if (status == "running") {
                                 val now = System.currentTimeMillis()
@@ -355,35 +394,40 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                                         RunEvent.Activity(
                                             atMs = now,
                                             step = stepNo,
-                                            kind = if (cmd != null && (toolName == "bash" || toolName == "shell")) "command" else "tool",
+                                            kind = actKind,
                                             label = label,
-                                            target = cmd?.take(120),
+                                            target = actTarget,
                                             effect = "running…",
                                             callId = pid,
                                             failed = false,
-                                            command = cmd?.take(400),
+                                            command = actCommand,
                                             output = null,
                                         ),
                                     )
                                 }
-                                stateFlow.value = TaskState.Running(stepNo, cmd?.let { "$label: ${it.take(60)}" } ?: label, preview = previewText())
+                                stateFlow.value = TaskState.Running(stepNo, actTarget?.let { "$label: ${it.take(60)}" } ?: label, preview = previewText())
                             } else if ((status == "completed" || status == "error") && emittedTools.add(pid)) {
                                 val outText = stateObj.strOrNull("output") ?: stateObj.strOrNull("error")
                                 val now = System.currentTimeMillis()
                                 val startedAt = toolStartMs.remove(pid) ?: now
                                 val durMs = (now - startedAt).coerceAtLeast(100L)
                                 val durTag = String.format(java.util.Locale.US, "%.1fs", durMs / 1000.0)
+                                val doneEffect = when {
+                                    status == "error" -> "failed, $durTag"
+                                    actKind == "browse" || actKind == "search" -> "done, $durTag"
+                                    else -> "exit 0, $durTag"
+                                }
                                 emitEvent(
                                     RunEvent.Activity(
                                         atMs = now,
                                         step = stepNo,
-                                        kind = if (cmd != null && (toolName == "bash" || toolName == "shell")) "command" else "tool",
+                                        kind = actKind,
                                         label = label,
-                                        target = cmd?.take(120),
-                                        effect = if (status == "error") "failed, $durTag" else "exit 0, $durTag",
+                                        target = actTarget,
+                                        effect = doneEffect,
                                         callId = pid,
                                         failed = status == "error",
-                                        command = cmd?.take(400),
+                                        command = actCommand,
                                         output = outText?.take(2000)?.let { Redactor.text(it) },
                                     ),
                                 )

@@ -57,7 +57,7 @@ internal fun LazyListScope.deskExchange(
         if (liveRun != null) {
             val acts by liveRun.activities.collectAsState()
             val liveRunId by liveRun.runId.collectAsState()
-            val items = acts.filter { it.kind == "thought" || it.command != null }
+            val items = dedupActivities(acts.filter(::isCardActivity))
             if (items.isNotEmpty()) {
                 CommandGroupCard(
                     commands = emptyList(),

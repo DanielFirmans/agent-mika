@@ -6,6 +6,8 @@ import com.wangzan101.mika.core.agent.AttachedPage
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.ui.components.DirectionalIcon
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -15,6 +17,10 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -70,8 +76,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -137,18 +146,20 @@ internal fun LazyListScope.exchange(
     // 插话:干活中作为右侧一步插进步骤里(见 [StepLine]);没在跑步骤(结束了、或在写总结)时收成紧跟
     // 用户消息下面的一条弱化小字,和前面的主对话区分主从。撤回的插话不显示。
     val steers = ex.steers.filterNot { it.state == SteerState.Withdrawn }
-    val hasLiveTimeline = ex.activities.any { it.kind == "thought" || it.command != null || it.kind == "plan" } ||
-        ex.thoughts.isNotEmpty() || ex.stepActions.isNotEmpty()
+    val effEx = ex.withHydratedRun()
+    val hasLiveTimeline = effEx.activities.any(::isCardActivity) || effEx.activities.any { it.kind == "plan" } ||
+        effEx.thoughts.isNotEmpty() || effEx.stepActions.isNotEmpty()
     if (active && (!answering || hasLiveTimeline)) {
-        item("s$index") { WorkBlock(ex, steers.map { it.text }, reduceMotion, backgroundNote, vm::openConversation, openRun) }
+        item("s$index") { WorkBlock(effEx, steers.map { it.text }, reduceMotion, backgroundNote, vm::openConversation, openRun) }
     } else {
         steers.forEach { n ->
             item("m$index-${n.id}") {
                 JumpHighlight(highlightKey == "m$index-${n.id}", reduceMotion) { SteerSupplement(n.text) }
             }
         }
-        if (!active && ex.steps.isNotEmpty()) {
-            item("s$index") { WorkedSummary(ex, openRun) }
+        val hasWork = effEx.steps.isNotEmpty() || effEx.activities.isNotEmpty() || effEx.thoughts.isNotEmpty()
+        if (!active && hasWork) {
+            item("s$index") { WorkedSummary(effEx, openRun) }
         }
     }
     ex.draft?.takeIf(String::isNotBlank)?.let { draft -> item("d$index") { DraftText(draft, ex.waitingForModel) } }
@@ -407,21 +418,99 @@ internal fun Modifier.answerSurface(joinedAbove: Boolean = false): Modifier =
 @Composable
 internal fun Modifier.answerPlain(): Modifier = padding(horizontal = 2.dp, vertical = 2.dp)
 
+internal data class HydratedRun(
+    val activities: List<RunEvent.Activity>,
+    val elapsedMs: Long?,
+)
+
+private val hydratedRuns = mutableStateMapOf<String, HydratedRun>()
+
+internal fun hasHydratedRun(runId: String): Boolean = hydratedRuns.containsKey(runId)
+
+internal fun putHydratedRuns(entries: Map<String, HydratedRun>) {
+    hydratedRuns.putAll(entries)
+}
+
+internal fun Exchange.withHydratedRun(): Exchange {
+    val rid = recordedRun ?: return this
+    if (activities.isNotEmpty()) return this
+    val h = hydratedRuns[rid] ?: return this
+    if (h.activities.isEmpty() && h.elapsedMs == null) return this
+    return copy(
+        activities = h.activities,
+        elapsedMs = elapsedMs ?: h.elapsedMs,
+    )
+}
+
+internal fun isCardActivity(a: RunEvent.Activity): Boolean =
+    a.kind == "thought" || a.command != null || a.kind == "browse" || a.kind == "search"
+
+internal fun hostOfUrl(raw: String): String {
+    val stripped = raw.trim()
+        .removePrefix("https://")
+        .removePrefix("http://")
+        .substringBefore('/')
+        .substringBefore('?')
+        .substringBefore('#')
+        .removePrefix("www.")
+    return stripped.ifBlank { raw.trim() }
+}
+
+internal fun buildActivityGroupSummary(
+    thoughtCount: Int,
+    cmdCount: Int,
+    failedCount: Int,
+    browseCount: Int,
+    searchCount: Int,
+): String = buildString {
+    if (thoughtCount > 0) append("Thought")
+    if (browseCount > 0) {
+        if (isNotEmpty()) append(", ")
+        val first = isEmpty()
+        append(
+            when (browseCount) {
+                1 -> if (first) "Browsed a page" else "browsed a page"
+                else -> if (first) "Browsed $browseCount pages" else "browsed $browseCount pages"
+            },
+        )
+    }
+    if (searchCount > 0) {
+        if (isNotEmpty()) append(", ")
+        append(if (isEmpty()) "Searched the web" else "searched the web")
+    }
+    if (cmdCount > 0) {
+        if (isNotEmpty()) append(", ")
+        val first = isEmpty()
+        append(
+            when {
+                cmdCount == 1 && failedCount == 1 -> if (first) "Ran a command, failed" else "ran a command, failed"
+                cmdCount == 1 -> if (first) "Ran a command" else "ran a command"
+                failedCount > 0 -> if (first) "Ran $cmdCount commands, $failedCount failed" else "ran $cmdCount commands, $failedCount failed"
+                else -> if (first) "Ran $cmdCount commands" else "ran $cmdCount commands"
+            },
+        )
+    }
+    if (isEmpty()) append("Working")
+}
+
 /**
- * 结束后收起来的一行「工作了多久 · 几步」,点开原地看每一步,还能进完整的运行过程。
- * [chatItemKeys] 里这一步和 [WorkBlock] 占同一个 key「s$index」。
+ * After completion: keeps the collapsible cl0udly `CommandGroupCard` and replaces the inline
+ * vertical timeline with a single `Worked for 0:49 · 4 steps ›` row that opens `How it went`.
  */
 @Composable
 private fun WorkedSummary(ex: Exchange, openRun: (String) -> Unit) {
     val c = MikaTheme.colors
-    var expanded by rememberSaveable(ex.runId, ex.startedAt) { mutableStateOf(false) }
-    val steps = ex.steps.size
+    val steps = remember(ex.activities, ex.steps) {
+        if (ex.activities.isNotEmpty()) ex.activities.map { it.step }.distinct().size
+        else ex.steps.map { it.step }.distinct().size
+    }
     val elapsed = ex.elapsedMs?.let { ChatCopy.clock(it) }
     val label = if (elapsed != null) pluralStringResource(R.plurals.chat_worked_summary, steps, elapsed, steps)
         else pluralStringResource(R.plurals.chat_steps_only, steps, steps)
     val cmdActions = remember(ex.stepActions) { ex.stepActions.values.flatten().filter { it.command != null } }
-    val timelineItems = remember(ex.activities) { dedupActivities(ex.activities.filter { it.kind == "thought" || it.command != null }) }
+    val timelineItems = remember(ex.activities) { dedupActivities(ex.activities.filter(::isCardActivity)) }
     val latestPlan = remember(ex.activities) { ex.activities.lastOrNull { it.kind == "plan" && !it.output.isNullOrBlank() } }
+    val runId = ex.recordedRun
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
         if (timelineItems.isNotEmpty() || cmdActions.isNotEmpty() || ex.thoughts.isNotEmpty()) {
             CommandGroupCard(
@@ -437,26 +526,18 @@ private fun WorkedSummary(ex: Exchange, openRun: (String) -> Unit) {
         latestPlan?.let { planAct ->
             PlanCard(planAct, active = false, runId = ex.runId, modifier = Modifier.padding(bottom = 6.dp))
         }
-        Row(
-            Modifier.clip(MikaShapes.Pill).clickable(role = Role.Button) { expanded = !expanded }.padding(vertical = 4.dp)
-                .testTag("worked-summary"),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(label, style = DoneText, color = c.ink3)
-            Icon(if (expanded) MikaIcons.ChevronUp else MikaIcons.ChevronDown, null, Modifier.size(14.dp), tint = c.ink3)
-        }
-        if (expanded) {
-            StepLine(ex.steps, ex.stepActions, emptyList(), live = false, paused = false)
-            ex.recordedRun?.let { id ->
-                Row(
-                    Modifier.padding(top = 2.dp).clip(MikaShapes.Pill).clickable(role = Role.Button) { openRun(id) }
-                        .padding(horizontal = 4.dp, vertical = 4.dp).testTag("worked-view-process"),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(stringResource(R.string.chat_view_process), style = DoneText, color = c.ink3)
-                    DirectionalIcon(MikaIcons.Chevron, null, Modifier.size(12.dp), tint = c.ink3)
-                }
+        if (steps > 0) {
+            Row(
+                Modifier
+                    .clip(MikaShapes.Pill)
+                    .then(if (runId != null) Modifier.clickable(role = Role.Button) { openRun(runId) } else Modifier)
+                    .padding(vertical = 4.dp)
+                    .testTag("worked-summary"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(label, style = DoneText, color = c.ink3)
+                if (runId != null) DirectionalIcon(MikaIcons.Chevron, null, Modifier.size(12.dp), tint = c.ink3)
             }
         }
     }
@@ -516,7 +597,7 @@ internal fun WorkBlock(
         }
         ex.goals?.let { GoalChecklistRow(it, ex.runId) }
         val liveCmds = remember(ex.stepActions) { ex.stepActions.values.flatten().filter { it.command != null } }
-        val liveTimeline = remember(ex.activities) { dedupActivities(ex.activities.filter { it.kind == "thought" || it.command != null }) }
+        val liveTimeline = remember(ex.activities) { dedupActivities(ex.activities.filter(::isCardActivity)) }
         val livePlan = remember(ex.activities) { ex.activities.lastOrNull { it.kind == "plan" && !it.output.isNullOrBlank() } }
         if (liveTimeline.isNotEmpty() || liveCmds.isNotEmpty() || ex.thoughts.isNotEmpty()) {
             CommandGroupCard(
@@ -532,7 +613,12 @@ internal fun WorkBlock(
         livePlan?.let { planAct ->
             PlanCard(planAct, active = true, runId = ex.runId, modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
         }
-        if (ex.steps.isNotEmpty() || steers.isNotEmpty()) StepLine(ex.steps, ex.stepActions, steers, live = true, paused = paused)
+        // Keep only user steering pills inline; the vertical StepLine is hidden in favor of CommandGroupCard + `See how it went`.
+        if (steers.isNotEmpty()) {
+            Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                steers.forEach { SteerStepPill(it) }
+            }
+        }
         // 跑的时候就能进运行过程(页面按秒接着长);结束后收进「做了 N 步 · 查看过程」那一行
         ex.recordedRun?.let { id ->
             Row(
@@ -929,26 +1015,22 @@ internal fun CommandGroupCard(
     modifier: Modifier = Modifier,
 ) {
     val c = MikaTheme.colors
+    val reduce = MikaTheme.reduceMotion
     val useChrono = activities.isNotEmpty()
     val thoughtCount = if (useChrono) activities.count { it.kind == "thought" } else thoughts.count { it.isNotBlank() }
+    val browseCount = if (useChrono) activities.count { it.kind == "browse" } else 0
+    val searchCount = if (useChrono) activities.count { it.kind == "search" } else 0
     val cmdCount = if (useChrono) activities.count { it.command != null } else commands.size
     val failedCount = if (useChrono) activities.count { it.command != null && it.failed } else commands.count { it.failed }
     var groupOpen by rememberSaveable(runId, "cmd-group") { mutableStateOf(active) }
-    val summary = buildString {
-        if (thoughtCount > 0) append("Thought")
-        if (cmdCount > 0) {
-            if (isNotEmpty()) append(", ")
-            append(
-                when {
-                    cmdCount == 1 && failedCount == 1 -> if (isEmpty()) "Ran a command, failed" else "ran a command, failed"
-                    cmdCount == 1 -> if (isEmpty()) "Ran a command" else "ran a command"
-                    failedCount > 0 -> if (isEmpty()) "Ran $cmdCount commands, $failedCount failed" else "ran $cmdCount commands, $failedCount failed"
-                    else -> if (isEmpty()) "Ran $cmdCount commands" else "ran $cmdCount commands"
-                },
-            )
-        }
-        if (isEmpty()) append("Working")
-    }
+    val groupArrow by animateFloatAsState(
+        targetValue = if (groupOpen) 0f else -90f,
+        animationSpec = if (reduce) snap() else tween(200, easing = FastOutSlowInEasing),
+        label = "cmd-group-arrow",
+    )
+    val summary = buildActivityGroupSummary(thoughtCount, cmdCount, failedCount, browseCount, searchCount)
+    val expandEnter = if (reduce) fadeIn(snap()) else expandVertically(tween(220, easing = FastOutSlowInEasing)) + fadeIn(tween(180))
+    val expandExit = if (reduce) fadeOut(snap()) else shrinkVertically(tween(180, easing = FastOutSlowInEasing)) + fadeOut(tween(140))
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
             Modifier
@@ -963,90 +1045,162 @@ internal fun CommandGroupCard(
             Icon(
                 MikaIcons.ChevronDown,
                 null,
-                Modifier.size(14.dp).rotate(if (groupOpen) 0f else -90f),
+                Modifier.size(14.dp).rotate(groupArrow),
                 tint = c.ink3,
             )
         }
-        if (groupOpen) {
+        AnimatedVisibility(visible = groupOpen, enter = expandEnter, exit = expandExit) {
             val shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
             Column(
                 Modifier
                     .fillMaxWidth()
                     .clip(shape)
                     .background(c.surface)
-                    .border(1.dp, c.hair, shape),
+                    .border(1.dp, c.hair, shape)
+                    .animateContentSize(animationSpec = if (reduce) snap() else tween(240, easing = FastOutSlowInEasing)),
             ) {
                 if (useChrono) {
                     activities.forEachIndexed { idx, act ->
                         if (idx > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.hair.copy(alpha = 0.6f)))
-                        if (act.kind == "thought") {
-                            var thoughtOpen by rememberSaveable(runId, "cth-$idx") { mutableStateOf(false) }
-                            Column(Modifier.fillMaxWidth()) {
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable { thoughtOpen = !thoughtOpen }
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Text("Thought", style = DoneText.copy(fontWeight = FontWeight.Medium), color = c.ink2, modifier = Modifier.weight(1f))
-                                    Icon(
-                                        MikaIcons.Chevron,
-                                        null,
-                                        Modifier.size(12.dp).rotate(if (thoughtOpen) 90f else 0f),
-                                        tint = c.ink3,
-                                    )
-                                }
-                                if (thoughtOpen && !act.output.isNullOrBlank()) {
-                                    Text(
-                                        act.output.orEmpty().trim(),
-                                        style = MikaType.Caption.copy(lineHeight = 18.sp),
-                                        color = c.ink3,
-                                        modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
-                                    )
+                        when {
+                            act.kind == "thought" -> {
+                                var thoughtOpen by rememberSaveable(runId, "cth-$idx") { mutableStateOf(false) }
+                                val arrow by animateFloatAsState(
+                                    if (thoughtOpen) 90f else 0f,
+                                    if (reduce) snap() else tween(200, easing = FastOutSlowInEasing),
+                                    label = "cth-arrow-$idx",
+                                )
+                                Column(Modifier.fillMaxWidth()) {
+                                    Row(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clickable { thoughtOpen = !thoughtOpen }
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text("Thought", style = DoneText.copy(fontWeight = FontWeight.Medium), color = c.ink2, modifier = Modifier.weight(1f))
+                                        Icon(MikaIcons.Chevron, null, Modifier.size(12.dp).rotate(arrow), tint = c.ink3)
+                                    }
+                                    AnimatedVisibility(visible = thoughtOpen && !act.output.isNullOrBlank(), enter = expandEnter, exit = expandExit) {
+                                        Text(
+                                            act.output.orEmpty().trim(),
+                                            style = MikaType.Caption.copy(lineHeight = 18.sp),
+                                            color = c.ink3,
+                                            modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+                                        )
+                                    }
                                 }
                             }
-                        } else {
-                            var cmdOpen by rememberSaveable(runId, "ccmd-$idx") { mutableStateOf(active && idx == activities.lastIndex) }
-                            val sa = StepAction(
-                                label = act.label,
-                                target = act.target,
-                                effect = act.effect,
-                                failed = act.failed,
-                                command = act.command,
-                                output = act.output,
-                            )
-                            Column(Modifier.fillMaxWidth()) {
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable { cmdOpen = !cmdOpen }
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Text(
-                                        sa.command.orEmpty().replace('\n', ' '),
-                                        style = TerminalText,
-                                        color = c.ink,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    if (sa.effect == "running…") {
-                                        TerminalCursorBlink(Modifier.size(13.dp), color = c.accent)
+                            act.kind == "browse" || act.kind == "search" -> {
+                                var itemOpen by rememberSaveable(runId, "cbr-$idx") { mutableStateOf(false) }
+                                val arrow by animateFloatAsState(
+                                    if (itemOpen) 90f else 0f,
+                                    if (reduce) snap() else tween(200, easing = FastOutSlowInEasing),
+                                    label = "cbr-arrow-$idx",
+                                )
+                                val isBrowse = act.kind == "browse"
+                                val verb = if (isBrowse) "Opened " else "Searched "
+                                val subject = if (isBrowse) hostOfUrl(act.target.orEmpty()) else act.target.orEmpty()
+                                val running = act.effect == "running…"
+                                val labelText = remember(verb, subject, c.ink, c.ink2) {
+                                    buildAnnotatedString {
+                                        withStyle(SpanStyle(color = c.ink2, fontWeight = FontWeight.Normal)) { append(verb) }
+                                        withStyle(SpanStyle(color = c.ink, fontWeight = FontWeight.SemiBold)) { append(subject) }
                                     }
-                                    Icon(
-                                        MikaIcons.Chevron,
-                                        null,
-                                        Modifier.size(12.dp).rotate(if (cmdOpen) 90f else 0f),
-                                        tint = c.ink3,
-                                    )
-                                    if (sa.failed) WarningTriangleIcon(Modifier.size(15.dp), color = c.bad)
                                 }
-                                if (cmdOpen) {
-                                    TerminalAction(sa, Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp))
+                                Column(Modifier.fillMaxWidth()) {
+                                    Row(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clickable { itemOpen = !itemOpen }
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Text(
+                                            labelText,
+                                            style = DoneText,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (running) TerminalCursorBlink(Modifier.size(13.dp), color = c.accent)
+                                        Icon(MikaIcons.Chevron, null, Modifier.size(12.dp).rotate(arrow), tint = c.ink3)
+                                        Spacer(Modifier.weight(1f))
+                                        if (act.failed) WarningTriangleIcon(Modifier.size(15.dp), color = c.bad)
+                                    }
+                                    AnimatedVisibility(visible = itemOpen, enter = expandEnter, exit = expandExit) {
+                                        Column(
+                                            Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            val out = act.output?.takeIf(String::isNotBlank)
+                                            when {
+                                                out != null -> Box(
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .heightIn(max = 260.dp)
+                                                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                                                        .background(if (c.isDark) Color(0xFF0A0A0C) else c.fill.copy(alpha = 0.6f))
+                                                        .border(1.dp, c.hair.copy(alpha = 0.6f), androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                                                        .verticalScroll(rememberScrollState())
+                                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                                ) {
+                                                    Text(out, style = TerminalText, color = if (act.failed) c.bad else c.ink2)
+                                                }
+                                                running -> Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                ) {
+                                                    TerminalCursorBlink(Modifier.size(13.dp), color = c.accent)
+                                                    Text("Running…", style = TerminalText, color = c.accent)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            else -> {
+                                var cmdOpen by rememberSaveable(runId, "ccmd-$idx") { mutableStateOf(active && idx == activities.lastIndex) }
+                                val arrow by animateFloatAsState(
+                                    if (cmdOpen) 90f else 0f,
+                                    if (reduce) snap() else tween(200, easing = FastOutSlowInEasing),
+                                    label = "ccmd-arrow-$idx",
+                                )
+                                val sa = StepAction(
+                                    label = act.label,
+                                    target = act.target,
+                                    effect = act.effect,
+                                    failed = act.failed,
+                                    command = act.command,
+                                    output = act.output,
+                                )
+                                Column(Modifier.fillMaxWidth()) {
+                                    Row(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clickable { cmdOpen = !cmdOpen }
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(
+                                            sa.command.orEmpty().replace('\n', ' '),
+                                            style = TerminalText,
+                                            color = c.ink,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        if (sa.effect == "running…") {
+                                            TerminalCursorBlink(Modifier.size(13.dp), color = c.accent)
+                                        }
+                                        Icon(MikaIcons.Chevron, null, Modifier.size(12.dp).rotate(arrow), tint = c.ink3)
+                                        if (sa.failed) WarningTriangleIcon(Modifier.size(15.dp), color = c.bad)
+                                    }
+                                    AnimatedVisibility(visible = cmdOpen, enter = expandEnter, exit = expandExit) {
+                                        TerminalAction(sa, Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp))
+                                    }
                                 }
                             }
                         }
@@ -1055,6 +1209,11 @@ internal fun CommandGroupCard(
                     var rowCount = 0
                     thoughts.filter { it.isNotBlank() }.forEachIndexed { tIdx, thought ->
                         var thoughtOpen by rememberSaveable(runId, "th-$tIdx") { mutableStateOf(false) }
+                        val arrow by animateFloatAsState(
+                            if (thoughtOpen) 90f else 0f,
+                            if (reduce) snap() else tween(200, easing = FastOutSlowInEasing),
+                            label = "th-arrow-$tIdx",
+                        )
                         if (rowCount++ > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.hair.copy(alpha = 0.6f)))
                         Column(Modifier.fillMaxWidth()) {
                             Row(
@@ -1066,14 +1225,9 @@ internal fun CommandGroupCard(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Text("Thought", style = DoneText.copy(fontWeight = FontWeight.Medium), color = c.ink2, modifier = Modifier.weight(1f))
-                                Icon(
-                                    MikaIcons.Chevron,
-                                    null,
-                                    Modifier.size(12.dp).rotate(if (thoughtOpen) 90f else 0f),
-                                    tint = c.ink3,
-                                )
+                                Icon(MikaIcons.Chevron, null, Modifier.size(12.dp).rotate(arrow), tint = c.ink3)
                             }
-                            if (thoughtOpen) {
+                            AnimatedVisibility(visible = thoughtOpen, enter = expandEnter, exit = expandExit) {
                                 Text(
                                     thought.trim(),
                                     style = MikaType.Caption.copy(lineHeight = 18.sp),
@@ -1085,6 +1239,11 @@ internal fun CommandGroupCard(
                     }
                     commands.forEachIndexed { idx, a ->
                         var cmdOpen by rememberSaveable(runId, "cmd-$idx") { mutableStateOf(active && idx == commands.lastIndex) }
+                        val arrow by animateFloatAsState(
+                            if (cmdOpen) 90f else 0f,
+                            if (reduce) snap() else tween(200, easing = FastOutSlowInEasing),
+                            label = "cmd-arrow-$idx",
+                        )
                         if (rowCount++ > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.hair.copy(alpha = 0.6f)))
                         Column(Modifier.fillMaxWidth()) {
                             Row(
@@ -1103,15 +1262,10 @@ internal fun CommandGroupCard(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
                                 )
-                                Icon(
-                                    MikaIcons.Chevron,
-                                    null,
-                                    Modifier.size(12.dp).rotate(if (cmdOpen) 90f else 0f),
-                                    tint = c.ink3,
-                                )
+                                Icon(MikaIcons.Chevron, null, Modifier.size(12.dp).rotate(arrow), tint = c.ink3)
                                 if (a.failed) WarningTriangleIcon(Modifier.size(15.dp), color = c.bad)
                             }
-                            if (cmdOpen) {
+                            AnimatedVisibility(visible = cmdOpen, enter = expandEnter, exit = expandExit) {
                                 TerminalAction(a, Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp))
                             }
                         }
@@ -1178,18 +1332,20 @@ private fun TerminalAction(a: StepAction, modifier: Modifier = Modifier) {
                 Text("Running…", style = TerminalText, color = c.accent)
             }
         }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Box(Modifier.size(6.dp).background(if (a.failed) c.bad else c.ok, CircleShape))
-            val statusLabel = a.effect?.takeIf { it.startsWith("exit ") || it.startsWith("failed") }
-                ?: if (a.failed) "failed" else "exit 0"
-            Text(
-                statusLabel,
-                style = TerminalText.copy(fontSize = 11.sp),
-                color = if (a.failed) c.bad else c.ink3,
-            )
+        if (a.effect != "running…") {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(Modifier.size(6.dp).background(if (a.failed) c.bad else c.ok, CircleShape))
+                val statusLabel = a.effect?.takeIf { it.startsWith("exit ") || it.startsWith("failed") || it.startsWith("done") }
+                    ?: if (a.failed) "failed" else "exit 0"
+                Text(
+                    statusLabel,
+                    style = TerminalText.copy(fontSize = 11.sp),
+                    color = if (a.failed) c.bad else c.ink3,
+                )
+            }
         }
     }
 }

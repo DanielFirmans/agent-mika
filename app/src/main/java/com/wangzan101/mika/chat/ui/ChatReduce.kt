@@ -42,7 +42,7 @@ internal object ChatReduce {
 
     /** 按步号归好的动作明细:点开一步时列出来。 */
     internal fun actionsOf(activities: List<RunEvent.Activity>, appLabel: (String) -> String, toolLabel: (String) -> String) =
-        activities.groupBy { it.step }.mapValues { (_, list) ->
+        dedupActivities(activities).groupBy { it.step }.mapValues { (_, list) ->
             // 用工具的界面说法(和运行过程页同一份),不把工具名露给用户;经 MCP 的调用说连接器名
             list.map { a ->
                 val label = a.mcpConnector?.let(StatusCopy::calledMcp) ?: toolLabel(a.label)
@@ -123,7 +123,7 @@ internal object ChatReduce {
     internal fun rows(ex: Exchange, toolLabel: (String) -> String, appLabel: (String) -> String): List<StepRow> {
         val out = mutableListOf<StepRow>()
         val said = mutableSetOf<Int>()
-        for (a in ex.activities) {
+        for (a in dedupActivities(ex.activities)) {
             val where = a.target?.let { where(it, appLabel) }
             val mcp = a.mcpConnector?.let(StatusCopy::calledMcp)
             if (mcp != null) {
