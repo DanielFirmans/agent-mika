@@ -143,6 +143,7 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
     val thoughts = LinkedHashMap<String, StringBuilder>()
     val emittedTools = HashSet<String>()
     val emittedRunningTools = HashSet<String>()
+    val runningToolSnapshots = java.util.concurrent.ConcurrentHashMap<String, RunEvent.Activity>()
     val emittedThoughtActivities = HashSet<String>()
     val toolStartMs = java.util.concurrent.ConcurrentHashMap<String, Long>()
     val emittedUsageByMsg = java.util.concurrent.ConcurrentHashMap<String, Triple<Int, Int, Int>>()
@@ -254,10 +255,12 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                         val tokCached = (cacheObj?.get("read") as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
                         val totalOut = tokOut + tokReas
                         val cachedVal = tokCached ?: 0
+                        // OpenCode reports `tokens.input` as uncached input separately from `cache.read`.
+                        val totalIn = tokIn + cachedVal
                         val prev = emittedUsageByMsg[mid]
-                        val curTuple = Triple(tokIn, totalOut, cachedVal)
-                        if ((tokIn > 0 || totalOut > 0) && prev != curTuple) {
-                            val deltaIn = (tokIn - (prev?.first ?: 0)).coerceAtLeast(0)
+                        val curTuple = Triple(totalIn, totalOut, cachedVal)
+                        if ((totalIn > 0 || totalOut > 0) && prev != curTuple) {
+                            val deltaIn = (totalIn - (prev?.first ?: 0)).coerceAtLeast(0)
                             val deltaOut = (totalOut - (prev?.second ?: 0)).coerceAtLeast(0)
                             val deltaCached = (cachedVal - (prev?.third ?: 0)).coerceAtLeast(0)
                             emittedUsageByMsg[mid] = curTuple
@@ -283,20 +286,29 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                             )
                             val meter = ConversationStore.shared(service).meter(conversationId)
                             if (deltaIn > 0 || deltaOut > 0) {
+                                val usageDelta = com.wangzan101.mika.core.model.Usage(
+                                    inputTokens = deltaIn,
+                                    outputTokens = deltaOut,
+                                    cachedInputTokens = deltaCached,
+                                    reasoningTokens = if (prev == null) tokReas else 0,
+                                    cacheReported = tokCached != null,
+                                )
+                                val attempts = if (prev == null) 1 else 0
+                                runCatching { meter.record(usageDelta, attempts = attempts) }
                                 runCatching {
-                                    meter.record(
-                                        com.wangzan101.mika.core.model.Usage(
-                                            inputTokens = deltaIn,
-                                            outputTokens = deltaOut,
-                                            cachedInputTokens = deltaCached,
-                                            reasoningTokens = if (prev == null) tokReas else 0,
-                                            cacheReported = tokCached != null,
+                                    app.usage.record(
+                                        com.wangzan101.mika.core.model.usage.UsageSource(
+                                            providerId = "opencode:${oc.settings.modelProvider ?: "default"}",
+                                            providerName = "OpenCode",
+                                            model = modelName ?: "opencode",
+                                            purpose = com.wangzan101.mika.core.model.usage.UsagePurpose.Main,
                                         ),
-                                        attempts = if (prev == null) 1 else 0,
+                                        usageDelta,
+                                        httpAttempts = attempts,
                                     )
                                 }
                             }
-                            if (tokIn > 0) {
+                            if (totalIn > 0) {
                                 runCatching {
                                     meter.request(
                                         com.wangzan101.mika.core.model.usage.RequestComposition(
@@ -305,7 +317,7 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                                             window = 128_000,
                                             instructions = 0L,
                                             dialogue = tokIn.toLong(),
-                                            references = 0L,
+                                            references = cachedVal.toLong(),
                                             toolsAndMedia = 0L,
                                             runtime = 0L,
                                         ),
@@ -390,20 +402,20 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                                 val now = System.currentTimeMillis()
                                 toolStartMs.putIfAbsent(pid, now)
                                 if (emittedRunningTools.add(pid)) {
-                                    emitEvent(
-                                        RunEvent.Activity(
-                                            atMs = now,
-                                            step = stepNo,
-                                            kind = actKind,
-                                            label = label,
-                                            target = actTarget,
-                                            effect = "running…",
-                                            callId = pid,
-                                            failed = false,
-                                            command = actCommand,
-                                            output = null,
-                                        ),
+                                    val runAct = RunEvent.Activity(
+                                        atMs = now,
+                                        step = stepNo,
+                                        kind = actKind,
+                                        label = label,
+                                        target = actTarget,
+                                        effect = "running…",
+                                        callId = pid,
+                                        failed = false,
+                                        command = actCommand,
+                                        output = null,
                                     )
+                                    runningToolSnapshots[pid] = runAct
+                                    emitEvent(runAct)
                                 }
                                 stateFlow.value = TaskState.Running(stepNo, actTarget?.let { "$label: ${it.take(60)}" } ?: label, preview = previewText())
                             } else if ((status == "completed" || status == "error") && emittedTools.add(pid)) {
@@ -595,7 +607,11 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
         eventsJob.cancel()
         collectJob.cancel()
         if (inbox.wasCancelled || timedOut || failure.get() != null) {
-            runCatching { api.abort(session.id, dir) }
+            withTimeoutOrNull(3_000L) { runCatching { api.abort(session.id, dir) } }
+        }
+        // Drop the dirty OpenCode session after cancel/timeout so the next turn (even on a different model) starts clean.
+        if (inbox.wasCancelled || timedOut) {
+            oc.sessions.remove(conversationId)
         }
         when {
             inbox.wasCancelled -> TaskState.Cancelled
@@ -613,6 +629,18 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                     else -> TaskState.Failed(tr(R.string.task_error, "no answer"), FailKind.Model)
                 }
             }
+        }
+    }
+
+    // Close any tool activity that started but never emitted completed/error so cards never stay stuck on `running…`.
+    runningToolSnapshots.forEach { (pid, act) ->
+        if (pid !in emittedTools) {
+            val endEffect = when (result) {
+                TaskState.Cancelled -> "stopped"
+                is TaskState.Failed -> "failed"
+                else -> if (act.kind == "browse" || act.kind == "search") "done" else "exit 0"
+            }
+            emitEvent(act.copy(atMs = System.currentTimeMillis(), effect = endEffect, failed = result is TaskState.Failed))
         }
     }
 
@@ -668,7 +696,7 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
  * 再接新要求——OpenCode 的 agent 因此知道之前在这边聊过什么。旧会话不带(它自己有历史)。
  */
 private fun seedFromTurns(priorTurns: List<Turn>, goal: String, storageHint: String? = null): String {
-    val recent = priorTurns.filter { it.userText.isNotBlank() }.takeLast(SEED_TURNS)
+    val recent = priorTurns.filter { it.userText.isNotBlank() && it.status != "cancelled" }.takeLast(SEED_TURNS)
     if (recent.isEmpty() && storageHint == null) return goal
     val sb = StringBuilder()
     storageHint?.let { sb.append(it).append("\n\n") }

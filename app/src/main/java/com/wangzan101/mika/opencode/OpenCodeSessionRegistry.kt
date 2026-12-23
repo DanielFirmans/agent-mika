@@ -26,6 +26,12 @@ class OpenCodeSessionRegistry(private val app: MikaApp) {
         write(o)
     }
 
+    @Synchronized
+    fun remove(conversationId: String) {
+        val o = read().toMutableMap()
+        if (o.remove(conversationId) != null) write(o)
+    }
+
     private fun read(): Map<String, String> = runCatching {
         val f = file
         if (!f.isFile) return emptyMap()

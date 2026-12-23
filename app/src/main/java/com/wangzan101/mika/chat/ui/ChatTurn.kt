@@ -11,9 +11,11 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -1025,12 +1027,12 @@ internal fun CommandGroupCard(
     var groupOpen by rememberSaveable(runId, "cmd-group") { mutableStateOf(active) }
     val groupArrow by animateFloatAsState(
         targetValue = if (groupOpen) 0f else -90f,
-        animationSpec = if (reduce) snap() else tween(200, easing = FastOutSlowInEasing),
+        animationSpec = if (reduce) snap() else tween(260, easing = FastOutSlowInEasing),
         label = "cmd-group-arrow",
     )
     val summary = buildActivityGroupSummary(thoughtCount, cmdCount, failedCount, browseCount, searchCount)
-    val expandEnter = if (reduce) fadeIn(snap()) else expandVertically(tween(220, easing = FastOutSlowInEasing)) + fadeIn(tween(180))
-    val expandExit = if (reduce) fadeOut(snap()) else shrinkVertically(tween(180, easing = FastOutSlowInEasing)) + fadeOut(tween(140))
+    val expandEnter = if (reduce) fadeIn(snap()) else expandVertically(tween(280, easing = FastOutSlowInEasing)) + fadeIn(tween(220))
+    val expandExit = if (reduce) fadeOut(snap()) else shrinkVertically(tween(220, easing = FastOutSlowInEasing)) + fadeOut(tween(160))
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
             Modifier
@@ -1057,7 +1059,9 @@ internal fun CommandGroupCard(
                     .clip(shape)
                     .background(c.surface)
                     .border(1.dp, c.hair, shape)
-                    .animateContentSize(animationSpec = if (reduce) snap() else tween(240, easing = FastOutSlowInEasing)),
+                    .animateContentSize(
+                        animationSpec = if (reduce) snap() else spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow),
+                    ),
             ) {
                 if (useChrono) {
                     activities.forEachIndexed { idx, act ->
@@ -1102,7 +1106,7 @@ internal fun CommandGroupCard(
                                 val isBrowse = act.kind == "browse"
                                 val verb = if (isBrowse) "Opened " else "Searched "
                                 val subject = if (isBrowse) hostOfUrl(act.target.orEmpty()) else act.target.orEmpty()
-                                val running = act.effect == "running…"
+                                val running = active && act.effect == "running…"
                                 val labelText = remember(verb, subject, c.ink, c.ink2) {
                                     buildAnnotatedString {
                                         withStyle(SpanStyle(color = c.ink2, fontWeight = FontWeight.Normal)) { append(verb) }
@@ -1192,14 +1196,14 @@ internal fun CommandGroupCard(
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f),
                                         )
-                                        if (sa.effect == "running…") {
+                                        if (active && sa.effect == "running…") {
                                             TerminalCursorBlink(Modifier.size(13.dp), color = c.accent)
                                         }
                                         Icon(MikaIcons.Chevron, null, Modifier.size(12.dp).rotate(arrow), tint = c.ink3)
                                         if (sa.failed) WarningTriangleIcon(Modifier.size(15.dp), color = c.bad)
                                     }
                                     AnimatedVisibility(visible = cmdOpen, enter = expandEnter, exit = expandExit) {
-                                        TerminalAction(sa, Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp))
+                                        TerminalAction(sa, Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp), active = active)
                                     }
                                 }
                             }
@@ -1266,7 +1270,7 @@ internal fun CommandGroupCard(
                                 if (a.failed) WarningTriangleIcon(Modifier.size(15.dp), color = c.bad)
                             }
                             AnimatedVisibility(visible = cmdOpen, enter = expandEnter, exit = expandExit) {
-                                TerminalAction(a, Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp))
+                                TerminalAction(a, Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp), active = active)
                             }
                         }
                     }
@@ -1288,9 +1292,10 @@ internal fun CommandGroupCard(
 
 /** cl0udly-style terminal command card: `$ command`, dark monospace output block, and exit status dot. */
 @Composable
-private fun TerminalAction(a: StepAction, modifier: Modifier = Modifier) {
+private fun TerminalAction(a: StepAction, modifier: Modifier = Modifier, active: Boolean = false) {
     val c = MikaTheme.colors
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+    val isRunning = active && a.effect == "running…"
     Column(
         modifier
             .fillMaxWidth()
@@ -1324,7 +1329,7 @@ private fun TerminalAction(a: StepAction, modifier: Modifier = Modifier) {
                 Text(out, style = TerminalText, color = if (a.failed) c.bad else c.ink2)
             }
             a.failed -> Text(ChatCopy.actionLine(a), style = TerminalText, color = c.bad)
-            a.effect == "running…" -> Row(
+            isRunning -> Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -1338,7 +1343,7 @@ private fun TerminalAction(a: StepAction, modifier: Modifier = Modifier) {
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Box(Modifier.size(6.dp).background(if (a.failed) c.bad else c.ok, CircleShape))
-                val statusLabel = a.effect?.takeIf { it.startsWith("exit ") || it.startsWith("failed") || it.startsWith("done") }
+                val statusLabel = a.effect?.takeIf { it.startsWith("exit ") || it.startsWith("failed") || it.startsWith("done") || it == "stopped" }
                     ?: if (a.failed) "failed" else "exit 0"
                 Text(
                     statusLabel,
