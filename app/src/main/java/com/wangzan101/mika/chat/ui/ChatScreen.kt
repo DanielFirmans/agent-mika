@@ -445,8 +445,8 @@ fun ChatScreen(
     val convSlashCards = slashFeedAll[ui.conversationId ?: "__draft__"].orEmpty()
     val hasSlashCards = convSlashCards.isNotEmpty()
     val runIdsKey = remember(ui.exchanges) { ui.exchanges.mapNotNull { it.recordedRun } }
+    val recordStore = remember(context) { com.wangzan101.mika.record.RunStore(context.applicationContext) }
     LaunchedEffect(ui.conversationId, runIdsKey) {
-        val app = context.applicationContext as? com.wangzan101.mika.MikaApp ?: return@LaunchedEffect
         val missing = ui.exchanges.mapNotNull { ex ->
             val rid = ex.recordedRun ?: return@mapNotNull null
             if (!ex.status.isActive() && ex.activities.isEmpty() && !hasHydratedRun(rid)) rid else null
@@ -455,7 +455,7 @@ fun ChatScreen(
         val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             missing.associateWith { rid ->
                 runCatching {
-                    val events = app.runStore.events(rid)
+                    val events = recordStore.events(rid)
                     val acts = dedupActivities(events.filterIsInstance<com.wangzan101.mika.core.run.record.RunEvent.Activity>())
                     val startMs = events.firstOrNull()?.atMs
                     val endMs = events.filterIsInstance<com.wangzan101.mika.core.run.record.RunEvent.TaskEnded>().lastOrNull()?.atMs
