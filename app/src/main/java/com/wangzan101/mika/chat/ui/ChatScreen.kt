@@ -1,5 +1,6 @@
 package com.wangzan101.mika.chat.ui
 
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import com.wangzan101.mika.export.ExportConversationDialog
 import com.wangzan101.mika.core.agent.QuoteMessage
@@ -383,6 +384,34 @@ fun ChatScreen(
         val viewport = layout.viewportEndOffset - layout.viewportStartOffset
         val offset = (draft.size - viewport + with(density) { 12.dp.roundToPx() }).coerceAtLeast(0)
         listState.scrollToItem(end, offset)
+    }
+    // Keep Thought/command cards readable above the composer/keyboard while growing, and settle smoothly on collapse.
+    val liveTailKey = remember(last?.activities, last?.status) {
+        val lastAct = last?.activities?.lastOrNull()
+        "${last?.activities?.size}:${lastAct?.effect}:${lastAct?.output?.length}:${last?.status?.isActive()}"
+    }
+    var lastTailActive by remember(ui.conversationId) { mutableStateOf(last?.status?.isActive() == true) }
+    LaunchedEffect(liveTailKey, rowCount) {
+        val curActive = last?.status?.isActive() == true
+        val justFinished = lastTailActive && !curActive
+        lastTailActive = curActive
+        if (rowCount <= 0 || !followingTail || listState.isScrollInProgress) return@LaunchedEffect
+        if (justFinished) {
+            kotlinx.coroutines.delay(240L)
+            if (followingTail && !listState.isScrollInProgress) {
+                if (reduceMotion) listState.scrollToItem(rowCount - 1) else listState.animateScrollToItem(rowCount - 1)
+            }
+        } else if (curActive) {
+            val layout = listState.layoutInfo
+            val end = layout.totalItemsCount - 1
+            val tail = layout.visibleItemsInfo.lastOrNull()
+            if (end >= 0 && tail != null) {
+                val gap = (tail.offset + tail.size) - (layout.viewportEndOffset - layout.afterContentPadding)
+                if (gap > 0 && gap < with(density) { 520.dp.roundToPx() }) {
+                    if (reduceMotion) listState.scrollBy(gap.toFloat()) else listState.animateScrollBy(gap.toFloat())
+                }
+            }
+        }
     }
 
     // 输入栏变高(多半是输入法弹起,也可能是附件、多行输入):原本跟着最新消息时,对话流一起往上顶同样的距离,

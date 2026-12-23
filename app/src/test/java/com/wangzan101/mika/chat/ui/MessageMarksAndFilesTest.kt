@@ -145,4 +145,18 @@ class MessageMarksAndFilesTest {
         assertEquals(1, rows.size)
         assertEquals("bash · ls", rows[0].title)
     }
+
+    @Test fun openCodeTotalInputPreventsOver100PercentCacheHitRate() {
+        val tokIn = 28_700
+        val tokCached = 394_500
+        val usage = com.wangzan101.mika.core.model.Usage(
+            inputTokens = tokIn + tokCached,
+            outputTokens = 2_900,
+            cachedInputTokens = tokCached,
+            cacheReported = true,
+        )
+        val cu = com.wangzan101.mika.core.model.usage.ConversationUsage().add(usage, attempts = 1)
+        val rate = cu.cacheRate ?: 0.0
+        assertTrue("cacheRate should be ~93.2%, was $rate", rate in 0.90..0.96)
+    }
 }
