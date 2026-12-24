@@ -391,6 +391,7 @@ fun ChatScreen(
         "${last?.activities?.size}:${lastAct?.effect}:${lastAct?.output?.length}:${last?.status?.isActive()}"
     }
     var lastTailActive by remember(ui.conversationId) { mutableStateOf(last?.status?.isActive() == true) }
+    val tailMarginPx = with(density) { 16.dp.roundToPx() }
     LaunchedEffect(liveTailKey, rowCount) {
         val curActive = last?.status?.isActive() == true
         val justFinished = lastTailActive && !curActive
@@ -399,14 +400,23 @@ fun ChatScreen(
         if (justFinished) {
             kotlinx.coroutines.delay(240L)
             if (followingTail && !listState.isScrollInProgress) {
-                if (reduceMotion) listState.scrollToItem(rowCount - 1) else listState.animateScrollToItem(rowCount - 1)
+                val layout = listState.layoutInfo
+                val end = layout.totalItemsCount - 1
+                val tail = layout.visibleItemsInfo.firstOrNull { it.index == end }
+                    ?: layout.visibleItemsInfo.lastOrNull()
+                    ?: return@LaunchedEffect
+                val gap = (tail.offset + tail.size) - (layout.viewportEndOffset - layout.afterContentPadding - tailMarginPx)
+                if (gap > 0) {
+                    if (reduceMotion) listState.scrollBy(gap.toFloat()) else listState.animateScrollBy(gap.toFloat())
+                }
             }
         } else if (curActive) {
             val layout = listState.layoutInfo
             val end = layout.totalItemsCount - 1
-            val tail = layout.visibleItemsInfo.lastOrNull()
+            val tail = layout.visibleItemsInfo.firstOrNull { it.index == end }
+                ?: layout.visibleItemsInfo.lastOrNull()
             if (end >= 0 && tail != null) {
-                val gap = (tail.offset + tail.size) - (layout.viewportEndOffset - layout.afterContentPadding)
+                val gap = (tail.offset + tail.size) - (layout.viewportEndOffset - layout.afterContentPadding - tailMarginPx)
                 if (gap > 0 && gap < with(density) { 520.dp.roundToPx() }) {
                     if (reduceMotion) listState.scrollBy(gap.toFloat()) else listState.animateScrollBy(gap.toFloat())
                 }
@@ -420,7 +430,16 @@ fun ChatScreen(
     LaunchedEffect(composerHeight) {
         val grown = composerHeight - lastComposerHeight
         lastComposerHeight = composerHeight
-        if (grown > 0 && followingTail && !listState.isScrollInProgress) listState.scrollBy(grown.toFloat())
+        if (grown <= 0 || !followingTail || listState.isScrollInProgress) return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        if (!followingTail || listState.isScrollInProgress) return@LaunchedEffect
+        val layout = listState.layoutInfo
+        val end = layout.totalItemsCount - 1
+        val tail = layout.visibleItemsInfo.firstOrNull { it.index == end }
+            ?: layout.visibleItemsInfo.lastOrNull()
+            ?: return@LaunchedEffect
+        val gap = (tail.offset + tail.size) - (layout.viewportEndOffset - layout.afterContentPadding - tailMarginPx)
+        if (gap > 0) listState.scrollBy(gap.toFloat())
     }
 
     val context = LocalContext.current
@@ -518,7 +537,7 @@ fun ChatScreen(
                 contentPadding = with(density) {
                     PaddingValues(
                         start = if (emptyConversation) 0.dp else 16.dp, end = if (emptyConversation) 0.dp else 16.dp,
-                                        top = topHeight.toDp() + 4.dp, bottom = composerHeight.toDp() + if (emptyConversation) 0.dp else 12.dp,
+                                        top = topHeight.toDp() + 4.dp, bottom = composerHeight.toDp() + if (emptyConversation) 0.dp else 24.dp,
                     )
                 },
             ) {
@@ -538,12 +557,14 @@ fun ChatScreen(
                         highlightKey = highlightKey,
                         joinedAbove = replyJoinsAbove(ui.exchanges, i, calls),
                         joinedBelow = replyJoinsAbove(ui.exchanges, i + 1, calls),
-                        recover = { resume ->
+                        recover = { _ ->
                             val cleanGoal = ex.goal
                                 .replace(Regex("^(?:(?:Continue from the checkpoint|Restart from the beginning):\\s*)+"), "")
                                 .trim()
-                            val label = if (resume) R.string.chat_resume_request else R.string.chat_restart_request
-                            vm.send(context.getString(label, cleanGoal), check)
+                            ui.conversationId?.let { cid ->
+                                com.wangzan101.mika.chat.ConversationStore.shared(context).truncateFrom(cid, i)
+                            }
+                            vm.send(cleanGoal, check)
                         },
                     )
                     // 「去设置」挂在发现手机没就绪的那一轮后面;配不上具体轮次时(下面)照旧挂在最后
