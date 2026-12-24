@@ -303,7 +303,7 @@ fun MainModelSheet(
     val expandedProviders = remember { mutableStateMapOf<String, Boolean>() }
     val ctx = LocalContext.current
     val appRef = ctx.applicationContext as? MikaApp
-    var ocProviders by remember { mutableStateOf(appRef?.openCode?.api?.cachedProviders.orEmpty()) }
+    var ocProviders by remember { mutableStateOf(appRef?.openCode?.api?.cachedProviders.orEmpty().filter { it.id == "opencode" }) }
     var ocLoading by remember { mutableStateOf(false) }
     var ocError by remember { mutableStateOf<String?>(null) }
     var ocExpanded by remember { mutableStateOf(false) }
@@ -335,9 +335,9 @@ fun MainModelSheet(
             ocLoading = true
             ocError = null
             val res = appRef.openCode.api.providersResult()
-            val live = res.getOrNull().orEmpty()
+            val live = res.getOrNull().orEmpty().filter { it.id == "opencode" }
             ocError = res.exceptionOrNull()?.message
-            ocProviders = live.ifEmpty { appRef.openCode.api.cachedProviders }
+            ocProviders = live.ifEmpty { appRef.openCode.api.cachedProviders.filter { it.id == "opencode" } }
             ocLoading = false
         }
     }
