@@ -451,7 +451,10 @@ internal class DeskChatOps(
                 ?: e.message ?: e::class.simpleName ?: "error"
         }
         current = null
-        val spoken = reply.toString()
+        val rawSpoken = reply.toString()
+        val spoken = if (rawSpoken.isBlank() && tasks.isNotEmpty() && failure == null) {
+            tr(R.string.frontdesk_working_on_it)
+        } else rawSpoken
         update(runId) {
             it.copy(deskReply = spoken, status = failure?.let(ExchangeStatus::Failed) ?: ExchangeStatus.Done(spoken, null))
         }
@@ -486,7 +489,7 @@ internal class DeskChatOps(
     private suspend fun prepare(brain: DeskBrain) {
         val prior = withContext(vm.io) { runCatching { vm.store.turns(conversationId) }.getOrDefault(emptyList()) }
         said.addAllAbsent(prior.map { UserWords.saidToDesk(it.userText) }.filter { it.isNotBlank() })
-        brain.seed(prior)
+        brain.seed(com.wangzan101.mika.task.compactPriorTurns(prior))
     }
 
     /** 和前台共用账本的工具执行器:[check] 是用户开口的一轮用的 [words],或汇报一轮用的 [DeskWords.None];各建一次。 */

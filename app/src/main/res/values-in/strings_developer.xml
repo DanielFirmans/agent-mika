@@ -15,7 +15,7 @@
     <string name="dev_group">Cara Nicole bekerja</string>
     <string name="dev_autonomy">Mode otonom</string>
     <string name="dev_autonomy_sub">Jika aktif, Nicole tidak bertanya bahkan sebelum membayar dan langsung menyelesaikan; jika nonaktif, Nicole hanya bertanya sebelum membayar</string>
-    <string name="dev_note">Pengaturan ini memengaruhi cara dan kecepatan kerja Mika. Biasanya biarkan di nilai default.</string>
+    <string name="dev_note">Pengaturan ini memengaruhi cara dan kecepatan kerja Nicole. Biasanya biarkan di nilai default.</string>
     <string name="dev_grounding">Penentuan posisi visual terverifikasi</string>
     <string name="dev_grounding_sub">Aktifkan setelah model visual %1$s teruji menemukan posisi dengan akurat; jika nonaktif, posisi yang ditandainya perlu bukti lain sebelum Nicole mengetuk.</string>
     <string name="dev_speed">Kecepatan</string>

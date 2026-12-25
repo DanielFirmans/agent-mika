@@ -115,7 +115,7 @@ object CapsuleLauncher {
      * [miniApps] 是此刻有的小应用(编号 → 名字);为 null 表示还没读到,小应用那格照留,用「小应用」兜底。
      */
     fun items(view: CapsuleView.Shown, statusTitle: String?, slots: List<LaunchSlot>, saved: List<RecommendedTask>, canTalk: Boolean,
-              miniApps: Map<String, String>? = null, unseen: List<CardRun> = emptyList()): List<ArcItem> {
+              miniApps: Map<String, String>? = null, unseen: List<CardRun> = emptyList(), showHide: Boolean = true): List<ArcItem> {
         val status = if (view.kind == CapsuleKind.Idle) null
         else ArcItem.Status(view.kind, statusTitle, if (view.kind == CapsuleKind.Notice) view.count else 0)
         val results = unseen.filter { it.run.key != view.runKey }
@@ -127,7 +127,8 @@ object CapsuleLauncher {
                 else -> ArcItem.Slot(slot, label(slot.entry))
             }
         }.filter { canTalk || it.slot.entry != LaunchEntry.Talk }
-        return listOfNotNull(status) + results + four + ArcItem.Hide
+        val base = listOfNotNull(status) + results + four
+        return if (showHide) base + ArcItem.Hide else base
     }
 
     private val SCREEN_TOKEN_RX = Regex("""\[\[screen:[^\]]+\]\]\s*""")

@@ -784,6 +784,7 @@ private fun MikaRoot(
             ?.let { Toast.makeText(context, R.string.self_browser_failed, Toast.LENGTH_SHORT).show() }
     }
     // 设置、关于、说明里的网页链接都进内置浏览器;这样打开的,退到头就回原来的页面
+    var downloadsPrefillUrl by remember { mutableStateOf<String?>(null) }
     var browserReturn by remember { mutableStateOf(false) }
     DisposableEffect(Unit) {
         val open: (String) -> Boolean = { url -> browserReturn = true; openSelfUrl(url, newTab = true); true }
@@ -1046,7 +1047,13 @@ private fun MikaRoot(
         Route.Obsidian -> com.wangzan101.mika.ui.components.PlainListTheme { ObsidianSettingsScreen(onBack = back) }
         Route.Remind -> com.wangzan101.mika.obsidian.ui.RemindScreen(onBack = back)
         Route.Reminders -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.reminders.ui.RemindersScreen(onBack = back) }
-        Route.Downloads -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.downloads.ui.DownloadsScreen(onBack = back) }
+        Route.Downloads -> com.wangzan101.mika.ui.components.PlainListTheme {
+            com.wangzan101.mika.downloads.ui.DownloadsScreen(
+                onBack = back,
+                initialUrl = downloadsPrefillUrl,
+                onInitialUrlConsumed = { downloadsPrefillUrl = null },
+            )
+        }
         Route.MiniGame -> com.wangzan101.mika.game.ui.GameRoomScreen(
             onBack = back,
             onOpenChess = { chessInitialPage = null; nav.push(Route.Chess) },
@@ -1113,7 +1120,17 @@ private fun MikaRoot(
         ) }
         Route.UpdateMirrors -> com.wangzan101.mika.ui.components.PlainListTheme { UpdateMirrorsScreen(app.updateMirrors, onBack = back) }
         Route.License -> com.wangzan101.mika.ui.components.PlainListTheme { LicensesScreen(onBack = back) }
-        Route.Browser -> com.wangzan101.mika.ui.components.PlainListTheme { BrowserScreen(remember { UserBrowser.of(context) }, onBack = { browserReturn = false; back() }, returnOnClose = browserReturn) }
+        Route.Browser -> com.wangzan101.mika.ui.components.PlainListTheme {
+            BrowserScreen(
+                remember { UserBrowser.of(context) },
+                onBack = { browserReturn = false; back() },
+                returnOnClose = browserReturn,
+                onOpenPrismDownload = { url ->
+                    downloadsPrefillUrl = url
+                    nav.push(Route.Downloads)
+                },
+            )
+        }
         Route.Files -> com.wangzan101.mika.ui.components.PlainListTheme { FileLibraryScreen(app.chat, filesConversation, filesFromDrawer, onBack = back, onAdded = { id ->
             app.chat.openConversation(id)
             val opened = app.chat.ui.value.conversationId == id

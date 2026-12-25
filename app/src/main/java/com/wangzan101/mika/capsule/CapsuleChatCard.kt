@@ -148,7 +148,7 @@ internal fun FooterLinks(actions: CardActions, primary: Pair<String, () -> Unit>
             }
         }
         Box(Modifier.align(Alignment.CenterVertically)) {
-            TextLink(CardCopy.HIDE_CAPSULE, MikaTheme.colors.ink3, actions::hideCapsule)
+            TextLink(CardCopy.HIDE_CAPSULE, MikaTheme.colors.ink2, actions::hideCapsule)
         }
     }
 }

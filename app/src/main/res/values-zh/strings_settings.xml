@@ -2,7 +2,7 @@
 <resources>
     <string name="language_title">语言</string>
     <string name="language_prompt_title">语言偏好</string>
-    <string name="language_prompt_hint">选择 Nicole 进行思考、执行步骤旁白与回复的语言。</string>
+    <string name="language_prompt_hint">选择 尼可 进行思考、执行步骤旁白与回复的语言。</string>
     <string name="language_search_hint">搜索语言</string>
     <string name="language_prompt_confirm">确定</string>
     <string name="language_prompt_dismiss">暂不设置</string>
@@ -29,7 +29,7 @@
     <string name="settings_recovery">恢复与修复</string>
     <string name="settings_developer_group">开发者</string>
     <string name="settings_developer">开发者选项</string>
-    <string name="settings_about">关于 Nicole</string>
+    <string name="settings_about">关于 尼可</string>
     <string name="pill_unsupported">不支持</string>
     <string name="pill_available">可用</string>
     <string name="pill_needs_attention">需要处理</string>
@@ -74,14 +74,14 @@
     </plurals>
     <string name="capsule_settings_title">悬浮胶囊</string>
     <string name="capsule_settings_sub">用别的 App 时，在屏幕上看任务进展</string>
-    <string name="capsule_settings_foot">胶囊借用 Nicole 已开着的无障碍服务画在屏幕上，不用另外授权；无障碍服务没开或画不出来时，照旧用通知提醒你。</string>
-    <string name="capsule_settings_background">有的手机会关掉后台的 App；胶囊不见了的话，请在系统设置里允许 Nicole 后台运行、自启动。</string>
+    <string name="capsule_settings_foot">胶囊借用 尼可 已开着的无障碍服务画在屏幕上，不用另外授权；无障碍服务没开或画不出来时，照旧用通知提醒你。</string>
+    <string name="capsule_settings_background">有的手机会关掉后台的 App；胶囊不见了的话，请在系统设置里允许 尼可 后台运行、自启动。</string>
     <string name="capsule_mode_off">关闭</string>
     <string name="capsule_mode_tasks">有任务时显示</string>
     <string name="capsule_mode_always">一直显示</string>
     <string name="capsule_mode_off_detail">只用通知</string>
     <string name="capsule_mode_tasks_detail">有任务在跑或等你时出现，做完几秒后消失</string>
-    <string name="capsule_mode_always_detail">没有任务时也留一颗 Nicole 图标</string>
+    <string name="capsule_mode_always_detail">没有任务时也留一颗 尼可 图标</string>
     <string name="capsule_idle_opacity">静置不透明度</string>
     <string name="capsule_idle_opacity_detail">几秒没碰后的显示程度；需要你处理时始终完整显示</string>
     <string name="capsule_card_size">卡片大小</string>
@@ -105,11 +105,11 @@
     <string name="clear">清除</string>
     <string name="net_proxy">网络代理</string>
     <string name="net_proxy_row_sub">调模型、下更新、内置浏览器和命令都走它</string>
-    <string name="net_proxy_hint">Nicole 调模型（对话、模型列表、账号登录）、在 App 里下载更新、内置浏览器，以及「文件与计算环境」里的命令（那里允许联网时）都走这个代理。这台手机和局域网里的地址（localhost、192.168.x.x、10.x.x.x、以 .local 结尾的名字）始终直连，本地模型照常能用。可以带「用户:密码@」，加密保存在这台手机上。留空表示直连。</string>
+    <string name="net_proxy_hint">尼可 调模型（对话、模型列表、账号登录）、在 App 里下载更新、内置浏览器，以及「文件与计算环境」里的命令（那里允许联网时）都走这个代理。这台手机和局域网里的地址（localhost、192.168.x.x、10.x.x.x、以 .local 结尾的名字）始终直连，本地模型照常能用。可以带「用户:密码@」，加密保存在这台手机上。留空表示直连。</string>
     <string name="net_proxy_summary">模型请求、更新、内置浏览器和文件环境的命令走这个代理</string>
     <string name="details">详情</string>
     <string name="net_proxy_invalid">写成 http://主机:端口 的样子（也可以是 socks5、socks5h、https），主机前面可以带「用户:密码@」。</string>
-    <string name="net_proxy_container_only">https:// 代理只给「文件与计算环境」里的命令用，Nicole 自己的连接照旧直连。想全部走代理，请用 http:// 或 socks5://。</string>
+    <string name="net_proxy_container_only">https:// 代理只给「文件与计算环境」里的命令用，尼可 自己的连接照旧直连。想全部走代理，请用 http:// 或 socks5://。</string>
     <string name="net_proxy_browser_unsupported">这台手机的 WebView 不支持单独设代理，内置浏览器直连。</string>
     <string name="net_proxy_browser_socks_auth">内置浏览器用不了要账号密码的 SOCKS 代理，它直连。</string>
     <string name="net_proxy_unreachable">连不上网络代理，或代理没有转发这个请求。请检查代理是否开着、设置 › 高级 › 网络代理 里的地址是否正确。</string>
@@ -158,7 +158,7 @@
     <string name="skin_blur_strong">较强</string>
     <string name="skin_accent_follow">强调色跟随图片</string>
     <string name="skin_accent_follow_sub">用图上的主色代替上面选的强调色；图上没有明显颜色时照旧</string>
-    <string name="settings_self_config">允许 Nicole 改自己的设置</string>
+    <string name="settings_self_config">允许 尼可 改自己的设置</string>
     <string name="settings_self_config_sub">只能改指定偏好，不能碰模型、Key、联网或删数据。</string>
     <string name="settings_step_limit">每个任务的步数上限</string>
     <string name="settings_step_limit_sub">关着表示不限制。到达上限时任务会停下，并说明停在哪一步。</string>
@@ -168,7 +168,7 @@
     <string name="settings_step_limit_invalid">请输入 1 到 500 的整数。</string>
     <string name="mcp_servers_title">MCP 服务器</string>
     <string name="mcp_servers_empty">还没有 MCP 服务器</string>
-    <string name="mcp_servers_empty_sub">添加外部 MCP 服务器，把它的工具交给 Nicole。</string>
+    <string name="mcp_servers_empty_sub">添加外部 MCP 服务器，把它的工具交给 尼可。</string>
     <string name="mcp_servers_add">添加服务器</string>
     <string name="mcp_servers_name">名称</string>
     <string name="mcp_servers_url">服务器地址</string>
@@ -192,8 +192,8 @@
     <string name="mcp_servers_signing_in">等待浏览器登录…</string>
     <string name="mcp_servers_sign_in_ok">登录成功。用「保存并测试」检查工具。</string>
     <string name="mcp_servers_sign_in_failed">登录失败:%1$s</string>
-    <string name="mcp_oauth_page_ok">登录成功，可以回到 Nicole 了。</string>
-    <string name="mcp_oauth_page_failed">登录失败，请回到 Nicole 重试。</string>
+    <string name="mcp_oauth_page_ok">登录成功，可以回到 尼可 了。</string>
+    <string name="mcp_oauth_page_failed">登录失败，请回到 尼可 重试。</string>
     <string name="mcp_servers_run_failed">MCP 服务器连接失败:%1$s</string>
     <string name="mcp_servers_status_ok">可用 · %1$d 个工具</string>
     <string name="mcp_servers_status_fail">连接失败:%1$s</string>
@@ -232,7 +232,7 @@
     <string name="mcp_connect_view_tools">查看工具</string>
     <string name="mcp_connect_data_note">你的请求和数据会发送到该服务。</string>
     <string name="mcp_connect_package_title">需要下载</string>
-    <string name="mcp_connect_package_body">要使用此服务器，Nicole 会在设备上下载并缓存该包：\n%1$s %2$s\n来源：%3$s</string>
+    <string name="mcp_connect_package_body">要使用此服务器，尼可 会在设备上下载并缓存该包：\n%1$s %2$s\n来源：%3$s</string>
     <string name="mcp_connect_package_confirm">下载并连接</string>
     <string name="mcp_connect_help">获取 API 密钥</string>
     <string name="mcp_connect_official">官方文档</string>
@@ -246,7 +246,7 @@
     <string name="mcp_clear_token_title">清空已保存的访问令牌？</string>
     <string name="mcp_clear_token_body">会从本机移除此服务器已保存的访问令牌。之后的请求将不带令牌连接。</string>
     <string name="mcp_manage_edit">编辑详情</string>
-    <string name="mcp_manage_delete_note">删除会从 Nicole 移除该服务器及其保存的凭据,但不会撤销你在该服务官网上授予的访问权限。</string>
+    <string name="mcp_manage_delete_note">删除会从 尼可 移除该服务器及其保存的凭据,但不会撤销你在该服务官网上授予的访问权限。</string>
     <string name="mcp_custom_headers">请求头</string>
     <string name="mcp_custom_header_name">请求头名称</string>
     <string name="mcp_custom_header_value">请求头值</string>
@@ -256,9 +256,9 @@
     <string name="mcp_custom_preview">结果预览长度</string>
     <string name="mcp_custom_budget">单次任务成本预算</string>
     <string name="settings_show_task_cost">显示任务费用</string>
-    <string name="quit_title">完全退出 Nicole</string>
+    <string name="quit_title">完全退出 尼可</string>
     <string name="quit_row_sub">停止后台任务，收起悬浮胶囊</string>
-    <string name="quit_confirm_body">正在进行的任务会停止，悬浮胶囊和通知都会收起。下次打开 Nicole 就回来。</string>
+    <string name="quit_confirm_body">正在进行的任务会停止，悬浮胶囊和通知都会收起。下次打开 尼可 就回来。</string>
     <string name="quit_confirm_action">退出</string>
     <string name="settings_task_token_budget">每个任务的 Token 预算</string>
     <string name="settings_task_token_budget_sub">只统计服务商报告的输入与输出 Token。达到预算后不再发起下一次请求；在途请求可能使用量超过预算，未报告用量的请求按 0 计。</string>
@@ -279,7 +279,7 @@
     <string name="settings_preferences">偏好</string>
     <string name="settings_data">数据</string>
     <string name="settings_keep_run_screens">保留运行截图</string>
-    <string name="settings_keep_run_screens_sub">运行记录会留下 Nicole 读到的屏幕画面，方便事后查看。关掉后不再保存，已存的也会删掉。</string>
+    <string name="settings_keep_run_screens_sub">运行记录会留下 尼可 读到的屏幕画面，方便事后查看。关掉后不再保存，已存的也会删掉。</string>
     <string name="settings_extensions">扩展与连接</string>
     <string name="settings_network">网络</string>
     <string name="settings_runtime">运行环境</string>
@@ -311,7 +311,7 @@
     <string name="github_title">GitHub</string>
     <string name="github_not_signed_in">未登录</string>
     <string name="github_signed_in_as">已登录为 @%1$s</string>
-    <string name="github_intro">在 github.com/login/device 设备码登录，之后 Nicole 可以访问你的仓库。</string>
+    <string name="github_intro">在 github.com/login/device 设备码登录，之后 尼可 可以访问你的仓库。</string>
     <string name="github_code">用户代码: %1$s</string>
     <string name="github_sign_in">使用 GitHub 登录</string>
     <string name="github_copy">复制</string>
@@ -321,7 +321,7 @@
     <string name="github_failed">失败: %1$s</string>
     <string name="github_copied">URL 已复制</string>
     <string name="settings_chess">国际象棋</string>
-    <string name="settings_chess_sub">和 Nicole 的引擎下一盘棋</string>
+    <string name="settings_chess_sub">和 尼可 的引擎下一盘棋</string>
     <string name="settings_pong">乒乓球</string>
-    <string name="settings_pong_sub">和 Nicole 对打乒乓球</string>
+    <string name="settings_pong_sub">和 尼可 对打乒乓球</string>
 </resources>

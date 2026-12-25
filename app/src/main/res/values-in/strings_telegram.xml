@@ -64,7 +64,7 @@
     <string name="telegram_cap_images">Kirim &amp; terima gambar</string>
     <string name="telegram_cap_long_replies">Pisahkan balasan panjang otomatis (4096+ karakter)</string>
     <string name="telegram_cap_phone">Otomatisasi ponsel &amp; buka kunci jarak jauh</string>
-    <string name="telegram_footer">Obrolan pribadi: di sini hanya akun Telegram Anda yang terpasang yang bisa berbicara dengan Mika. Grup dan orang lain diabaikan, kecuali Anda mengaktifkan Server &amp; grup.</string>
+    <string name="telegram_footer">Obrolan pribadi: di sini hanya akun Telegram Anda yang terpasang yang bisa berbicara dengan Nicole. Grup dan orang lain diabaikan, kecuali Anda mengaktifkan Server &amp; grup.</string>
 
     <string name="telegram_notif_title">Nicole Telegram aktif</string>
     <string name="telegram_notif_body">Mendengarkan perintah pribadi dari akun Telegram tertaut</string>

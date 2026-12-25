@@ -28,7 +28,7 @@
     <string name="capsule_swap_side">Move to the other side</string>
     <string name="capsule_desc_needs">%1$s, tap to handle</string>
     <string name="capsule_desc_running">Nicole is working: %1$s, tap for details</string>
-    <string name="capsule_desc_other">Mika: %1$s, tap for details</string>
+    <string name="capsule_desc_other">Nicole: %1$s, tap for details</string>
     <string name="capsule_then_tap_right">Tap the right side when done</string>
     <string name="capsule_need_of_total">%1$d need you · %2$d in total</string>
     <string name="capsule_of_total">%1$s · %2$d in total</string>

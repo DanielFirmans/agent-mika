@@ -34,6 +34,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 import com.wangzan101.mika.ui.components.MikaDialog
+import com.wangzan101.mika.ui.components.MikaDropdownItem
+import com.wangzan101.mika.ui.components.MikaDropdownMenu
 import com.wangzan101.mika.ui.components.MikaNoticeDialog
 import com.wangzan101.mika.ui.components.MikaTextField
 import androidx.compose.material3.Text
@@ -196,6 +198,20 @@ fun MemoryScreen(
             ?: profilePairs.firstOrNull { it.first == activeFocusId }?.first
             ?: profilePairs.first().first
     }
+    val selectedProfileLabel = remember(selectedProfileId, profilePairs) {
+        profilePairs.firstOrNull { it.first == selectedProfileId }?.second ?: "Work"
+    }
+    val otherProfiles = remember(selectedProfileId, profilePairs) {
+        profilePairs.filter { it.first != selectedProfileId }
+    }
+    var profileMenuOpen by remember { mutableStateOf(false) }
+    var copyMenuOpen by remember { mutableStateOf(false) }
+    val copyToProfile: (Row, String, String) -> Unit = { row, targetId, targetLabel ->
+        val nextKeywords = MemoryScope.withProfile(row.keywords, targetId)
+        val err = vm.save(null, row.kind, row.content, nextKeywords)
+        val msg = err ?: tr(R.string.memory_copied_to, targetLabel)
+        android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_SHORT).show()
+    }
     var mapEditing by remember { mutableStateOf<Row?>(null) }
     var searching by rememberSaveable { mutableStateOf(false) }
     val searchable = ui.segment != Segment.Skills
@@ -246,43 +262,43 @@ fun MemoryScreen(
                         Icon(MikaIcons.Download, contentDescription = "Import", tint = c.ink, modifier = Modifier.size(18.dp))
                     }
                 }
-                Text(
-                    "Memory",
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = c.ink,
-                    modifier = Modifier.padding(top = 12.dp),
-                )
-                // Dynamic Focus Profile tabs (Work | Private | ...), horizontally scrollable; no Global/All.
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(c.surface.copy(alpha = 0.92f))
-                        .border(1.dp, c.hair, RoundedCornerShape(12.dp))
-                        .horizontalScroll(rememberScrollState())
-                        .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    profilePairs.forEach { (id, label) ->
-                        val active = selectedProfileId == id
-                        Box(
-                            Modifier
-                                .height(30.dp)
-                                .clip(RoundedCornerShape(9.dp))
-                                .background(if (active) c.fill else Color.Transparent)
-                                .then(if (active) Modifier.border(0.75.dp, c.edge, RoundedCornerShape(9.dp)) else Modifier)
-                                .clickable { scopeFilter = id; pickedNode = null }
-                                .padding(horizontal = 14.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                label,
-                                fontSize = 12.sp,
-                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (active) c.ink else c.ink3,
-                                maxLines = 1,
+                // Clickable "Memory <Profile> ⌄" dropdown matching the sidebar profile switcher.
+                Box(Modifier.padding(top = 12.dp)) {
+                    Row(
+                        Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { profileMenuOpen = true }
+                            .padding(end = 8.dp, top = 2.dp, bottom = 2.dp)
+                            .testTag("memory-profile-dropdown"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            "${stringResource(R.string.memory_memory)} $selectedProfileLabel",
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = c.ink,
+                            maxLines = 1,
+                        )
+                        Icon(
+                            MikaIcons.ChevronDown,
+                            contentDescription = null,
+                            tint = c.ink2,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    MikaDropdownMenu(expanded = profileMenuOpen, onDismissRequest = { profileMenuOpen = false }) {
+                        profilePairs.forEachIndexed { idx, (id, label) ->
+                            MikaDropdownItem(
+                                label = label,
+                                selected = selectedProfileId == id,
+                                trailingIcon = if (selectedProfileId == id) MikaIcons.Check else null,
+                                showDividerBelow = idx < profilePairs.lastIndex,
+                                onClick = {
+                                    scopeFilter = id
+                                    pickedNode = null
+                                    profileMenuOpen = false
+                                },
                             )
                         }
                     }
@@ -327,7 +343,49 @@ fun MemoryScreen(
                                         .clickable { mapEditing = matchedRow },
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Text("Edit", style = MikaType.Caption.copy(fontWeight = FontWeight.Medium), color = c.ink)
+                                    Text(stringResource(R.string.edit_it), style = MikaType.Caption.copy(fontWeight = FontWeight.Medium), color = c.ink)
+                                }
+                                if (otherProfiles.isNotEmpty()) {
+                                    Box(Modifier.weight(1f)) {
+                                        Box(
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .height(36.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(c.accentSoft)
+                                                .clickable {
+                                                    if (otherProfiles.size == 1) {
+                                                        val (tid, tlabel) = otherProfiles.first()
+                                                        copyToProfile(matchedRow, tid, tlabel)
+                                                    } else {
+                                                        copyMenuOpen = true
+                                                    }
+                                                },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                if (otherProfiles.size == 1) tr(R.string.memory_copy_to, otherProfiles.first().second)
+                                                else stringResource(R.string.chat_copy),
+                                                style = MikaType.Caption.copy(fontWeight = FontWeight.Medium),
+                                                color = c.accent,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                        if (otherProfiles.size > 1) {
+                                            MikaDropdownMenu(expanded = copyMenuOpen, onDismissRequest = { copyMenuOpen = false }) {
+                                                otherProfiles.forEachIndexed { idx, (tid, tlabel) ->
+                                                    MikaDropdownItem(
+                                                        label = tr(R.string.memory_copy_to, tlabel),
+                                                        showDividerBelow = idx < otherProfiles.lastIndex,
+                                                        onClick = {
+                                                            copyMenuOpen = false
+                                                            copyToProfile(matchedRow, tid, tlabel)
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                                 Box(
                                     Modifier
@@ -338,7 +396,7 @@ fun MemoryScreen(
                                         .clickable { vm.delete(matchedRow.id); pickedNode = null },
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Text("Delete", style = MikaType.Caption.copy(fontWeight = FontWeight.Medium), color = c.bad)
+                                    Text(stringResource(R.string.confirm_delete), style = MikaType.Caption.copy(fontWeight = FontWeight.Medium), color = c.bad)
                                 }
                             }
                         }
@@ -391,7 +449,13 @@ fun MemoryScreen(
         }
 
         when (ui.segment) {
-            Segment.Memories -> MemoryEntries(vm, ui)
+            Segment.Memories -> MemoryEntries(
+                vm = vm,
+                ui = ui.copy(rows = ui.rows.filter { MemoryScope.resolveProfileId(it.keywords, profilePairs) == selectedProfileId }),
+                defaultProfileId = selectedProfileId,
+                otherProfiles = otherProfiles,
+                onCopyToProfile = copyToProfile,
+            )
             Segment.Skills -> SkillsSection(vm, ui.skills, pending = false, onMarket = { market = true }, onImport = { importing = true })
             Segment.Pending -> {
                 if (ui.pendingCount == 0) {
@@ -487,7 +551,14 @@ private fun TaskMemoriesSection(vm: MemoryViewModel) {
 }
 
 @Composable
-internal fun MemoryEntries(vm: MemoryViewModel, ui: MemoryUi, allowAdd: Boolean = true) {
+internal fun MemoryEntries(
+    vm: MemoryViewModel,
+    ui: MemoryUi,
+    allowAdd: Boolean = true,
+    defaultProfileId: String? = null,
+    otherProfiles: List<Pair<String, String>> = emptyList(),
+    onCopyToProfile: ((Row, String, String) -> Unit)? = null,
+) {
     var editing by remember { mutableStateOf<Row?>(null) }
     var acting by remember { mutableStateOf<Row?>(null) }
     var adding by remember { mutableStateOf(false) }
@@ -517,11 +588,16 @@ internal fun MemoryEntries(vm: MemoryViewModel, ui: MemoryUi, allowAdd: Boolean 
     acting?.let { r ->
         ActionSheet(
             r.content,
-            listOf(
-                SheetAction(stringResource(R.string.edit_it)) { editing = r },
-                SheetAction(if (r.pinned) stringResource(R.string.unpin) else stringResource(R.string.pin)) { vm.setPinned(r.id, !r.pinned) },
-                SheetAction(stringResource(R.string.confirm_delete), destructive = true) { vm.delete(r.id) },
-            ),
+            buildList {
+                add(SheetAction(stringResource(R.string.edit_it)) { editing = r })
+                add(SheetAction(if (r.pinned) stringResource(R.string.unpin) else stringResource(R.string.pin)) { vm.setPinned(r.id, !r.pinned) })
+                if (onCopyToProfile != null) {
+                    otherProfiles.forEach { (tid, tlabel) ->
+                        add(SheetAction(tr(R.string.memory_copy_to, tlabel)) { onCopyToProfile(r, tid, tlabel) })
+                    }
+                }
+                add(SheetAction(stringResource(R.string.confirm_delete), destructive = true) { vm.delete(r.id) })
+            },
             onDismiss = { acting = null },
         )
     }
@@ -529,7 +605,10 @@ internal fun MemoryEntries(vm: MemoryViewModel, ui: MemoryUi, allowAdd: Boolean 
         EditDialog(stringResource(R.string.edit_it), r.content, r.keywords, onDismiss = { editing = null }) { content, keywords, kind -> vm.save(r.id, kind, content, keywords) }
     }
     if (adding) {
-        EditDialog(stringResource(R.string.memory_add), "", emptyList(), onDismiss = { adding = false }, withKind = true) { content, keywords, kind -> vm.save(null, kind, content, keywords) }
+        EditDialog(stringResource(R.string.memory_add), "", emptyList(), onDismiss = { adding = false }, withKind = true) { content, keywords, kind ->
+            val tagged = if (defaultProfileId != null) MemoryScope.withProfile(keywords, defaultProfileId) else keywords
+            vm.save(null, kind, content, tagged)
+        }
     }
 }
 

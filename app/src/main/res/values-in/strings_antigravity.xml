@@ -9,13 +9,13 @@
     <string name="agy_status_waiting_code">Menunggu kode</string>
     <string name="agy_status_submitting">Memverifikasi…</string>
     <string name="agy_signin_button">Login dengan Google Antigravity</string>
-    <string name="agy_signin_hint">Memakai Google OAuth resmi dan Antigravity CLI asli di sandbox Linux Mika. Tidak perlu API key.</string>
+    <string name="agy_signin_hint">Memakai Google OAuth resmi dan Antigravity CLI asli di sandbox Linux Nicole. Tidak perlu API key.</string>
     <string name="agy_step_sandbox">Menyiapkan runtime Linux…</string>
     <string name="agy_step_packages">Memeriksa paket Linux…</string>
     <string name="agy_step_cli">Menginstal Antigravity CLI resmi…</string>
     <string name="agy_step_oauth">Membuka login Google…</string>
     <string name="agy_notif_signin_title">Sedang login ke Google Antigravity</string>
-    <string name="agy_notif_signin_body">Selesaikan login di browser lalu tempel kodenya di Mika.</string>
+    <string name="agy_notif_signin_body">Selesaikan login di browser lalu tempel kodenya di Nicole.</string>
     <string name="agy_code_title">Tempel kode otorisasi Google</string>
     <string name="agy_code_instructions">Selesaikan login di Chrome, lalu salin kode otorisasi (4/…) atau URL callback localhost dari bilah alamat browser dan tempel di bawah ini.</string>
     <string name="agy_code_label">Kode atau URL callback</string>

@@ -70,6 +70,7 @@ data class TimelineHeader(
     val running: Boolean = false,
     val verdict: String,
     val duration: String?,
+    val startedAtMs: Long? = null,
     val modelCalls: Int,
     /** 这次运行的步数上限;不限制或旧记录为 null。 */
     val stepLimit: Int? = null,
@@ -133,6 +134,7 @@ class RunTimelineViewModel(
             running = ended == null && summary?.endedAtMs == null && alive(runId),
             verdict = verdictLabel(summary?.verdict ?: events.filterIsInstance<RunEvent.Verifier>().lastOrNull()?.verdict),
             duration = endMs?.let { duration(it - startMs) },
+            startedAtMs = startMs,
             modelCalls = events.count { it is RunEvent.ModelReply },
             stepLimit = started?.stepLimit,
             persona = events.filterIsInstance<RunEvent.State>().lastOrNull { it.name == "persona" }?.detail,

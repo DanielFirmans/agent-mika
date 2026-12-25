@@ -127,7 +127,7 @@ internal fun CapsuleController.CapsuleOverlay() {
             CapsuleContent(
                 v,
                 onTap = ::tapCapsule,
-                onSendScreen = ::previewScreen,
+                onSendScreen = { previewScreen(forceCapture = true) },
                 flash = flash,
                 onStop = { v.runKey?.let { TaskService.cancel(context, it) } },
                 onHandBack = { v.runKey?.let { TaskService.handBack(context, runKey = it) } },

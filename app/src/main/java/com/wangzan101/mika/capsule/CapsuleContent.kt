@@ -393,12 +393,12 @@ private fun Modifier.morphGlass(m: Morph, end: Boolean, c: MikaColors, need: Boo
     }.drawWithContent {
         val pill = EdgePill(m.width.value, end)
         val o = pill.createOutline(size, layoutDirection, this)
-        drawOutline(o, c.surface.copy(alpha = 0.95f))
+        drawOutline(o, c.surface.copy(alpha = 0.98f))
         if (need) drawOutline(o, c.warnSoft)
         drawContent()
-        val stroke = (if (need) 1.dp else 0.5.dp).toPx()
+        val stroke = (if (need) 1.2.dp else 1.dp).toPx()
         drawOutline(EdgePill(m.width.value, end, inset = stroke / 2).createOutline(size, layoutDirection, this),
-            if (need) c.warnSolid.copy(alpha = 0.5f) else c.glassEdge, style = Stroke(stroke))
+            if (need) c.warnSolid.copy(alpha = 0.6f) else c.glassEdge.copy(alpha = 0.9f), style = Stroke(stroke))
     }
 
 /** 宽 [width](0 或超出时按整块)、贴着一边([end] 时逻辑末端)的胶囊形;[inset] 往里收(画描边用)。 */
@@ -453,7 +453,7 @@ private fun CapsuleLogo() {
  * 需要你时叠一层淡橙、描边变橙。
  */
 internal fun Modifier.glass(c: MikaColors, shape: Shape, need: Boolean): Modifier =
-    shadow(8.dp, shape, clip = false, ambientColor = c.floatShadow.copy(alpha = 0.25f), spotColor = c.floatShadow.copy(alpha = 0.3f))
+    shadow(10.dp, shape, clip = false, ambientColor = c.floatShadow.copy(alpha = 0.28f), spotColor = c.floatShadow.copy(alpha = 0.34f))
         .clip(shape)
-        .background(c.surface.copy(alpha = 0.95f))
-        .then(if (need) Modifier.background(c.warnSoft).border(1.dp, c.warnSolid.copy(alpha = 0.5f), shape) else Modifier.border(0.5.dp, c.glassEdge, shape))
+        .background(c.surface.copy(alpha = 0.98f))
+        .then(if (need) Modifier.background(c.warnSoft).border(1.2.dp, c.warnSolid.copy(alpha = 0.6f), shape) else Modifier.border(1.dp, c.glassEdge.copy(alpha = 0.9f), shape))

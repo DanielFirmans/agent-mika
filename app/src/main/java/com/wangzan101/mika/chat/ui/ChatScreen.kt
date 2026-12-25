@@ -305,6 +305,7 @@ fun ChatScreen(
     var scrollToBottomJob by remember(ui.conversationId) { mutableStateOf<Job?>(null) }
     var previousScrollMarker by rememberSaveable { mutableStateOf<String?>(null) }
     var previousConversation by rememberSaveable { mutableStateOf<String?>(null) }
+    var previousExchangeCount by rememberSaveable { mutableIntStateOf(ui.exchanges.size) }
     val tailThresholdPx = with(density) { 240.dp.roundToPx() }
     LaunchedEffect(listState, tailThresholdPx) {
         var wasScrolling = false
@@ -370,13 +371,15 @@ fun ChatScreen(
         if (previousScrollMarker == scrollMarker) return@LaunchedEffect
         val firstEntry = previousScrollMarker == null
         val changedConversation = previousConversation != ui.conversationId
+        val addedTurn = !changedConversation && ui.exchanges.size > previousExchangeCount
         previousScrollMarker = scrollMarker
         previousConversation = ui.conversationId
-        if (changedConversation) {
+        previousExchangeCount = ui.exchanges.size
+        if (changedConversation || addedTurn) {
             scrollToBottomJob?.cancel()
             followingTail = true
         }
-        if (firstEntry || changedConversation) {
+        if (firstEntry || changedConversation || addedTurn) {
             if (rowCount > 0) listState.scrollToItem(0)
         }
     }
@@ -1200,6 +1203,13 @@ fun ChatScreen(
                     } })
                     else -> null
                 },
+                onRetry = if (pending == null && editableUser != null) ({
+                    closeMenu {
+                        vm.resendEditedTurn(editableUser, check)
+                        followingTail = true
+                        scope.launch { if (rowCount > 0) listState.scrollToItem(0) }
+                    }
+                }) else null,
                 onWithdraw = pending?.let { n -> ({ closeMenu { vm.withdrawSteer(n.id) } }) },
             )
         }

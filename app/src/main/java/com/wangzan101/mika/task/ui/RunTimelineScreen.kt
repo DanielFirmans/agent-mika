@@ -285,8 +285,18 @@ private fun ResultSummaryCard(h: TimelineHeader, stepCount: Int) {
             }
         }
         Box(Modifier.fillMaxWidth().height(0.5.dp).background(c.hair))
+        val liveDuration by produceState(h.duration, h.running, h.startedAtMs, h.duration) {
+            if (!h.running || h.startedAtMs == null) {
+                value = h.duration
+                return@produceState
+            }
+            while (true) {
+                value = RunTimelineViewModel.duration((System.currentTimeMillis() - h.startedAtMs).coerceAtLeast(0L))
+                delay(1_000L)
+            }
+        }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-            SummaryStat(stringResource(R.string.timeline_duration), h.duration ?: "—")
+            SummaryStat(stringResource(R.string.timeline_duration), liveDuration ?: "—")
             SummaryStat(stringResource(R.string.metrics_steps), stepCount.toString())
             SummaryStat(UsageCopy.UNIT, UsageCopy.tokens(h.tokensUsed))
         }

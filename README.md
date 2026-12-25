@@ -1,18 +1,18 @@
 <div align="center">
 
-<img src="docs/media/logo.png" alt="Mika" width="88" />
+<img src="docs/media/logo.png" alt="Nicole" width="88" />
 
-# Mika
+# Nicole
 
 **The AI assistant that lives in your phone: say one sentence, and it gets the job done in the background.**
 
-It operates apps, browses the web, runs code, makes images and videos, answers and places calls, and reads and writes your phone's data. It works on a hidden background screen, so you keep using your phone as usual.
+It operates apps, browses the web, runs code (native Nicole + OpenCode engine), manages multi-ray downloads (Prism Download), keeps Focus Profile memories (`Work` / `Private`), makes images and videos, answers and places calls, and reads and writes your phone's data. It works on a hidden background screen, so you keep using your phone as usual.
 
-<a href="https://github.com/wangzan101/Mika/releases/latest"><img src="https://img.shields.io/badge/Download%20APK-Android%2010%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" /></a> <a href="#get-started-in-three-steps"><img src="https://img.shields.io/badge/Get%20started-↓-555?style=for-the-badge" alt="Get started" /></a> <a href="docs/README.en.md"><img src="https://img.shields.io/badge/Docs-Guide-555?style=for-the-badge" alt="Docs" /></a>
+<a href="https://github.com/DanielFirmans/agent-mika/releases/latest"><img src="https://img.shields.io/badge/Download%20APK-Android%2010%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" /></a> <a href="#get-started-in-three-steps"><img src="https://img.shields.io/badge/Get%20started-↓-555?style=for-the-badge" alt="Get started" /></a> <a href="docs/README.en.md"><img src="https://img.shields.io/badge/Docs-Guide-555?style=for-the-badge" alt="Docs" /></a>
 
-<a href="https://github.com/wangzan101/Mika"><img src="https://img.shields.io/github/stars/wangzan101/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/wangzan101/Mika/releases"><img src="https://img.shields.io/github/downloads/wangzan101/Mika/total?label=downloads&color=2ea043" alt="downloads" /></a> <a href="https://github.com/wangzan101/Mika/releases/latest"><img src="https://img.shields.io/github/v/release/wangzan101/Mika?include_prereleases&label=version" alt="version" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-%231%20Kotlin%20daily%20%26%20weekly-555" alt="Trendshift" /></a>
+<a href="https://github.com/DanielFirmans/agent-mika"><img src="https://img.shields.io/github/stars/DanielFirmans/agent-mika?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/DanielFirmans/agent-mika/releases"><img src="https://img.shields.io/github/downloads/DanielFirmans/agent-mika/total?label=downloads&color=2ea043" alt="downloads" /></a> <a href="https://github.com/DanielFirmans/agent-mika/releases/latest"><img src="https://img.shields.io/github/v/release/DanielFirmans/agent-mika?include_prereleases&label=version" alt="version" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-%231%20Kotlin%20daily%20%26%20weekly-555" alt="Trendshift" /></a>
 
-<sub>Open source and free · No server · No root</sub>
+<sub>Open source fork of <a href="https://github.com/wangzan101/Mika">Mika</a> · No server · No root · <code>app.nicole.crp</code></sub>
 
 <img src="docs/media/readme/hero.webp" width="100%" alt="Mika intro animation: it opens with the Mika logo and the line &quot;The AI assistant that lives in your phone&quot;; then say &quot;compare three milk tea shops nearby and make a table&quot;, keep scrolling your phone while Mika opens a delivery app on its background screen, compares the shops one by one and hands back a table; then three real screen recordings: comparing two phones on the web as a table, saving three cafés seen on Xiaohongshu to Dianping, and charting a bill; finally the eight kinds of things it can do" />
 

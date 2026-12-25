@@ -150,11 +150,6 @@ internal fun LazyListScope.exchange(
     /** 下一条前台回话紧接在这条下面。 */
     joinedBelow: Boolean = false,
 ) {
-    // 前台的一轮:用户的话、前台回的话;不走任务那套步骤和状态卡
-    if (ex.deskReply != null) {
-        deskExchange(index, ex, conversationId, reduceMotion, highlightKey, joinedAbove, joinedBelow, vm, openRun)
-        return
-    }
     val isCompactTurn = ex.goal.startsWith("[COMPACT_USER:")
     if (isCompactTurn) {
         val active = ex.status.isActive()
@@ -164,6 +159,11 @@ internal fun LazyListScope.exchange(
                 StatusCard(ex.status, stage, vm, ex.recordedRun, "r$index", conversationId = conversationId, recover = recover)
             }
         }
+        return
+    }
+    // 前台的一轮:用户的话、前台回的话;不走任务那套步骤和状态卡
+    if (ex.deskReply != null) {
+        deskExchange(index, ex, conversationId, reduceMotion, highlightKey, joinedAbove, joinedBelow, vm, openRun)
         return
     }
     if (ex.goal.isNotEmpty()) item("u$index") {

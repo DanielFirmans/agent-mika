@@ -18,6 +18,8 @@
     <string name="memory_empty">Nothing remembered yet</string>
     <string name="not_found">Nothing found</string>
     <string name="memory_add">Write one yourself</string>
+    <string name="memory_copy_to">Copy to %1$s</string>
+    <string name="memory_copied_to">Copied to %1$s</string>
     <string name="memory_nothing_pending">Nothing to review</string>
     <string name="memory_pending_title">Memory waiting for your OK</string>
     <string name="memory_switches">Switches</string>

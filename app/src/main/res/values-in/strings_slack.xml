@@ -75,14 +75,14 @@
     <string name="slack_tokens_label">Token App &amp; Bot</string>
     <string name="slack_pair_step1_title">1. Salin kode pemasangan</string>
     <string name="slack_pair_step2_title">2. Buka DM Slack &amp; kirim</string>
-    <string name="slack_pair_step2_sub">Kode disalin otomatis. Tempel dan kirim di DM aplikasi Mika.</string>
+    <string name="slack_pair_step2_sub">Kode disalin otomatis. Tempel dan kirim di DM aplikasi Nicole.</string>
     <string name="slack_open_dm_short">Buka DM</string>
     <string name="slack_cap_text">Pesan teks &amp; balasan lanjutan</string>
     <string name="slack_cap_images">Gambar &amp; unggahan file</string>
     <string name="slack_cap_long_replies">Balasan panjang (bagi otomatis)</string>
     <string name="slack_cap_phone">Tugas ponsel jarak jauh</string>
     <string name="slack_supported">Didukung</string>
-    <string name="slack_footer">DM pribadi: di sini hanya akun Slack Anda yang terpasang yang bisa berbicara dengan Mika. Saluran workspace dan orang lain diabaikan, kecuali Anda mengaktifkan Server &amp; grup. Token Anda disimpan aman di ponsel.</string>
+    <string name="slack_footer">DM pribadi: di sini hanya akun Slack Anda yang terpasang yang bisa berbicara dengan Nicole. Saluran workspace dan orang lain diabaikan, kecuali Anda mengaktifkan Server &amp; grup. Token Anda disimpan aman di ponsel.</string>
     <string name="slack_group_step1_title">1. Biarkan aplikasi menerima mention</string>
     <string name="slack_group_step1_sub">Aplikasi yang dibuat dari konfigurasi Nicole sudah bisa. Untuk aplikasi lama: di Slack App Settings, tambahkan app_mentions:read di OAuth &amp; Permissions dan app_mention di Event Subscriptions, lalu ketuk Reinstall to Workspace.</string>
     <string name="slack_group_step2_title">2. Undang aplikasi ke saluran</string>

@@ -5,7 +5,7 @@
     <string name="channel_group_allow_title">Izinkan mention di server &amp; grup</string>
     <string name="channel_group_allow_sub">Izinkan Nicole membalas di obrolan grup atau saluran server saat ditandai</string>
     <string name="channel_group_anyone_title">Izinkan siapa saja saat mention</string>
-    <string name="channel_group_anyone_sub">Mati: di grup hanya Anda yang bisa memanggil Mika. Aktif: siapa pun di grup bisa mengobrol dengan Nicole dengan me-mention-nya, tetapi Nicole tidak akan memakai ponsel atau info pribadi Anda untuk mereka.</string>
+    <string name="channel_group_anyone_sub">Mati: di grup hanya Anda yang bisa memanggil Nicole. Aktif: siapa pun di grup bisa mengobrol dengan Nicole dengan me-mention-nya, tetapi Nicole tidak akan memakai ponsel atau info pribadi Anda untuk mereka.</string>
     <string name="channel_group_phone_others_title">Izinkan tugas ponsel untuk orang lain</string>
     <string name="channel_group_phone_others_sub">Mati: orang lain hanya bisa mengobrol dan mencari info di web. Aktif: mereka juga bisa menyuruh Nicole memakai ponsel Anda, sama seperti Anda.</string>
     <string name="channel_group_phone_warn_title">Izinkan orang lain mengontrol ponsel?</string>

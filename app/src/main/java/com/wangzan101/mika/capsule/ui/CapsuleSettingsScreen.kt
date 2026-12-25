@@ -91,6 +91,8 @@ fun CapsuleScreen(
     val menuStyle by remember(flags) { flags.capsuleMenuStyleChanges() }.collectAsState(flags.capsuleMenuStyle())
     val showLabels by remember(flags) { flags.capsuleMenuLabelsChanges() }.collectAsState(flags.capsuleMenuLabels())
     val keepOpen by remember(flags) { flags.capsuleKeepOpenOnOutsideChanges() }.collectAsState(flags.capsuleKeepOpenOnOutside())
+    val showHideBtn by remember(flags) { flags.capsuleShowHideButtonChanges() }.collectAsState(flags.capsuleShowHideButton())
+    val capsuleAutoAttach by remember(flags) { flags.capsuleAutoAttachScreenChanges() }.collectAsState(flags.capsuleAutoAttachScreen())
     val autoAttachScreen by remember(flags) { flags.assistantAutoAttachScreenChanges() }.collectAsState(flags.assistantAutoAttachScreen())
     var quickSettings by remember { mutableStateOf(CapsuleTileService.isAvailable(context)) }
     fun setQuickSettings(on: Boolean) {
@@ -127,11 +129,19 @@ fun CapsuleScreen(
             )
             ListRow(
                 MikaIcons.SelectText,
-                "Show button labels",
-                subtitle = "Turn off to show circular icons only in the floating menu",
+                stringResource(R.string.capsule_menu_labels_title),
+                subtitle = stringResource(R.string.capsule_menu_labels_sub),
                 onClick = { flags.setCapsuleMenuLabels(!showLabels) },
             ) {
                 MikaSwitch(showLabels, flags::setCapsuleMenuLabels, Modifier.testTag("capsule-menu-labels"))
+            }
+            ListRow(
+                MikaIcons.EyeOff,
+                stringResource(R.string.capsule_show_hide_title),
+                subtitle = stringResource(R.string.capsule_show_hide_sub),
+                onClick = { flags.setCapsuleShowHideButton(!showHideBtn) },
+            ) {
+                MikaSwitch(showHideBtn, flags::setCapsuleShowHideButton, Modifier.testTag("capsule-show-hide-btn"))
             }
         }
         GroupLabel(CapsuleSettingsCopy.IDLE_OPACITY)
@@ -204,9 +214,17 @@ fun CapsuleScreen(
         GroupCard {
             ListRow(
                 MikaIcons.Camera,
+                stringResource(R.string.capsule_auto_attach_title),
+                subtitle = stringResource(R.string.capsule_auto_attach_sub),
+                first = true,
+                onClick = { flags.setCapsuleAutoAttachScreen(!capsuleAutoAttach) },
+            ) {
+                MikaSwitch(capsuleAutoAttach, flags::setCapsuleAutoAttachScreen, Modifier.testTag("capsule-auto-attach"))
+            }
+            ListRow(
+                MikaIcons.Camera,
                 stringResource(R.string.assistant_auto_attach_title),
                 subtitle = stringResource(R.string.assistant_auto_attach_sub),
-                first = true,
                 onClick = { flags.setAssistantAutoAttachScreen(!autoAttachScreen) },
             ) {
                 MikaSwitch(autoAttachScreen, flags::setAssistantAutoAttachScreen, Modifier.testTag("assistant-auto-attach"))

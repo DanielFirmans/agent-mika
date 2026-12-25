@@ -560,7 +560,8 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
         append("[System note: For a task with 3 or more steps, maintain a plan using the todowrite tool and mark each item completed as soon as it finishes.]")
     }
     val effectiveGoal = formatOpenCodeSkillPrompt(shownGoal)
-    val promptText = if (!hadSession && !effectiveGoal.startsWith("/")) seedFromTurns(priorTurns, effectiveGoal, storageHint) else effectiveGoal
+    val effectivePrior = compactPriorTurns(priorTurns)
+    val promptText = if (!hadSession && !effectiveGoal.startsWith("/")) seedFromTurns(effectivePrior, effectiveGoal, storageHint) else effectiveGoal
     // Ensure Mika external provider (`mika-<uuid>`) is loaded in the live OpenCode server before prompting.
     if (modelProvider?.startsWith("mika-") == true && !modelId.isNullOrBlank()) {
         val liveProviders = api.providersResult().getOrNull().orEmpty()
@@ -701,6 +702,9 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
             else -> Unit
         }
         h.close()
+    }
+    if (result is TaskState.Succeeded && shownGoal.startsWith("[COMPACT_USER:")) {
+        oc.sessions.remove(conversationId)
     }
     return result
 }

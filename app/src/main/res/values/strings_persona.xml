@@ -54,6 +54,6 @@
     <string name="persona_discard_body">Your changes have not been saved.</string>
     <string name="persona_keep_editing">Keep editing</string>
     <string name="persona_nickname">Nickname</string>
-    <string name="persona_nickname_about">The name Nicole uses for itself. Leave empty for Mika. The app is still called Mika.</string>
+    <string name="persona_nickname_about">The name Nicole uses for itself. Leave empty for Nicole. The app is still called Nicole.</string>
     <string name="persona_nickname_invalid">Up to %1$d characters: letters, digits and spaces only.</string>
 </resources>
