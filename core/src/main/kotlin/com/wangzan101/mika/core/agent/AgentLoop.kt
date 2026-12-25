@@ -521,6 +521,7 @@ class AgentLoop(
         }
         private val track = StepTrack()
         private val eachLoop = EachLoopDetector()
+        private val identicalToolCalls = HashMap<String, Int>()
         private val progress = TaskProgressTracker(::now, ::emit)
         private var firstToolStep: Int? = null
         private val newData = NewDataTracker()
@@ -857,6 +858,23 @@ class AgentLoop(
             if (eachLoop.feed(verb, !isError)) {
                 history += ctx.notice(EACH_LOOP_SOURCE, Feedback.format("loop.repeating_items", "count" to EachLoopDetector.REPEATS))
                 track.markRecovery()
+            }
+            // Repeated identical tool calls (e.g. searching/launching a folder name as an app) waste minutes.
+            val callSig = "${first.name}\u0000${first.argsJson.trim()}"
+            if (exec.changed == true) {
+                identicalToolCalls.clear()
+            } else {
+                val repeats = (identicalToolCalls[callSig] ?: 0) + 1
+                identicalToolCalls[callSig] = repeats
+                if (repeats == 3) {
+                    emit(RunEvent.State(now(), "repeated_tool_loop", "${first.name}x$repeats"))
+                    history += ctx.notice(
+                        "repeated_tool_loop",
+                        "You already called ${first.name} with the same arguments $repeats times without progress. " +
+                            "Stop repeating it. If the user asked about a folder or file on phone storage, inspect /sdcard or /storage/emulated/0 directly with run_command (ls/find/cat) instead of searching apps or retrying; otherwise tell the user what failed.",
+                    )
+                    track.markRecovery()
+                }
             }
             val picture = ran.picture
             val shotId = ran.shotId

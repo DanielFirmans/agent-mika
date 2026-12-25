@@ -246,6 +246,7 @@ internal object MathText {
                 ch == '=' || ch == '+' || ch == '-' -> {
                     flush()
                     out += Node.Op(" ${if (ch == '-') '−' else ch} ")
+                    i++
                 }
                 ch == '{' || ch == '}' -> i++
                 else -> { buf.append(ch); i++ }
@@ -263,6 +264,7 @@ internal object MathText {
         if (s[i] == '\\') {
             var end = i + 1
             while (end < s.length && s[end].isLetter()) end++
+            if (end == i + 1 && end < s.length) end++
             return s.substring(i, end) to end
         }
         return s[i].toString() to (i + 1)

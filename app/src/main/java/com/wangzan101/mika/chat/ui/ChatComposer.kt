@@ -566,8 +566,8 @@ private fun LocalPermissionsChip(
     val popupW = (screenW * 0.80f).coerceIn(256.dp, 360.dp)
     var open by remember { mutableStateOf(false) }
     val chipLabel = when (selected) {
-        OpenCodePermissionMode.RequestReview -> "Review"
-        else -> selected.label
+        OpenCodePermissionMode.RequestReview -> stringResource(R.string.opencode_perm_review_short)
+        else -> stringResource(selected.labelRes())
     }
     Box {
         Row(
@@ -582,7 +582,7 @@ private fun LocalPermissionsChip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Icon(MikaIcons.Lock, contentDescription = "Local Permissions", modifier = Modifier.size(13.dp), tint = c.ink2)
+            Icon(MikaIcons.Lock, contentDescription = stringResource(R.string.opencode_local_permissions), modifier = Modifier.size(13.dp), tint = c.ink2)
             Text(
                 chipLabel,
                 style = MikaType.Caption.copy(fontWeight = FontWeight.Medium),
@@ -612,13 +612,13 @@ private fun LocalPermissionsChip(
                         .testTag("local-permissions-popup"),
                 ) {
                     Text(
-                        "Local Permissions",
+                        stringResource(R.string.opencode_local_permissions),
                         Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         style = MikaType.Caption.copy(fontWeight = FontWeight.Medium, fontSize = 12.sp),
                         color = Color(0xFF9A9AA6),
                         maxLines = 1,
                     )
-                    val resolvedGlobal = OpenCodePermissionMode.resolve(null, globalMode).label
+                    val resolvedGlobal = stringResource(OpenCodePermissionMode.resolve(null, globalMode).labelRes())
                     OpenCodePermissionMode.entries.forEach { mode ->
                         val isSelected = selected == mode
                         val icon = when (mode) {
@@ -628,8 +628,8 @@ private fun LocalPermissionsChip(
                             OpenCodePermissionMode.Turbo -> MikaIcons.Bolt
                         }
                         val sub = when (mode) {
-                            OpenCodePermissionMode.Default -> "Uses Settings ($resolvedGlobal)"
-                            else -> mode.summary
+                            OpenCodePermissionMode.Default -> stringResource(R.string.opencode_uses_settings, resolvedGlobal)
+                            else -> stringResource(mode.summaryRes())
                         }
                         Row(
                             Modifier
@@ -650,7 +650,7 @@ private fun LocalPermissionsChip(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     Text(
-                                        mode.label,
+                                        stringResource(mode.labelRes()),
                                         style = MikaType.BodyStrong.copy(fontSize = 14.sp),
                                         color = Color(0xFFF2F2F7),
                                         maxLines = 1,
@@ -663,7 +663,7 @@ private fun LocalPermissionsChip(
                                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                                         ) {
                                             Text(
-                                                "From settings",
+                                                stringResource(R.string.opencode_from_settings),
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.Medium,
                                                 color = Color(0xFFB4B4C0),

@@ -124,12 +124,13 @@ internal fun DrawerIdentitySwitcher(
                 Text(
                     profile.name,
                     style = MikaType.Hint.copy(fontWeight = FontWeight.Medium),
-                    color = c.accent,
+                    color = c.ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .background(c.accentSoft)
+                        .background(c.fill)
+                        .border(0.75.dp, c.edge, RoundedCornerShape(6.dp))
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                 )
             }
@@ -156,7 +157,7 @@ internal fun DrawerIdentitySwitcher(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .background(if (isSelected) c.accentSoft.copy(alpha = 0.45f) else c.surface)
+                        .background(if (isSelected) c.fill else c.surface)
                         .clickable {
                             store.setActive(profile.id)
                             menuExpanded = false
@@ -168,7 +169,7 @@ internal fun DrawerIdentitySwitcher(
                         Text(
                             text = "$nickname · ${profile.name}",
                             style = MikaType.Body.copy(fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium),
-                            color = if (isSelected) c.accent else c.ink,
+                            color = c.ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -176,10 +177,13 @@ internal fun DrawerIdentitySwitcher(
                         Text(
                             text = styleSummary,
                             style = MikaType.Micro,
-                            color = c.ink3,
+                            color = c.ink2,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                    }
+                    if (isSelected) {
+                        Icon(MikaIcons.Check, null, Modifier.padding(end = 2.dp).size(16.dp), tint = c.ink)
                     }
                     Box {
                         Box(
@@ -261,8 +265,8 @@ internal fun DrawerIdentitySwitcher(
                 contentAlignment = Alignment.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(MikaIcons.Plus, stringResource(R.string.focus_add), Modifier.size(18.dp), tint = c.accent)
-                    Text(stringResource(R.string.focus_add), style = MikaType.Label, color = c.accent)
+                    Icon(MikaIcons.Plus, stringResource(R.string.focus_add), Modifier.size(18.dp), tint = c.ink)
+                    Text(stringResource(R.string.focus_add), style = MikaType.Label, color = c.ink)
                 }
             }
         }

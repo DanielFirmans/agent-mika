@@ -35,12 +35,13 @@ object ChatCopy {
      * 中文:GitHub star、小红书关注、微信群总结;其他语言:GitHub star、X 关注、把 Mika 分享给朋友。
      * 用户自己加的任务不在这里,在输入框加号面板里。
      */
-    val promos get() = listOf(
-        Example(ExampleKind.Web, tr(R.string.chat_example_github_star_title), tr(R.string.chat_example_github_star), tr(R.string.chat_example_github_star_blurb)),
-        Example(ExampleKind.Follow, tr(R.string.chat_example_follow_title), tr(R.string.chat_example_follow), tr(R.string.chat_example_follow_blurb)),
-        if (chineseUi()) Example(ExampleKind.GroupChat, tr(R.string.chat_example_group_summary_title), tr(R.string.chat_example_group_summary), tr(R.string.chat_example_group_summary_blurb))
-        else Example(ExampleKind.Share, tr(R.string.chat_example_share_title), tr(R.string.chat_example_share), tr(R.string.chat_example_share_blurb)),
-    )
+    val promos get() = buildList {
+        add(Example(ExampleKind.Web, tr(R.string.chat_example_github_star_title), tr(R.string.chat_example_github_star), tr(R.string.chat_example_github_star_blurb)))
+        add(Example(ExampleKind.Follow, tr(R.string.chat_example_follow_title), tr(R.string.chat_example_follow), tr(R.string.chat_example_follow_blurb)))
+        if (chineseUi()) {
+            add(Example(ExampleKind.GroupChat, tr(R.string.chat_example_group_summary_title), tr(R.string.chat_example_group_summary), tr(R.string.chat_example_group_summary_blurb)))
+        }
+    }
 
     /**
      * 推荐任务(加号面板里那份)第一次初始化用的内容。只在本机还没有保存过时用一次,
@@ -85,7 +86,7 @@ object ChatCopy {
      * 只取第一行。
      */
     fun plainTitle(text: String): String =
-        ScreenCopy.plain(AttachmentMessage.plain(QuoteMessage.words(AttachedPage.words(PageValues.plain(text))))).lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+        displayUserBubbleText(ScreenCopy.plain(AttachmentMessage.plain(QuoteMessage.words(AttachedPage.words(PageValues.plain(text)))))).lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
 
     /**
      * 分支的标题:源标题(或第一句话)后面加本地化后缀,总长不超过 [max] 字。

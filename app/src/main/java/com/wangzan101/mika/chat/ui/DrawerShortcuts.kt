@@ -177,7 +177,7 @@ private fun shortcutLabel(id: DrawerShortcutId, assistantNickname: String): Stri
     DrawerShortcutId.Teach -> stringResource(R.string.teach_title_named, assistantNickname)
     DrawerShortcutId.Calls -> stringResource(R.string.drawer_calls)
     DrawerShortcutId.QuickCapture -> stringResource(R.string.drawer_quick_capture)
-    DrawerShortcutId.Remind -> "Remind"
+    DrawerShortcutId.Remind -> stringResource(R.string.shortcut_remind)
     DrawerShortcutId.Reminders -> stringResource(R.string.reminders_title)
     DrawerShortcutId.GhostMemory -> stringResource(R.string.ghost_mode_short)
     DrawerShortcutId.GhostPure -> stringResource(R.string.ghost_pure_short)
@@ -185,9 +185,9 @@ private fun shortcutLabel(id: DrawerShortcutId, assistantNickname: String): Stri
     DrawerShortcutId.Memory -> stringResource(R.string.memory_and_skills)
     DrawerShortcutId.Screens -> stringResource(R.string.screens_title)
     DrawerShortcutId.Downloads -> stringResource(R.string.downloads_short)
-    DrawerShortcutId.MiniGame -> "Mini game"
-    DrawerShortcutId.Chess -> "Chess"
-    DrawerShortcutId.Pong -> "Ping-pong"
+    DrawerShortcutId.MiniGame -> stringResource(R.string.shortcut_minigame)
+    DrawerShortcutId.Chess -> stringResource(R.string.shortcut_chess)
+    DrawerShortcutId.Pong -> stringResource(R.string.shortcut_pong)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

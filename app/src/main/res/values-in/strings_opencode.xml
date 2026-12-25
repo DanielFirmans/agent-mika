@@ -23,7 +23,7 @@
     <string name="opencode_storage_off">Nonaktif — aktifkan supaya mesin bisa melihat file HP</string>
     <string name="opencode_storage_state_on">Aktif</string>
     <string name="opencode_storage_state_off">Nonaktif</string>
-    <string name="opencode_note">Mesin berjalan di dalam sandbox komputasi Mika. Dengan All files access aktif, perintah sandbox — termasuk mesin OpenCode — bisa membaca dan menulis storage bersama HP.</string>
+    <string name="opencode_note">Mesin berjalan di dalam sandbox komputasi Nicole. Dengan All files access aktif, perintah sandbox — termasuk mesin OpenCode — bisa membaca dan menulis storage bersama HP.</string>
     <string name="opencode_default_engine">Jadi mesin bawaan</string>
     <string name="opencode_default_engine_note">Tugas baru dijalankan dengan OpenCode, bukan agen Nicole sendiri. Tiap percakapan tetap bisa memilih mesinnya sendiri.</string>
     <string name="opencode_server_failed">Server OpenCode tidak bisa dimulai</string>
@@ -32,4 +32,21 @@
     <string name="opencode_model_note">Model yang dipakai mesin; default server berarti OpenCode yang memilih</string>
     <string name="opencode_model_default">Default server</string>
     <string name="opencode_model_none">Belum ada provider tersambung — sambungkan satu di OpenCode, lalu buka lagi daftar ini</string>
+    <string name="opencode_keep_alive">Biarkan server tetap aktif</string>
+    <string name="opencode_keep_alive_sub">Mulai otomatis saat aplikasi dibuka &amp; hidupkan ulang jika berhenti</string>
+    <string name="opencode_permissions">Izin</string>
+    <string name="opencode_permissions_title">Izin OpenCode</string>
+    <string name="opencode_local_permissions">Izin Lokal</string>
+    <string name="opencode_from_settings">Dari setelan</string>
+    <string name="opencode_uses_settings">Mengikuti Setelan (%1$s)</string>
+    <string name="opencode_perm_review_short">Tinjau</string>
+    <string name="opencode_perm_request_review">Minta Tinjauan</string>
+    <string name="opencode_perm_request_review_sub">Selalu tanya sebelum menjalankan perintah atau mengedit file</string>
+    <string name="opencode_perm_default">Default</string>
+    <string name="opencode_perm_default_sub">Ikuti mode izin dari Pengaturan</string>
+    <string name="opencode_perm_auto">Otomatis</string>
+    <string name="opencode_perm_auto_sub">Izinkan alat baca otomatis, tanya untuk edit/perintah</string>
+    <string name="opencode_perm_turbo">Turbo</string>
+    <string name="opencode_perm_turbo_sub">Setujui semua izin otomatis tanpa berhenti</string>
+    <string name="opencode_port_range">Port (1024–65535)</string>
 </resources>

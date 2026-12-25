@@ -13,6 +13,20 @@ enum class OpenCodePermissionMode(val id: String, val label: String, val summary
     Auto("auto", "Auto", "Allow read-only tools automatically, ask for edits/commands"),
     Turbo("turbo", "Turbo", "Auto-approve all permissions without stopping");
 
+    fun labelRes(): Int = when (this) {
+        RequestReview -> com.wangzan101.mika.R.string.opencode_perm_request_review
+        Default -> com.wangzan101.mika.R.string.opencode_perm_default
+        Auto -> com.wangzan101.mika.R.string.opencode_perm_auto
+        Turbo -> com.wangzan101.mika.R.string.opencode_perm_turbo
+    }
+
+    fun summaryRes(): Int = when (this) {
+        RequestReview -> com.wangzan101.mika.R.string.opencode_perm_request_review_sub
+        Default -> com.wangzan101.mika.R.string.opencode_perm_default_sub
+        Auto -> com.wangzan101.mika.R.string.opencode_perm_auto_sub
+        Turbo -> com.wangzan101.mika.R.string.opencode_perm_turbo_sub
+    }
+
     companion object {
         fun parse(id: String?): OpenCodePermissionMode = when (id?.lowercase()) {
             "ask", "request_review" -> RequestReview

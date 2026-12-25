@@ -23,12 +23,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.R
 import com.wangzan101.mika.ui.MarkdownText
+import com.wangzan101.mika.ui.components.DirectionalIcon
 import com.wangzan101.mika.ui.components.ThinkingGlyph
 import com.wangzan101.mika.ui.components.rememberThinkingFrame
+import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaShapes
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
@@ -42,6 +46,7 @@ import kotlinx.coroutines.launch
 internal fun LazyListScope.deskExchange(
     index: Int, ex: Exchange, conversationId: String?, reduceMotion: Boolean, highlightKey: String?,
     joinedAbove: Boolean, joinedBelow: Boolean, vm: ChatViewModel,
+    openRun: (String) -> Unit = {},
 ) {
     if (ex.goal.isNotEmpty()) item("u$index") {
         JumpHighlight(highlightKey == "u$index", reduceMotion) {
@@ -67,6 +72,47 @@ internal fun LazyListScope.deskExchange(
                     runId = liveRunId,
                     modifier = Modifier.padding(bottom = 6.dp),
                 )
+            }
+        } else {
+            val hydrated = getHydratedRun(taskId) ?: ex.recordedRun?.let { getHydratedRun(it) }
+            val items = remember(hydrated) {
+                dedupActivities(hydrated?.activities.orEmpty().filter(::isCardActivity))
+            }
+            val steps = remember(hydrated) {
+                hydrated?.activities.orEmpty().map { it.step }.distinct().size
+            }
+            val rid = hydrated?.runId ?: ex.recordedRun
+            if (items.isNotEmpty() || steps > 0) {
+                val c = MikaTheme.colors
+                Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+                    if (items.isNotEmpty()) {
+                        CommandGroupCard(
+                            commands = emptyList(),
+                            activities = items,
+                            active = false,
+                            stopped = false,
+                            runId = rid,
+                            modifier = Modifier.padding(bottom = 4.dp),
+                        )
+                    }
+                    if (steps > 0) {
+                        val elapsed = hydrated?.elapsedMs?.let { ChatCopy.clock(it) }
+                        val label = if (elapsed != null) pluralStringResource(R.plurals.chat_worked_summary, steps, elapsed, steps)
+                        else pluralStringResource(R.plurals.chat_steps_only, steps, steps)
+                        Row(
+                            Modifier
+                                .clip(MikaShapes.Pill)
+                                .then(if (rid != null) Modifier.clickable(role = Role.Button) { openRun(rid) } else Modifier)
+                                .padding(vertical = 4.dp)
+                                .testTag("worked-summary"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(label, style = DoneText, color = c.ink3)
+                            if (rid != null) DirectionalIcon(MikaIcons.Chevron, null, Modifier.size(12.dp), tint = c.ink3)
+                        }
+                    }
+                }
             }
         }
     }

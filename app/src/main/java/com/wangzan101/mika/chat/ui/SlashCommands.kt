@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -93,7 +94,7 @@ sealed class SlashFeedCard(
     var afterTurnIndex: Int = Int.MAX_VALUE,
 ) {
     data class DownloadCard(val downloadId: String) : SlashFeedCard()
-    data class MemoryAdded(val memoryId: String?, val scope: MemoryScope, val content: String) : SlashFeedCard()
+    data class MemoryAdded(val memoryId: String?, val scopeLabel: String, val content: String) : SlashFeedCard()
     data class MemoryDeleted(val query: String, val removed: List<String>) : SlashFeedCard()
     data class RemindSaved(val entryId: String, val kind: RemindKind, val content: String, val createdAtMs: Long) : SlashFeedCard()
 }
@@ -126,22 +127,21 @@ data class SlashCommandSpec(
     val argsHint: String,
     val description: String,
     val immediate: Boolean = false,
+    val descRes: Int? = null,
 )
 
-/** Active slash commands (9 total; /opencode, /mika, /status, /help, /new removed as requested). */
+/** Active slash commands (/ls and /sh removed per user request; descriptions localized via descRes while command names stay verbatim). */
 val SLASH_COMMANDS: List<SlashCommandSpec> = listOf(
-    SlashCommandSpec("download", "[name] <link>", "Live download card (supports 'audio')"),
-    SlashCommandSpec("reminded", "<task>", "Save task to Remind + Obsidian instantly"),
-    SlashCommandSpec("keep", "<note>", "Save note to Remind + Obsidian instantly"),
-    SlashCommandSpec("memory", "[work|private|del] <text>", "Save/delete Memory with inline card"),
-    SlashCommandSpec("learn", "<topic/file>", "Study mode picker, mindmap & quiz deck"),
-    SlashCommandSpec("mcp", "<json>", "Add MCP server(s) from JSON config"),
-    SlashCommandSpec("ls", "<path>", "List /sdcard/<path> (Send to chat)"),
-    SlashCommandSpec("sh", "<cmd>", "Run shell command (Send to chat)"),
-    SlashCommandSpec("compact", "", "Summarize conversation to save tokens", immediate = true),
+    SlashCommandSpec("download", "[name] <link>", "Live download card (supports 'audio')", descRes = com.wangzan101.mika.R.string.slash_desc_download),
+    SlashCommandSpec("reminded", "<task>", "Save task to Remind + Obsidian instantly", descRes = com.wangzan101.mika.R.string.slash_desc_reminded),
+    SlashCommandSpec("keep", "<note>", "Save note to Remind + Obsidian instantly", descRes = com.wangzan101.mika.R.string.slash_desc_keep),
+    SlashCommandSpec("memory", "[del] <text>", "Save/delete Memory for active profile", descRes = com.wangzan101.mika.R.string.slash_desc_memory),
+    SlashCommandSpec("learn", "<topic/file>", "Study mode picker, mindmap & quiz deck", descRes = com.wangzan101.mika.R.string.slash_desc_learn),
+    SlashCommandSpec("mcp", "<json>", "Add MCP server(s) from JSON config", descRes = com.wangzan101.mika.R.string.slash_desc_mcp),
+    SlashCommandSpec("compact", "", "Summarize conversation to save tokens", immediate = true, descRes = com.wangzan101.mika.R.string.slash_desc_compact),
 )
 
-private val OPENCODE_SKILL_COMMAND = SlashCommandSpec("skill", "<name>", "Run installed OpenCode skill")
+private val OPENCODE_SKILL_COMMAND = SlashCommandSpec("skill", "<name>", "Run installed OpenCode skill", descRes = com.wangzan101.mika.R.string.slash_desc_skill)
 
 internal fun availableSlashCommands(isOpenCode: Boolean): List<SlashCommandSpec> =
     if (isOpenCode) SLASH_COMMANDS + OPENCODE_SKILL_COMMAND else SLASH_COMMANDS
@@ -346,7 +346,7 @@ internal fun SlashCommandPopup(
                     )
                 }
                 Text(
-                    cmd.description,
+                    cmd.descRes?.let { stringResource(it) } ?: cmd.description,
                     style = MikaType.Hint.copy(fontSize = 11.5.sp),
                     color = c.ink2,
                     maxLines = 1,
@@ -495,29 +495,20 @@ suspend fun handleSlashCommand(
                     SlashOutcome.Handled
                 }
             } else {
-                val firstWord = arg.substringBefore(' ').lowercase()
-                val (scope, content) = when (firstWord) {
-                    "work" -> MemoryScope.Work to arg.substringAfter(' ', "").trim()
-                    "private" -> MemoryScope.Private to arg.substringAfter(' ', "").trim()
-                    "custom" -> MemoryScope.Custom to arg.substringAfter(' ', "").trim()
-                    "global" -> MemoryScope.Global to arg.substringAfter(' ', "").trim()
-                    else -> MemoryScope.Global to arg
+                val activeProfile = app.focusProfiles.active()
+                val profileId = activeProfile?.id ?: "work"
+                val profileLabel = activeProfile?.name ?: "Work"
+                val savedId = withContext(Dispatchers.IO) {
+                    val res = app.memory.store().add(
+                        kind = MemoryKind.fact,
+                        content = arg,
+                        keywords = MemoryScope.withProfile(emptyList(), profileId),
+                        source = MemorySource("manual", atMs = System.currentTimeMillis()),
+                    )
+                    res.getOrNull()?.item?.id
                 }
-                if (content.isEmpty()) {
-                    SlashOutcome.ShowDialog("Memory", "Usage:\n/memory <text> (Global)\n/memory work <text>\n/memory private <text>\n/memory custom <text>\n/memory del <keyword>")
-                } else {
-                    val savedId = withContext(Dispatchers.IO) {
-                        val res = app.memory.store().add(
-                            kind = MemoryKind.fact,
-                            content = content,
-                            keywords = MemoryScope.withScope(emptyList(), scope),
-                            source = MemorySource("manual", atMs = System.currentTimeMillis()),
-                        )
-                        res.getOrNull()?.item?.id
-                    }
-                    SlashChatFeed.add(conversationId, SlashFeedCard.MemoryAdded(savedId, scope, content), afterTurnIndex = afterTurnIndex)
-                    SlashOutcome.Handled
-                }
+                SlashChatFeed.add(conversationId, SlashFeedCard.MemoryAdded(savedId, profileLabel, arg), afterTurnIndex = afterTurnIndex)
+                SlashOutcome.Handled
             }
         }
         "mcp" -> {
@@ -533,19 +524,6 @@ suspend fun handleSlashCommand(
                 val msg = withContext(Dispatchers.IO) { importMcpJson(app, arg) }
                 SlashOutcome.ShowDialog("MCP import", msg)
             }
-        }
-        "ls" -> {
-            val rel = arg.trimStart('/')
-            val target = if (rel.isEmpty()) "/sdcard" else "/sdcard/$rel"
-            if (!ExternalStorage.isGranted(context)) {
-                SlashOutcome.ShowDialog("Storage access required", "Turn on All files access in Settings › OpenCode engine so sandbox can read /sdcard.")
-            } else {
-                runSandboxCmd(app, "ls -la \"$target\" 2>&1 | head -n 80", "ls $target")
-            }
-        }
-        "sh" -> {
-            if (arg.isEmpty()) SlashOutcome.ShowDialog("Shell", "Usage: /sh <command>")
-            else runSandboxCmd(app, arg, "$ $arg")
         }
         "compact" -> SlashOutcome.ForwardPrompt(buildCompactPrompt())
         "skill" -> {
@@ -582,25 +560,6 @@ suspend fun handleSlashCommand(
         else -> SlashOutcome.NotSlash
     }
 }
-
-private suspend fun runSandboxCmd(app: MikaApp, cmd: String, title: String): SlashOutcome =
-    withContext(Dispatchers.IO) {
-        runCatching {
-            val sandbox = AndroidSandbox(app, SandboxState.get(app))
-            val res = sandbox.run(
-                workspace = "slash",
-                argv = listOf("/bin/sh", "-c", cmd),
-                cwd = null,
-                timeoutMs = 30_000L,
-                onProgress = {},
-            )
-            val text = res.output.trim().ifEmpty { "(no output)" }.take(4000)
-            val forChat = "Hasil command `$title` (exit ${res.exitCode}):\n```\n${text.take(2800)}\n```"
-            SlashOutcome.ShowDialog("$title  (exit ${res.exitCode})", text, monospace = true, sendToChatText = forChat)
-        }.getOrElse { e ->
-            SlashOutcome.ShowDialog("Sandbox error", e.message ?: "Command failed")
-        }
-    }
 
 /** Parses OpenCode (`"mcp": {...}`) and standard (`"mcpServers": {...}`) JSON into [McpServerStore]. */
 private fun importMcpJson(app: MikaApp, raw: String): String {
@@ -782,7 +741,7 @@ private fun InlineDownloadCard(card: SlashFeedCard.DownloadCard, conversationId:
                     minWidth = 160.dp,
                 ) {
                     MikaDropdownItem(
-                        label = "Dismiss",
+                        label = stringResource(com.wangzan101.mika.R.string.dl_card_dismiss),
                         icon = MikaIcons.Close,
                         onClick = {
                             showCardMenu = false
@@ -790,7 +749,7 @@ private fun InlineDownloadCard(card: SlashFeedCard.DownloadCard, conversationId:
                         },
                     )
                     MikaDropdownItem(
-                        label = "Delete file",
+                        label = stringResource(com.wangzan101.mika.R.string.dl_card_delete_file),
                         icon = MikaIcons.Trash,
                         tint = c.bad,
                         showDividerBelow = false,
@@ -898,7 +857,12 @@ private fun InlineMemoryAddedCard(card: SlashFeedCard.MemoryAdded, conversationI
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(MikaIcons.Check, null, Modifier.size(16.dp), tint = c.ok)
-            Text("Memory added · ${card.scope.label}", style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.ok, modifier = Modifier.weight(1f))
+            Text(
+                stringResource(com.wangzan101.mika.R.string.slash_memory_added, card.scopeLabel),
+                style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold),
+                color = c.ok,
+                modifier = Modifier.weight(1f),
+            )
         }
         Text(card.content, style = MikaType.Body, color = c.ink)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -906,7 +870,7 @@ private fun InlineMemoryAddedCard(card: SlashFeedCard.MemoryAdded, conversationI
                 Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(10.dp)).background(c.fill)
                     .clickable { host.openMemory() },
                 contentAlignment = Alignment.Center,
-            ) { Text("Open map", style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.ink, maxLines = 1) }
+            ) { Text(stringResource(com.wangzan101.mika.R.string.slash_open_map), style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.ink, maxLines = 1) }
             Box(
                 Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(10.dp)).background(c.badSoft)
                     .clickable {
@@ -914,7 +878,7 @@ private fun InlineMemoryAddedCard(card: SlashFeedCard.MemoryAdded, conversationI
                         SlashChatFeed.remove(conversationId, card.cardId)
                     },
                 contentAlignment = Alignment.Center,
-            ) { Text("Undo", style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.bad, maxLines = 1) }
+            ) { Text(stringResource(com.wangzan101.mika.R.string.slash_undo), style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.bad, maxLines = 1) }
         }
     }
 }
@@ -929,7 +893,8 @@ private fun InlineMemoryDeletedCard(card: SlashFeedCard.MemoryDeleted) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
-            if (card.removed.isEmpty()) "No memory matched \"${card.query}\"" else "Memory deleted (${card.removed.size})",
+            if (card.removed.isEmpty()) stringResource(com.wangzan101.mika.R.string.slash_memory_none, card.query)
+            else stringResource(com.wangzan101.mika.R.string.slash_memory_deleted, card.removed.size),
             style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold),
             color = if (card.removed.isEmpty()) c.warn else c.ink2,
         )
@@ -938,7 +903,7 @@ private fun InlineMemoryDeletedCard(card: SlashFeedCard.MemoryDeleted) {
             Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(10.dp)).background(c.fill)
                 .clickable { host.openMemory() },
             contentAlignment = Alignment.Center,
-        ) { Text("Open map", style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.ink) }
+        ) { Text(stringResource(com.wangzan101.mika.R.string.slash_open_map), style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.ink) }
     }
 }
 
@@ -956,7 +921,7 @@ private fun InlineRemindSavedCard(card: SlashFeedCard.RemindSaved, conversationI
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(if (isTask) MikaIcons.ListChecks else MikaIcons.Book, null, Modifier.size(16.dp), tint = c.accent)
             Text(
-                if (isTask) "Reminded saved" else "Keep saved",
+                stringResource(if (isTask) com.wangzan101.mika.R.string.slash_reminded_saved else com.wangzan101.mika.R.string.slash_keep_saved),
                 style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold),
                 color = c.accent,
                 modifier = Modifier.weight(1f),
@@ -969,7 +934,7 @@ private fun InlineRemindSavedCard(card: SlashFeedCard.RemindSaved, conversationI
                 Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(10.dp)).background(c.fill)
                     .clickable { host.openRemind() },
                 contentAlignment = Alignment.Center,
-            ) { Text("Open Remind", style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.ink, maxLines = 1) }
+            ) { Text(stringResource(com.wangzan101.mika.R.string.slash_open_remind), style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.ink, maxLines = 1) }
             Box(
                 Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(10.dp)).background(c.badSoft)
                     .clickable {
@@ -977,7 +942,7 @@ private fun InlineRemindSavedCard(card: SlashFeedCard.RemindSaved, conversationI
                         SlashChatFeed.remove(conversationId, card.cardId)
                     },
                 contentAlignment = Alignment.Center,
-            ) { Text("Undo", style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.bad, maxLines = 1) }
+            ) { Text(stringResource(com.wangzan101.mika.R.string.slash_undo), style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.bad, maxLines = 1) }
         }
     }
 }
