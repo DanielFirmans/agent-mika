@@ -1,4 +1,4 @@
-<!-- translated-from: README.md @ 26dbdfea88af -->
+<!-- translated-from: README.md @ 38bb3ad541c4 -->
 <div align="center">
 
 <img src="../media/logo.png" alt="Mika" width="88" />
@@ -9,9 +9,9 @@
 
 Mika mengoperasikan aplikasi, menjelajah web, menjalankan kode, membuat gambar dan video, menerima dan melakukan panggilan, serta membaca dan menulis data ponsel Anda. Mika bekerja di layar latar belakang yang tersembunyi, jadi Anda tetap bisa memakai ponsel seperti biasa.
 
-<a href="https://github.com/DanielFirmans/agent-mika/releases/latest"><img src="https://img.shields.io/badge/Unduh%20APK-Android%2010%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="Unduh APK" /></a> <a href="#mulai-dalam-tiga-langkah"><img src="https://img.shields.io/badge/Mulai-↓-555?style=for-the-badge" alt="Mulai" /></a> <a href="../README.en.md"><img src="https://img.shields.io/badge/Dokumentasi-Panduan-555?style=for-the-badge" alt="Dokumentasi" /></a>
+<a href="https://github.com/DanielFirmans/Nicole/releases/latest"><img src="https://img.shields.io/badge/Unduh%20APK-Android%2010%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="Unduh APK" /></a> <a href="#mulai-dalam-tiga-langkah"><img src="https://img.shields.io/badge/Mulai-↓-555?style=for-the-badge" alt="Mulai" /></a> <a href="../README.en.md"><img src="https://img.shields.io/badge/Dokumentasi-Panduan-555?style=for-the-badge" alt="Dokumentasi" /></a>
 
-<a href="https://github.com/DanielFirmans/agent-mika"><img src="https://img.shields.io/github/stars/wangzan101/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/DanielFirmans/agent-mika/releases"><img src="https://img.shields.io/github/downloads/wangzan101/Mika/total?label=unduhan&color=2ea043" alt="unduhan" /></a> <a href="https://github.com/DanielFirmans/agent-mika/releases/latest"><img src="https://img.shields.io/github/v/release/wangzan101/Mika?include_prereleases&label=versi" alt="versi" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-%231%20Kotlin%20daily%20%26%20weekly-555" alt="Trendshift: repositori Kotlin #1 harian dan mingguan" /></a>
+<a href="https://github.com/DanielFirmans/Nicole"><img src="https://img.shields.io/github/stars/wangzan101/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/DanielFirmans/Nicole/releases"><img src="https://img.shields.io/github/downloads/wangzan101/Mika/total?label=unduhan&color=2ea043" alt="unduhan" /></a> <a href="https://github.com/DanielFirmans/Nicole/releases/latest"><img src="https://img.shields.io/github/v/release/wangzan101/Mika?include_prereleases&label=versi" alt="versi" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-%231%20Kotlin%20daily%20%26%20weekly-555" alt="Trendshift: repositori Kotlin #1 harian dan mingguan" /></a>
 
 <sub>Sumber terbuka dan gratis · Tanpa server · Tanpa root</sub>
 
@@ -98,14 +98,14 @@ Anda juga bisa mengucapkan:
 
 ## Mulai dalam tiga langkah
 
-1. **Pasang**: unduh APK dari [Releases](https://github.com/DanielFirmans/agent-mika/releases/latest).
+1. **Pasang**: unduh APK dari [Releases](https://github.com/DanielFirmans/Nicole/releases/latest).
 2. **Hubungkan model**: di Pengaturan › Model, masukkan kunci API, atau cukup masuk dengan akun ChatGPT, xAI, atau OpenRouter ([model dan cara masuk](../models.en.md)). Model ditagih sesuai harga penyedianya; Mika sendiri gratis.
 3. **Untuk mengoperasikan aplikasi di ponsel**: ikuti panduan "Siapkan kontrol ponsel" di Pengaturan dan pasangkan debugging nirkabel di ponsel sekali saja ([panduan penyiapan](../setup-guide.en.md)). Lewati langkah ini jika Anda hanya butuh obrolan, web, dan file.
 
 Lalu coba ucapkan: "Pasang alarm jam 9.40 dan 10.00 besok pagi".
 
 > 💡 Ada komputer di dekat Anda? Kirim kalimat ini ke agen AI di komputer itu dan ia akan menyiapkan semuanya untuk Anda:<br/>
-> `Ikuti https://github.com/DanielFirmans/agent-mika/blob/main/docs/install-with-agent.en.md untuk memasang Mika di ponsel Android yang tersambung lewat USB.`
+> `Ikuti https://github.com/DanielFirmans/Nicole/blob/main/docs/install-with-agent.en.md untuk memasang Mika di ponsel Android yang tersambung lewat USB.`
 
 ## Dan lainnya
 
@@ -144,7 +144,7 @@ Anda juga bisa tidak memakai kunci dan masuk dengan akun ChatGPT (Plus / Pro), x
 
 ## Ponsel apa saja
 
-Obrolan, web, dan file berjalan mulai Android 10; mengoperasikan aplikasi butuh Android 12, dan **disarankan Android 14+**. Tidak yakin ponsel Anda mampu? Jalankan Pengaturan › Lanjutan › Pemulihan & perbaikan › **Pemeriksaan kompatibilitas**: butuh sekitar satu menit, dan Anda bisa [mengirimkan hasilnya kepada kami](https://github.com/DanielFirmans/agent-mika/issues/new?template=device-report.yml) dengan sekali ketuk.
+Obrolan, web, dan file berjalan mulai Android 10; mengoperasikan aplikasi butuh Android 12, dan **disarankan Android 14+**. Tidak yakin ponsel Anda mampu? Jalankan Pengaturan › Lanjutan › Pemulihan & perbaikan › **Pemeriksaan kompatibilitas**: butuh sekitar satu menit, dan Anda bisa [mengirimkan hasilnya kepada kami](https://github.com/DanielFirmans/Nicole/issues/new?template=device-report.yml) dengan sekali ketuk.
 
 <details>
 <summary>Persyaratan rinci</summary>
@@ -177,7 +177,7 @@ Obrolan, web, dan file berjalan mulai Android 10; mengoperasikan aplikasi butuh 
 
 **Apakah aplikasinya tersedia dalam bahasa Indonesia?** Ya. Antarmuka aplikasi tersedia dalam bahasa Indonesia, Inggris, Arab, Persia, Tionghoa Sederhana, Tionghoa Tradisional, Jepang, Korea, Spanyol, Portugis, Rusia, Turki, dan Vietnam, mengikuti bahasa sistem, dan bisa diganti di Pengaturan › Bahasa & tampilan. Pengetahuan bawaan tentang aplikasi dan situs web ditulis dalam bahasa Tionghoa, tetapi itu tidak membatasi Anda: model bisa membacanya dengan baik, dan Anda bisa berbicara dengan Mika dalam bahasa Indonesia.
 
-**Dari mana pembaruan berasal?** Hanya dari [Releases](https://github.com/DanielFirmans/agent-mika/releases) repositori ini; Anda juga bisa memperbarui di aplikasi lewat Tentang Mika › Periksa pembaruan.
+**Dari mana pembaruan berasal?** Hanya dari [Releases](https://github.com/DanielFirmans/Nicole/releases) repositori ini; Anda juga bisa memperbarui di aplikasi lewat Tentang Mika › Periksa pembaruan.
 
 Jawaban lainnya ada di [FAQ](../faq.en.md).
 
@@ -207,7 +207,7 @@ flowchart LR
 - **Dokumentasi**: semua dokumen dan urutan baca yang disarankan ada di [indeks dokumentasi](../README.en.md)
 - **Komunitas**: gabung ke [obrolan grup di X](https://x.com/i/chat/group_join/g2116926829198246025/48B52j5svL); untuk menghubungi pembuatnya lewat WeChat, pindai kode QR di aplikasi pada Tentang Mika › Hubungi pembuat (sebutkan Mika dalam permintaan Anda)
 - **Ikuti pembuatnya**: X [@wangzan101](https://x.com/wangzan101)
-- **Laporkan masalah**: [buka issue](https://github.com/DanielFirmans/agent-mika/issues/new/choose); Tentang Mika › Kirim masukan di aplikasi bisa melampirkan data diagnostik
+- **Laporkan masalah**: [buka issue](https://github.com/DanielFirmans/Nicole/issues/new/choose); Tentang Mika › Kirim masukan di aplikasi bisa melampirkan data diagnostik
 - **Berkontribusi**: cara termudah untuk mulai adalah menambahkan pengetahuan penggunaan untuk sebuah aplikasi atau situs web (teks biasa, tanpa kode); kontribusi kode juga disambut, lihat [panduan kontribusi](../../.github/CONTRIBUTING.md)
 
 <p align="center">⭐ Jika Mika menghemat waktu Anda, beri bintang — itu membantu lebih banyak orang menemukannya.</p>
@@ -225,7 +225,7 @@ flowchart LR
 
 Terima kasih kepada semua orang yang telah membantu membangun Mika:
 
-<a href="https://github.com/DanielFirmans/agent-mika/graphs/contributors">
+<a href="https://github.com/DanielFirmans/Nicole/graphs/contributors">
   <img src="https://contrib.rocks/image?repo=wangzan101/Mika&max=100&columns=12" alt="Kontributor" />
 </a>
 

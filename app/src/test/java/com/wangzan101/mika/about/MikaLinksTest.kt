@@ -28,7 +28,7 @@ class MikaLinksTest {
     @Test
     fun issueUrlOpensBugTemplateEncoded() {
         val url = MikaLinks.issueUrl(device)
-        assertTrue(url.startsWith("https://github.com/DanielFirmans/mika-antigravity/issues/new?template=bug_report.yml&"))
+        assertTrue(url.startsWith("https://github.com/DanielFirmans/Nicole/issues/new?template=bug_report.yml&"))
         val query = url.substringAfter('?')
         assertFalse("no raw spaces or newlines", query.any { it == ' ' || it == '\n' || it == '+' })
         URI(url)

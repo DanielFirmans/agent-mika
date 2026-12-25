@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "https://github.com/wangzan101/Mika/releases/download/voice-models-v1/",
+  "release": "https://github.com/DanielFirmans/Nicole/releases/download/voice-models-v1/",
   "packs": [
     {
       "id": "sensevoice-small-int8",
