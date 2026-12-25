@@ -152,7 +152,7 @@ internal fun LazyListScope.exchange(
 ) {
     // 前台的一轮:用户的话、前台回的话;不走任务那套步骤和状态卡
     if (ex.deskReply != null) {
-        deskExchange(index, ex, conversationId, reduceMotion, highlightKey, joinedAbove, joinedBelow, vm)
+        deskExchange(index, ex, conversationId, reduceMotion, highlightKey, joinedAbove, joinedBelow, vm, openRun)
         return
     }
     val isCompactTurn = ex.goal.startsWith("[COMPACT_USER:")
@@ -455,11 +455,14 @@ internal fun Modifier.answerPlain(): Modifier = padding(horizontal = 2.dp, verti
 internal data class HydratedRun(
     val activities: List<RunEvent.Activity>,
     val elapsedMs: Long?,
+    val runId: String? = null,
 )
 
 private val hydratedRuns = mutableStateMapOf<String, HydratedRun>()
 
 internal fun hasHydratedRun(runId: String): Boolean = hydratedRuns.containsKey(runId)
+
+internal fun getHydratedRun(runId: String): HydratedRun? = hydratedRuns[runId]
 
 internal fun putHydratedRuns(entries: Map<String, HydratedRun>) {
     hydratedRuns.putAll(entries)

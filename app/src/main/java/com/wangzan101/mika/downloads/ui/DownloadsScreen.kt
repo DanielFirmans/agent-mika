@@ -455,12 +455,12 @@ fun DownloadsScreen(onBack: () -> Unit) {
         val dc = MikaTheme.colors
         com.wangzan101.mika.ui.components.MikaDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("Delete download") },
-            text = { Text("Remove \"${target.fileName}\" from history only, or also delete the file from storage?") },
+            title = { Text(stringResource(R.string.downloads_delete_title)) },
+            text = { Text(stringResource(R.string.downloads_delete_body, target.fileName)) },
             actions = {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     DlPillButton(
-                        text = "Delete file too",
+                        text = stringResource(R.string.downloads_delete_file_too),
                         textColor = dc.bad,
                         onClick = {
                             manager.remove(target.id, deleteFile = true)
@@ -471,14 +471,14 @@ fun DownloadsScreen(onBack: () -> Unit) {
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DlPillButton(
-                            text = "Cancel",
+                            text = stringResource(R.string.downloads_cancel),
                             textColor = dc.accent,
                             onClick = { deleteTarget = null },
                             modifier = Modifier.weight(1f),
                             heightDp = 40,
                         )
                         DlPillButton(
-                            text = "History only",
+                            text = stringResource(R.string.downloads_delete_history_only),
                             textColor = dc.bad,
                             onClick = {
                                 manager.remove(target.id, deleteFile = false)

@@ -247,20 +247,20 @@ internal fun RenameChatDialog(initialTitle: String, onSave: (String) -> Unit, on
     var text by remember { mutableStateOf(initialTitle) }
     MikaDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Rename chat") },
+        title = { Text(androidx.compose.ui.res.stringResource(com.wangzan101.mika.R.string.chat_rename_title)) },
         text = {
             MikaTextField(
                 value = text,
                 onValueChange = { text = it },
-                placeholder = { Text("Conversation title") },
+                placeholder = { Text(androidx.compose.ui.res.stringResource(com.wangzan101.mika.R.string.chat_rename_hint)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
         },
         actions = {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MikaButton("Cancel", onClick = onDismiss, modifier = Modifier.weight(1f), kind = ButtonKind.Secondary, size = ButtonSize.Medium)
-                MikaButton("Save", onClick = { if (text.isNotBlank()) onSave(text.trim()); onDismiss() }, modifier = Modifier.weight(1f), size = ButtonSize.Medium)
+                MikaButton(androidx.compose.ui.res.stringResource(com.wangzan101.mika.R.string.cancel), onClick = onDismiss, modifier = Modifier.weight(1f), kind = ButtonKind.Secondary, size = ButtonSize.Medium)
+                MikaButton(androidx.compose.ui.res.stringResource(com.wangzan101.mika.R.string.save), onClick = { if (text.isNotBlank()) onSave(text.trim()); onDismiss() }, modifier = Modifier.weight(1f), size = ButtonSize.Medium)
             }
         },
     )

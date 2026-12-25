@@ -29,6 +29,28 @@ enum class MemoryScope(val id: String, val label: String) {
         fun displayKeywords(keywords: List<String>): List<String> =
             keywords.filterNot { it.startsWith(PREFIX, ignoreCase = true) }
 
+        fun withProfile(keywords: List<String>, profileId: String): List<String> {
+            val cleaned = displayKeywords(keywords)
+            val id = profileId.trim().lowercase()
+            return if (id.isEmpty()) cleaned else listOf("$PREFIX$id") + cleaned
+        }
+
+        /**
+         * Resolves which Focus Profile owns a memory item's keywords.
+         * Matches exact profile id, legacy "work"/"private" id or name, or maps untagged/"global"
+         * legacy records into the first/default profile so nothing is ever lost.
+         */
+        fun resolveProfileId(keywords: List<String>, profiles: List<Pair<String, String>>): String? {
+            if (profiles.isEmpty()) return null
+            val defaultId = profiles.first().first
+            val tag = keywords.firstOrNull { it.startsWith(PREFIX, ignoreCase = true) }
+                ?.substringAfter(':')?.trim()?.lowercase()
+            if (tag.isNullOrEmpty() || tag == "global" || tag == "custom") return defaultId
+            return profiles.firstOrNull { it.first.equals(tag, ignoreCase = true) }?.first
+                ?: profiles.firstOrNull { it.second.equals(tag, ignoreCase = true) }?.first
+                ?: defaultId
+        }
+
         /** Whether a memory belongs in a chat running with [activeScope]. */
         fun visibleIn(itemScope: MemoryScope, activeScope: MemoryScope): Boolean =
             itemScope == Global || activeScope == Global && itemScope == Custom || itemScope == activeScope

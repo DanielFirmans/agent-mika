@@ -93,18 +93,20 @@ class DeskRegistry(
             ).joinToString("\n\n").ifBlank { null }
         },
         scopedMemory = { convId, text ->
-            val activeScope = com.wangzan101.mika.memory.MemoryScope.parse(app.conversations.settings(convId).memoryScope)
+            val profilePairs = app.focusProfiles.profiles.value.map { it.id to it.name }
+            val activeProfile = app.focusProfiles.active()
+            val activeProfileId = activeProfile?.id
             val mem = AppDeskMemory(
                 { app.memory.settings().switches.value.useMemory },
                 { app.memory.store().let { it.reloadIfNeeded(); it.items.value } },
                 filter = { item ->
-                    com.wangzan101.mika.memory.MemoryScope.visibleIn(
-                        com.wangzan101.mika.memory.MemoryScope.ofKeywords(item.keywords),
-                        activeScope,
-                    )
+                    if (activeProfileId == null) true
+                    else com.wangzan101.mika.memory.MemoryScope.resolveProfileId(item.keywords, profilePairs) == activeProfileId
                 },
             ).recall(text)
-            val tone = com.wangzan101.mika.memory.MemoryScope.toneDirective(activeScope)
+            val tone = activeProfile?.let {
+                "Active focus profile: ${it.name}. ${it.stylePreset.directive()}"
+            }
             val remind = app.remind.formatForDesk()
             val storageSnap = fastStorageSnapshot(app, text)
             val vault = if (app.obsidian.canSearchVault()) {
@@ -128,13 +130,14 @@ class DeskRegistry(
                     "procedure" -> com.wangzan101.mika.core.learn.memory.MemoryKind.procedure
                     else -> com.wangzan101.mika.core.learn.memory.MemoryKind.fact
                 }
-                val memScope = com.wangzan101.mika.memory.MemoryScope.parse(
-                    scopeOverride ?: app.conversations.settings(cid).memoryScope,
-                )
+                val profiles = app.focusProfiles.profiles.value
+                val targetProfileId = scopeOverride?.takeIf { it.isNotBlank() }?.let { raw ->
+                    profiles.firstOrNull { it.id.equals(raw, ignoreCase = true) || it.name.equals(raw, ignoreCase = true) }?.id
+                } ?: app.focusProfiles.active()?.id ?: "work"
                 app.memory.store().add(
                     kind = kind,
                     content = clean,
-                    keywords = com.wangzan101.mika.memory.MemoryScope.withScope(emptyList(), memScope),
+                    keywords = com.wangzan101.mika.memory.MemoryScope.withProfile(emptyList(), targetProfileId),
                     source = com.wangzan101.mika.core.learn.memory.MemorySource("manual", atMs = System.currentTimeMillis()),
                 ).map { it.item.id }
             }

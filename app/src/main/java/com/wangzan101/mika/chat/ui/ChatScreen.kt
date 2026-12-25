@@ -431,28 +431,43 @@ fun ChatScreen(
     val slashFeedAll by SlashChatFeed.byConv.collectAsState()
     val convSlashCards = slashFeedAll[ui.conversationId ?: "__draft__"].orEmpty()
     val hasSlashCards = convSlashCards.isNotEmpty()
-    val runIdsKey = remember(ui.exchanges) { ui.exchanges.mapNotNull { it.recordedRun } }
+    val runIdsKey = remember(ui.exchanges) {
+        ui.exchanges.mapNotNull { it.recordedRun } + ui.exchanges.mapNotNull { it.deskTasks.firstOrNull() }
+    }
     val recordStore = remember(context) { com.wangzan101.mika.record.RunStore(context.applicationContext) }
+    val convStoreForHydrate = remember(context) { com.wangzan101.mika.chat.ConversationStore.shared(context) }
     LaunchedEffect(ui.conversationId, runIdsKey) {
-        val missing = ui.exchanges.mapNotNull { ex ->
+        val directMissing = ui.exchanges.mapNotNull { ex ->
             val rid = ex.recordedRun ?: return@mapNotNull null
-            if (!ex.status.isActive() && ex.activities.isEmpty() && !hasHydratedRun(rid)) rid else null
-        }.distinct()
-        if (missing.isEmpty()) return@LaunchedEffect
-        val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            missing.associateWith { rid ->
-                runCatching {
-                    val events = recordStore.events(rid)
-                    val acts = dedupActivities(events.filterIsInstance<com.wangzan101.mika.core.run.record.RunEvent.Activity>())
-                    val startMs = events.firstOrNull()?.atMs
-                    val endMs = events.filterIsInstance<com.wangzan101.mika.core.run.record.RunEvent.TaskEnded>().lastOrNull()?.atMs
-                        ?: events.lastOrNull()?.atMs
-                    val elapsed = if (startMs != null && endMs != null && endMs > startMs) endMs - startMs else null
-                    HydratedRun(acts, elapsed)
-                }.getOrNull() ?: HydratedRun(emptyList(), null)
-            }
+            if (!ex.status.isActive() && ex.activities.isEmpty() && !hasHydratedRun(rid)) rid to rid else null
         }
-        putHydratedRuns(loaded)
+        val deskMissing = ui.exchanges.mapNotNull { ex ->
+            val tid = ex.deskTasks.firstOrNull() ?: return@mapNotNull null
+            if (hasHydratedRun(tid)) return@mapNotNull null
+            tid to (ex.recordedRun ?: "")
+        }
+        if (directMissing.isEmpty() && deskMissing.isEmpty()) return@LaunchedEffect
+        val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val out = LinkedHashMap<String, HydratedRun>()
+            fun loadRun(rid: String): HydratedRun = runCatching {
+                val events = recordStore.events(rid)
+                val acts = dedupActivities(events.filterIsInstance<com.wangzan101.mika.core.run.record.RunEvent.Activity>())
+                val startMs = events.firstOrNull()?.atMs
+                val endMs = events.filterIsInstance<com.wangzan101.mika.core.run.record.RunEvent.TaskEnded>().lastOrNull()?.atMs
+                    ?: events.lastOrNull()?.atMs
+                val elapsed = if (startMs != null && endMs != null && endMs > startMs) endMs - startMs else null
+                HydratedRun(acts, elapsed, rid)
+            }.getOrNull() ?: HydratedRun(emptyList(), null, rid)
+            directMissing.distinctBy { it.first }.forEach { (key, rid) -> out[key] = loadRun(rid) }
+            deskMissing.distinctBy { it.first }.forEach { (tid, fallbackRid) ->
+                val resolved = fallbackRid.ifBlank {
+                    runCatching { convStoreForHydrate.turns(tid).lastOrNull { it.runId != null }?.runId }.getOrNull().orEmpty()
+                }
+                if (resolved.isNotBlank()) out[tid] = loadRun(resolved)
+            }
+            out
+        }
+        if (loaded.isNotEmpty()) putHydratedRuns(loaded)
     }
     val emptyConversation = ui.exchanges.isEmpty() && ui.blocked == null && calls.isEmpty() && !hasSlashCards
     val baseSlashHost = LocalSlashHost.current
@@ -555,9 +570,6 @@ fun ChatScreen(
             } ?: convStore.pendingSettings(null)?.openCodePermission
             com.wangzan101.mika.opencode.OpenCodePermissionMode.parse(raw)
         }
-        val memScope = remember(ui.conversationId, convTick) {
-            com.wangzan101.mika.memory.MemoryScope.parse(ui.conversationId?.let { convStore.settings(it).memoryScope })
-        }
         val memDisabled = remember(ui.conversationId, convTick) {
             ui.conversationId?.let { convStore.settings(it).memoryDisabled } == true
         }
@@ -567,10 +579,11 @@ fun ChatScreen(
         val chapters = remember(ui.conversationId, markVer) {
             MessageMarksStore.chapters(context, ui.conversationId)
         }
-        val chatTitle = remember(ui.conversationId, convTick, ui.exchanges.size) {
-            ui.conversationId?.let { convStore.title(it)?.takeIf { t -> t.isNotBlank() } }
+        val defaultConvTitle = stringResource(R.string.chat_menu_conversation_default)
+        val chatTitle = remember(ui.conversationId, convTick, ui.exchanges.size, defaultConvTitle) {
+            ui.conversationId?.let { convStore.title(it)?.takeIf { t -> t.isNotBlank() }?.let(::displayUserBubbleText) }
                 ?: ChatCopy.title(ui.exchanges).takeIf { it.isNotBlank() }
-                ?: "Conversation"
+                ?: defaultConvTitle
         }
         var replySections by remember { mutableStateOf(flags.replySections()) }
         var showRename by remember { mutableStateOf(false) }
@@ -682,7 +695,7 @@ fun ChatScreen(
                                 onRecords = { showRecords = true },
                                 onCallSettings = openCallSettings,
                                 onExport = { showExport = true }.takeIf { ui.conversationId != null && ui.exchanges.isNotEmpty() },
-                                engineLabel = if (isOpenCode) "Engine: OpenCode" else "Engine: $assistantNickname",
+                                engineLabel = stringResource(R.string.chat_menu_engine, if (isOpenCode) "OpenCode" else assistantNickname),
                                 onToggleEngine = {
                                     val next = if (isOpenCode) com.wangzan101.mika.settings.ExecutionEngine.Mika else com.wangzan101.mika.settings.ExecutionEngine.OpenCode
                                     val cid = ui.conversationId
@@ -692,22 +705,12 @@ fun ChatScreen(
                                     } else {
                                         flags.setExecutionEngine(next)
                                     }
+                                    val engName = if (next == com.wangzan101.mika.settings.ExecutionEngine.OpenCode) "OpenCode" else assistantNickname
                                     Toast.makeText(
                                         context,
-                                        if (next == com.wangzan101.mika.settings.ExecutionEngine.OpenCode) "Switched to OpenCode engine" else "Switched to $assistantNickname engine",
+                                        context.getString(R.string.chat_menu_switched_engine, engName),
                                         Toast.LENGTH_SHORT,
                                     ).show()
-                                },
-                                scopeLabel = "Context: ${memScope.label}",
-                                onCycleScope = {
-                                    val order = com.wangzan101.mika.memory.MemoryScope.entries
-                                    val next = order[(order.indexOf(memScope) + 1) % order.size]
-                                    val cid = ui.conversationId
-                                    if (cid != null) {
-                                        val cur = convStore.settings(cid)
-                                        convStore.setSettings(cid, cur.copy(memoryScope = next.id))
-                                    }
-                                    Toast.makeText(context, "Context mode: ${next.label}", Toast.LENGTH_SHORT).show()
                                 },
                                 memoryEnabled = !memDisabled,
                                 onToggleMemory = {

@@ -432,15 +432,11 @@ internal fun MessageActionBar(
                             } else {
                                 val cleanText = plainText.replace(Regex("\\s+"), " ").trim()
                                     .take(com.wangzan101.mika.core.learn.memory.MemoryStore.MAX_CONTENT)
-                                val scopeTag = cid?.let {
-                                    com.wangzan101.mika.memory.MemoryScope.parse(
-                                        com.wangzan101.mika.chat.ConversationStore.shared(context).settings(it).memoryScope,
-                                    )
-                                } ?: com.wangzan101.mika.memory.MemoryScope.Global
+                                val activeProfileId = app?.focusProfiles?.active()?.id ?: "work"
                                 val res = app?.memory?.store()?.add(
                                     kind = com.wangzan101.mika.core.learn.memory.MemoryKind.fact,
                                     content = cleanText,
-                                    keywords = com.wangzan101.mika.memory.MemoryScope.withScope(emptyList(), scopeTag),
+                                    keywords = com.wangzan101.mika.memory.MemoryScope.withProfile(emptyList(), activeProfileId),
                                     source = com.wangzan101.mika.core.learn.memory.MemorySource("manual", atMs = System.currentTimeMillis()),
                                 )
                                 val savedId = res?.getOrNull()?.item?.id

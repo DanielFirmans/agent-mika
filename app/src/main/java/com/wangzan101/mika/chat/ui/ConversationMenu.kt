@@ -226,7 +226,7 @@ internal fun LongPressMenu(
             val top = max(0f, insets.getTop(this@Layout) - origin.y)
             val bottom = min(h.toFloat(), view.rootView.height - insets.getBottom(this@Layout) - origin.y)
             if (!showPanel) {
-                val cx = ((w - lifted.width) / 2f).roundToInt()
+                val cx = (bounds.left - origin.x).roundToInt().coerceIn(0, max(0, w - lifted.width))
                 val cy = ((top + bottom - lifted.height) / 2f).roundToInt().coerceAtLeast(top.roundToInt())
                 lifted.placeWithLayer(cx, cy) {
                     scaleX = 1f + LiftScale * progress()

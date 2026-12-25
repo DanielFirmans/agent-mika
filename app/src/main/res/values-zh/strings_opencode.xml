@@ -32,4 +32,21 @@
     <string name="opencode_model_note">引擎使用的模型；选「服务器默认」则由 OpenCode 自己挑</string>
     <string name="opencode_model_default">服务器默认</string>
     <string name="opencode_model_none">还没有连接的服务商——请先在 OpenCode 里连接，再打开这个列表</string>
+    <string name="opencode_keep_alive">保持服务器运行</string>
+    <string name="opencode_keep_alive_sub">启动时自动开启，停止后自动重启</string>
+    <string name="opencode_permissions">权限</string>
+    <string name="opencode_permissions_title">OpenCode 权限</string>
+    <string name="opencode_local_permissions">本地权限</string>
+    <string name="opencode_from_settings">跟随设置</string>
+    <string name="opencode_uses_settings">使用设置（%1$s）</string>
+    <string name="opencode_perm_review_short">审核</string>
+    <string name="opencode_perm_request_review">请求审核</string>
+    <string name="opencode_perm_request_review_sub">运行命令或编辑文件前始终询问</string>
+    <string name="opencode_perm_default">默认</string>
+    <string name="opencode_perm_default_sub">跟随设置中的权限模式</string>
+    <string name="opencode_perm_auto">自动</string>
+    <string name="opencode_perm_auto_sub">自动允许只读工具，编辑/命令需询问</string>
+    <string name="opencode_perm_turbo">极速</string>
+    <string name="opencode_perm_turbo_sub">自动批准所有权限，不中断</string>
+    <string name="opencode_port_range">端口（1024–65535）</string>
 </resources>

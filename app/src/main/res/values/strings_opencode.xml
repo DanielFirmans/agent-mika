@@ -32,4 +32,21 @@
     <string name="opencode_model_note">The model the engine uses; the server default lets OpenCode pick</string>
     <string name="opencode_model_default">Server default</string>
     <string name="opencode_model_none">No providers connected yet — connect one in OpenCode, then reopen this list</string>
+    <string name="opencode_keep_alive">Keep server alive</string>
+    <string name="opencode_keep_alive_sub">Auto-start on launch and restart automatically if stopped</string>
+    <string name="opencode_permissions">Permissions</string>
+    <string name="opencode_permissions_title">OpenCode Permissions</string>
+    <string name="opencode_local_permissions">Local Permissions</string>
+    <string name="opencode_from_settings">From settings</string>
+    <string name="opencode_uses_settings">Uses Settings (%1$s)</string>
+    <string name="opencode_perm_review_short">Review</string>
+    <string name="opencode_perm_request_review">Request Review</string>
+    <string name="opencode_perm_request_review_sub">Always ask before running commands or editing files</string>
+    <string name="opencode_perm_default">Default</string>
+    <string name="opencode_perm_default_sub">Follow the permission mode from Settings</string>
+    <string name="opencode_perm_auto">Auto</string>
+    <string name="opencode_perm_auto_sub">Allow read-only tools automatically, ask for edits/commands</string>
+    <string name="opencode_perm_turbo">Turbo</string>
+    <string name="opencode_perm_turbo_sub">Auto-approve all permissions without stopping</string>
+    <string name="opencode_port_range">Port (1024–65535)</string>
 </resources>

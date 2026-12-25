@@ -11,6 +11,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -48,6 +50,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -179,24 +182,37 @@ fun MemoryScreen(
     var showMap by rememberSaveable { mutableStateOf(importRequest == null) }
     BackHandler { if (!showMap) showMap = true else onBack() }
     var pickedNode by remember { mutableStateOf<MemNode?>(null) }
+    val ctx = LocalContext.current
+    val focusStore = remember(ctx) { (ctx.applicationContext as? com.wangzan101.mika.MikaApp)?.focusProfiles }
+    val focusProfiles by (focusStore?.profiles ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList()) }).collectAsState()
+    val activeFocusId by (focusStore?.activeId ?: remember { kotlinx.coroutines.flow.MutableStateFlow("") }).collectAsState()
+    val profilePairs = remember(focusProfiles) {
+        if (focusProfiles.isNotEmpty()) focusProfiles.map { it.id to it.name }
+        else listOf("work" to "Work", "private" to "Private")
+    }
     var scopeFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedProfileId = remember(scopeFilter, activeFocusId, profilePairs) {
+        scopeFilter?.takeIf { id -> profilePairs.any { it.first == id } }
+            ?: profilePairs.firstOrNull { it.first == activeFocusId }?.first
+            ?: profilePairs.first().first
+    }
     var mapEditing by remember { mutableStateOf<Row?>(null) }
     var searching by rememberSaveable { mutableStateOf(false) }
     val searchable = ui.segment != Segment.Skills
 
     if (showMap) {
         val c = MikaTheme.colors
-        val activeFilter = scopeFilter?.let(MemoryScope::parse)
-        val scopedRows = remember(ui.rows, activeFilter) {
-            if (activeFilter == null) ui.rows else ui.rows.filter { MemoryScope.ofKeywords(it.keywords) == activeFilter }
+        val scopedRows = remember(ui.rows, selectedProfileId, profilePairs) {
+            ui.rows.filter { MemoryScope.resolveProfileId(it.keywords, profilePairs) == selectedProfileId }
         }
-        val shelves = remember(scopedRows, ui.skills, tasks, activeFilter) {
+        val shelves = remember(scopedRows, ui.skills, tasks, selectedProfileId, profilePairs) {
+            val isDefaultTab = selectedProfileId == profilePairs.firstOrNull()?.first
             listOf(
                 "About you" to scopedRows.filter { it.kind == MemoryKind.fact }.map { it.content },
                 "Preferences" to scopedRows.filter { it.kind == MemoryKind.preference }.map { it.content },
                 "Procedures" to scopedRows.filter { it.kind == MemoryKind.procedure }.map { it.content },
-                "Skills" to if (activeFilter == null) ui.skills.installed.map { it.name } else emptyList(),
-                "Tasks" to if (activeFilter == null) tasks.map { it.conclusion.ifBlank { it.goal } } else emptyList(),
+                "Skills" to if (isDefaultTab) ui.skills.installed.map { it.name } else emptyList(),
+                "Tasks" to if (isDefaultTab) tasks.map { it.conclusion.ifBlank { it.goal } } else emptyList(),
             ).filter { it.second.isNotEmpty() }
         }
         val totalFacts = shelves.sumOf { it.second.size }
@@ -237,7 +253,7 @@ fun MemoryScreen(
                     color = c.ink,
                     modifier = Modifier.padding(top = 12.dp),
                 )
-                // Symmetrical scope filter strip: All | Global | Work | Private | Custom
+                // Dynamic Focus Profile tabs (Work | Private | ...), horizontally scrollable; no Global/All.
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -245,26 +261,27 @@ fun MemoryScreen(
                         .clip(RoundedCornerShape(12.dp))
                         .background(c.surface.copy(alpha = 0.92f))
                         .border(1.dp, c.hair, RoundedCornerShape(12.dp))
+                        .horizontalScroll(rememberScrollState())
                         .padding(3.dp),
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    val tabs = listOf<Pair<String?, String>>(null to "All") + MemoryScope.entries.map { it.id to it.label }
-                    tabs.forEach { (id, label) ->
-                        val active = scopeFilter == id
+                    profilePairs.forEach { (id, label) ->
+                        val active = selectedProfileId == id
                         Box(
                             Modifier
-                                .weight(1f)
                                 .height(30.dp)
                                 .clip(RoundedCornerShape(9.dp))
-                                .background(if (active) c.accentSoft else Color.Transparent)
-                                .clickable { scopeFilter = id; pickedNode = null },
+                                .background(if (active) c.fill else Color.Transparent)
+                                .then(if (active) Modifier.border(0.75.dp, c.edge, RoundedCornerShape(9.dp)) else Modifier)
+                                .clickable { scopeFilter = id; pickedNode = null }
+                                .padding(horizontal = 14.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 label,
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (active) c.accent else c.ink3,
+                                color = if (active) c.ink else c.ink3,
                                 maxLines = 1,
                             )
                         }
@@ -290,7 +307,8 @@ fun MemoryScreen(
                             val meta = buildString {
                                 if (n.kind == 2 && n.shelfName.isNotEmpty()) append(n.shelfName)
                                 matchedRow?.let {
-                                    val sc = MemoryScope.ofKeywords(it.keywords).label
+                                    val pid = MemoryScope.resolveProfileId(it.keywords, profilePairs)
+                                    val sc = profilePairs.firstOrNull { p -> p.first == pid }?.second ?: return@let
                                     if (isNotEmpty()) append(" · ")
                                     append(sc)
                                 }
@@ -529,7 +547,14 @@ private fun SwitchRow(title: String, subtitle: String, on: Boolean, first: Boole
 
 @Composable
 private fun MemoryRow(r: Row, first: Boolean, onClick: (() -> Unit)?) {
-    val scopeBadge = MemoryScope.ofKeywords(r.keywords).label
+    val ctx = LocalContext.current
+    val focusStore = remember(ctx) { (ctx.applicationContext as? com.wangzan101.mika.MikaApp)?.focusProfiles }
+    val profiles by (focusStore?.profiles ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList()) }).collectAsState()
+    val pairs = remember(profiles) {
+        if (profiles.isNotEmpty()) profiles.map { it.id to it.name } else listOf("work" to "Work", "private" to "Private")
+    }
+    val pid = MemoryScope.resolveProfileId(r.keywords, pairs)
+    val scopeBadge = pairs.firstOrNull { it.first == pid }?.second ?: pairs.first().second
     val subtitle = listOfNotNull(
         (if (r.pinned) stringResource(R.string.memory_pinned_prefix) else "") + "$scopeBadge · ${r.source}",
         r.replaces?.let { stringResource(R.string.memory_was, it) },
@@ -554,7 +579,18 @@ private fun EditDialog(
     withKind: Boolean = false, onSave: (String, List<String>, MemoryKind) -> String?,
 ) {
     var kind by remember { mutableIntStateOf(0) }
-    var scope by remember(keywords) { mutableStateOf(MemoryScope.ofKeywords(keywords)) }
+    val ctx = LocalContext.current
+    val focusStore = remember(ctx) { (ctx.applicationContext as? com.wangzan101.mika.MikaApp)?.focusProfiles }
+    val profiles by (focusStore?.profiles ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList()) }).collectAsState()
+    val pairs = remember(profiles) {
+        if (profiles.isNotEmpty()) profiles.map { it.id to it.name } else listOf("work" to "Work", "private" to "Private")
+    }
+    var selectedProfileId by remember(keywords, pairs) {
+        mutableStateOf(
+            if (keywords.isNotEmpty()) MemoryScope.resolveProfileId(keywords, pairs) ?: pairs.first().first
+            else focusStore?.active()?.id ?: pairs.first().first,
+        )
+    }
     var text by remember { mutableStateOf(content) }
     var words by remember(keywords) { mutableStateOf(MemoryScope.displayKeywords(keywords).joinToString(" ")) }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -567,7 +603,7 @@ private fun EditDialog(
         text = {
             KeyboardDismissArea { Column {
                 if (withKind) SegmentedControl(KIND_NAMES, kind, { kind = it }, Modifier.padding(bottom = 8.dp), tags = listOf("memory-kind-fact", "memory-kind-preference", "memory-kind-procedure"))
-                // Symmetrical Memory Scope picker: Global | Work | Private | Custom
+                // Dynamic Focus Profile picker (scrollable; no Global)
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -575,26 +611,27 @@ private fun EditDialog(
                         .clip(RoundedCornerShape(10.dp))
                         .background(c.fill)
                         .border(1.dp, c.hair, RoundedCornerShape(10.dp))
+                        .horizontalScroll(rememberScrollState())
                         .padding(3.dp),
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    MemoryScope.entries.forEach { sc ->
-                        val active = scope == sc
+                    pairs.forEach { (id, label) ->
+                        val active = selectedProfileId == id
                         Box(
                             Modifier
-                                .weight(1f)
                                 .height(30.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(if (active) c.surface else Color.Transparent)
-                                .then(if (active) Modifier.border(1.dp, c.hair, RoundedCornerShape(8.dp)) else Modifier)
-                                .clickable { scope = sc },
+                                .then(if (active) Modifier.border(1.dp, c.edge, RoundedCornerShape(8.dp)) else Modifier)
+                                .clickable { selectedProfileId = id }
+                                .padding(horizontal = 12.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                sc.label,
-                                fontSize = 11.sp,
+                                label,
+                                fontSize = 11.5.sp,
                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (active) c.accent else c.ink3,
+                                color = if (active) c.ink else c.ink3,
                                 maxLines = 1,
                             )
                         }
@@ -615,7 +652,7 @@ private fun EditDialog(
         confirmButton = {
             TextButton({
                 val cleanWords = words.split(Regex("\\s+")).filter { it.isNotBlank() }
-                val reason = onSave(text, MemoryScope.withScope(cleanWords, scope), KIND_GROUPS[kind].first)
+                val reason = onSave(text, MemoryScope.withProfile(cleanWords, selectedProfileId), KIND_GROUPS[kind].first)
                 problem = reason
                 // 存进去了才关框;存不进去框留着,原因写在框里,打的字和检索词都不动
                 if (reason == null) onDismiss()

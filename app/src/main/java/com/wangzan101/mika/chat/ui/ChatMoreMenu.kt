@@ -97,7 +97,6 @@ internal fun ChatMoreMenu(
     val c = MikaTheme.colors
     var open by remember { mutableStateOf(false) }
     var moreExpanded by remember { mutableStateOf(false) }
-    var ghostExpanded by remember { mutableStateOf(false) }
     val label = stringResource(R.string.more)
     val panelBg = if (c.isDark) Color(0xFF141518) else c.surface
     val panelEdge = if (c.isDark) Color.White.copy(alpha = 0.12f) else c.hair
@@ -107,7 +106,7 @@ internal fun ChatMoreMenu(
                 Modifier.size(width = 42.dp, height = 48.dp)
                     .clip(CircleShape)
                     .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = label) {
-                        moreExpanded = false; ghostExpanded = false; open = true
+                        moreExpanded = false; open = true
                     }
                     .testTag("chat-more"),
                 contentAlignment = Alignment.Center,
@@ -117,7 +116,7 @@ internal fun ChatMoreMenu(
         } else GlassSurface(modifier = Modifier.size(MikaSize.IconButton), backdrop = backdrop, shape = CircleShape) {
             Box(
                 Modifier.fillMaxSize().clip(CircleShape).clickable(onClickLabel = label) {
-                    moreExpanded = false; ghostExpanded = false; open = true
+                    moreExpanded = false; open = true
                 }.testTag("chat-more"),
                 contentAlignment = Alignment.Center,
             ) {
@@ -140,29 +139,26 @@ internal fun ChatMoreMenu(
                     Modifier.fillMaxWidth().padding(bottom = 6.dp),
                     horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
                 ) {
-                    QuickTile(MikaIcons.Plus, "New chat", Modifier.weight(1f)) { open = false; onNew() }
-                    QuickTile(MikaIcons.Edit, "Rename", Modifier.weight(1f)) { open = false; onRename() }
-                    QuickTile(MikaIcons.Pin, if (pinned) "Unpin" else "Pin", Modifier.weight(1f), active = pinned) { open = false; onTogglePin() }
+                    QuickTile(MikaIcons.Plus, stringResource(R.string.chat_menu_new_chat), Modifier.weight(1f)) { open = false; onNew() }
+                    QuickTile(MikaIcons.Edit, stringResource(R.string.drawer_rename), Modifier.weight(1f)) { open = false; onRename() }
+                    QuickTile(MikaIcons.Pin, stringResource(if (pinned) R.string.unpin else R.string.pin), Modifier.weight(1f), active = pinned) { open = false; onTogglePin() }
                 }
 
                 // Primary cl0udly items (no dividers between rows; Git & Changes removed per user request)
                 if (chapterCount > 0) {
-                    Cl0udlyMenuRow("Chapters ($chapterCount)", MikaIcons.Pin) { open = false; onChapters() }
+                    Cl0udlyMenuRow(stringResource(R.string.chat_menu_chapters, chapterCount), MikaIcons.Pin) { open = false; onChapters() }
                 }
                 Cl0udlyMenuRow(
-                    if (replySections) "No sections" else "Section cards",
+                    stringResource(if (replySections) R.string.chat_menu_no_sections else R.string.chat_menu_section_cards),
                     MikaIcons.Sections,
                 ) { open = false; onToggleReplySections() }
-                Cl0udlyMenuRow("Files", MikaIcons.FileDoc) { open = false; onFiles() }
-                Cl0udlyMenuRow("Save to memory", MikaIcons.Spark) { open = false; onSaveMemory() }
+                Cl0udlyMenuRow(stringResource(R.string.chat_menu_files), MikaIcons.FileDoc) { open = false; onFiles() }
+                Cl0udlyMenuRow(stringResource(R.string.chat_menu_save_memory), MikaIcons.Spark) { open = false; onSaveMemory() }
                 if (engineLabel != null && onToggleEngine != null) {
                     Cl0udlyMenuRow(engineLabel, MikaIcons.Terminal) { open = false; onToggleEngine() }
                 }
-                if (scopeLabel != null && onCycleScope != null) {
-                    Cl0udlyMenuRow(scopeLabel, MikaIcons.Book) { open = false; onCycleScope() }
-                }
                 if (onCall != null) {
-                    Cl0udlyMenuRow("Call", MikaIcons.Handset) { open = false; onCall() }
+                    Cl0udlyMenuRow(stringResource(R.string.chat_menu_call), MikaIcons.Handset) { open = false; onCall() }
                 }
 
                 // Collapsible More ⌄ group
@@ -176,7 +172,7 @@ internal fun ChatMoreMenu(
                     horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp),
                 ) {
                     Icon(MikaIcons.MoreVertical, null, Modifier.size(18.dp), tint = c.ink3)
-                    Text("More", fontSize = 15.sp, color = c.ink2, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.more), fontSize = 15.sp, color = c.ink2, modifier = Modifier.weight(1f))
                     Icon(
                         MikaIcons.ChevronDown,
                         null,
@@ -188,43 +184,29 @@ internal fun ChatMoreMenu(
                 if (moreExpanded) {
                     Column(Modifier.padding(start = 6.dp)) {
                         Cl0udlyMenuRow(
-                            if (memoryEnabled) "Turn off memory here" else "Turn on memory here",
+                            stringResource(if (memoryEnabled) R.string.chat_menu_memory_off else R.string.chat_menu_memory_on),
                             MikaIcons.Snowflake,
                         ) { open = false; onToggleMemory() }
-                        Cl0udlyMenuRow(
-                            if (ghostMode == GhostMode.Off) "Private / Ghost" else "Ghost: ${ghostMode.name}",
-                            MikaIcons.EyeOff,
-                            tint = if (ghostMode != GhostMode.Off) c.accent else null,
-                        ) { ghostExpanded = !ghostExpanded }
-                        if (ghostExpanded) {
-                            Column(Modifier.padding(start = 16.dp)) {
-                                Cl0udlyMenuRow("With memory (read-only)", MikaIcons.Eye) { open = false; onSelectGhost(GhostMode.WithMemory) }
-                                Cl0udlyMenuRow("Pure (no memory)", MikaIcons.EyeOff) { open = false; onSelectGhost(GhostMode.Pure) }
-                                if (ghostMode != GhostMode.Off) {
-                                    Cl0udlyMenuRow("Exit ghost mode", MikaIcons.Close, tint = c.bad) { open = false; onExitGhost() }
-                                }
-                            }
-                        }
                         Cl0udlyMenuRow(stringResource(R.string.voicecall_records), MikaIcons.Clock) { open = false; onRecords() }
                         Cl0udlyMenuRow(stringResource(R.string.voicecall_settings), MikaIcons.Handset) { open = false; onCallSettings() }
                         onExport?.let { export ->
                             Cl0udlyMenuRow(stringResource(R.string.export_conversation), MikaIcons.Share) { open = false; export() }
                         }
-                        Cl0udlyMenuRow("Timeline", MikaIcons.Clock) { open = false; onTimeline() }
+                        Cl0udlyMenuRow(stringResource(R.string.chat_menu_timeline), MikaIcons.Clock) { open = false; onTimeline() }
                         onFork?.let { fork ->
-                            Cl0udlyMenuRow("Fork", MikaIcons.Branch) { open = false; fork() }
+                            Cl0udlyMenuRow(stringResource(R.string.chat_menu_fork), MikaIcons.Branch) { open = false; fork() }
                         }
-                        Cl0udlyMenuRow("Compact context", MikaIcons.Scroll) { open = false; onCompact() }
-                        Cl0udlyMenuRow("Restart server", MikaIcons.Refresh) { open = false; onRestartServer() }
+                        Cl0udlyMenuRow(stringResource(R.string.chat_menu_compact), MikaIcons.Scroll) { open = false; onCompact() }
+                        Cl0udlyMenuRow(stringResource(R.string.chat_menu_restart_server), MikaIcons.Refresh) { open = false; onRestartServer() }
                         onArchive?.let { arch ->
-                            Cl0udlyMenuRow("Archive", MikaIcons.Archive) { open = false; arch() }
+                            Cl0udlyMenuRow(stringResource(R.string.drawer_archive), MikaIcons.Archive) { open = false; arch() }
                         }
                     }
                 }
 
                 if (onDelete != null) {
                     Box(Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 8.dp).height(0.8.dp).background(panelEdge))
-                    Cl0udlyMenuRow("Delete", MikaIcons.Trash, tint = c.bad) { open = false; onDelete() }
+                    Cl0udlyMenuRow(stringResource(R.string.confirm_delete), MikaIcons.Trash, tint = c.bad) { open = false; onDelete() }
                 }
             }
         }

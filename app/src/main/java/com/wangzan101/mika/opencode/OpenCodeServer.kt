@@ -111,7 +111,16 @@ class OpenCodeServer(private val app: MikaApp, private val runtime: OpenCodeRunt
                 // 工作区根目录先建出来:挂载的宿主侧目录得存在
                 dirs.work.mkdirs()
                 runCatching { com.wangzan101.mika.settings.GitHubSandbox.sync(dirs, app.github.account) }
-                val port = settings.port
+                var port = settings.port
+                // Detect port collision (e.g. legacy com.wangzan101.mika still holding 4517) before launching.
+                if (isLocalPortBusy(port) && api.healthVersion() == null) {
+                    val free = findFreeLocalPort()
+                    if (free != null) {
+                        MikaLog.w(TAG, "OpenCode port $port busy; switching to free port $free")
+                        settings.port = free
+                        port = free
+                    }
+                }
                 val logFile = java.io.File(dirs.work, ".opencode-serve.log")
                 // Never leave API keys inside /workspaces or process env; keep them only in owner-readable /root/.config/opencode/opencode.json.
                 runCatching { java.io.File(dirs.work, ".mika-opencode-config.json").delete() }
@@ -166,9 +175,10 @@ class OpenCodeServer(private val app: MikaApp, private val runtime: OpenCodeRunt
                 while (System.currentTimeMillis() < deadline) {
                     val code = proc.awaitExit(50)
                     if (code != null) {
-                        val tail = runCatching {
-                            logFile.readLines().map { it.trim() }.lastOrNull { it.isNotEmpty() }?.take(180)
-                        }.getOrNull()
+                        val lines = runCatching {
+                            logFile.readLines().map { it.trim() }.filter { it.isNotEmpty() }.takeLast(5)
+                        }.getOrDefault(emptyList())
+                        val tail = lines.joinToString(" | ").take(360).ifBlank { null }
                         errMsg = tail?.let { "opencode serve exited ($code): $it" } ?: "opencode serve exited ($code)"
                         break
                     }
@@ -217,6 +227,18 @@ class OpenCodeServer(private val app: MikaApp, private val runtime: OpenCodeRunt
         runCatching { process?.close() }
         process = null
     }
+
+    private fun isLocalPortBusy(port: Int): Boolean = runCatching {
+        java.net.ServerSocket().use { s ->
+            s.reuseAddress = true
+            s.bind(java.net.InetSocketAddress(HOST, port), 1)
+        }
+        false
+    }.getOrDefault(true)
+
+    private fun findFreeLocalPort(): Int? = runCatching {
+        java.net.ServerSocket(0, 1, java.net.InetAddress.getByName(HOST)).use { it.localPort }
+    }.getOrNull()
 
     /** Export Mika's API-key/local providers (including custom endpoints) into OpenCode's config JSON. */
     private fun buildProvidersConfigJson(): String? = runCatching {

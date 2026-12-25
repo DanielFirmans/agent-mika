@@ -80,6 +80,7 @@ fun OpenCodeScreen(onBack: () -> Unit) {
     val modelSelection by engine.settings.modelSelection.collectAsState()
     val permMode by engine.settings.permissionState.collectAsState()
     var permDialogOpen by remember { mutableStateOf(false) }
+    var portDialogOpen by remember { mutableStateOf(false) }
 
     PageBackground {
         Column(Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.navigationBars)) {
@@ -126,6 +127,7 @@ fun OpenCodeScreen(onBack: () -> Unit) {
                         MikaIcons.Ripple,
                         stringResource(R.string.opencode_port),
                         subtitle = stringResource(R.string.opencode_port_note),
+                        onClick = { portDialogOpen = true },
                     ) { RowValue("${engine.settings.port}") }
 
                     val currentModel = remember(modelSelection, modelProviders) {
@@ -174,8 +176,8 @@ fun OpenCodeScreen(onBack: () -> Unit) {
                     val keepAlive by engine.settings.keepAliveState.collectAsState()
                     ListRow(
                         MikaIcons.Refresh,
-                        "Keep server alive",
-                        subtitle = "Auto-start on launch and restart automatically if stopped",
+                        stringResource(R.string.opencode_keep_alive),
+                        subtitle = stringResource(R.string.opencode_keep_alive_sub),
                     ) {
                         MikaSwitch(checked = keepAlive, onCheckedChange = { v ->
                             engine.settings.keepServerAlive = v
@@ -188,10 +190,10 @@ fun OpenCodeScreen(onBack: () -> Unit) {
 
                     ListRow(
                         MikaIcons.Shield,
-                        "Permissions",
-                        subtitle = permMode.summary,
+                        stringResource(R.string.opencode_permissions),
+                        subtitle = stringResource(permMode.summaryRes()),
                         onClick = { permDialogOpen = true },
-                    ) { RowValue(permMode.label, if (permMode == OpenCodePermissionMode.Turbo) ValueTone.Ok else ValueTone.Plain) }
+                    ) { RowValue(stringResource(permMode.labelRes()), if (permMode == OpenCodePermissionMode.Turbo) ValueTone.Ok else ValueTone.Plain) }
                 }
 
                 if (install.state == OpenCodeInstallState.Installing) {
@@ -327,13 +329,13 @@ fun OpenCodeScreen(onBack: () -> Unit) {
     if (permDialogOpen) {
         MikaDialog(
             onDismissRequest = { permDialogOpen = false },
-            title = { Text("OpenCode Permissions") },
+            title = { Text(stringResource(R.string.opencode_permissions_title)) },
             text = {
                 Column {
                     OpenCodePermissionMode.entries.forEachIndexed { idx, mode ->
                         RadioRow(
-                            title = mode.label,
-                            subtitle = mode.summary,
+                            title = stringResource(mode.labelRes()),
+                            subtitle = stringResource(mode.summaryRes()),
                             selected = permMode == mode,
                             first = idx == 0,
                             onClick = {
@@ -346,6 +348,43 @@ fun OpenCodeScreen(onBack: () -> Unit) {
             },
             confirmButton = {
                 TextButton(onClick = { permDialogOpen = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    if (portDialogOpen) {
+        var portText by remember { mutableStateOf("${engine.settings.port}") }
+        val parsed = portText.trim().toIntOrNull()
+        val valid = parsed != null && parsed in com.wangzan101.mika.opencode.OpenCodeSettings.MIN_PORT..com.wangzan101.mika.opencode.OpenCodeSettings.MAX_PORT
+        MikaDialog(
+            onDismissRequest = { portDialogOpen = false },
+            title = { Text(stringResource(R.string.opencode_port)) },
+            text = {
+                com.wangzan101.mika.ui.components.MikaTextField(
+                    value = portText,
+                    onValueChange = { portText = it.filter(Char::isDigit).take(5) },
+                    label = { Text(stringResource(R.string.opencode_port_range)) },
+                    singleLine = true,
+                    isError = portText.isNotEmpty() && !valid,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = valid,
+                    onClick = {
+                        engine.settings.port = parsed!!
+                        portDialogOpen = false
+                        if (server.state == OpenCodeServerState.Running) {
+                            scope.launch { engine.server.ensureServerRunning(forceRestart = true) }
+                        }
+                    },
+                ) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { portDialogOpen = false }) {
                     Text(stringResource(R.string.cancel))
                 }
             },
