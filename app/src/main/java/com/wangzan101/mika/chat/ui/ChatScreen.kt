@@ -1386,6 +1386,11 @@ private class ReversedLazyRows : LazyListScope {
         }
     }
 
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+    override fun stickyHeader(key: Any?, contentType: Any?, content: @Composable LazyItemScope.() -> Unit) {
+        item(key, contentType, content)
+    }
+
     fun emitInto(scope: LazyListScope) {
         for (i in rows.lastIndex downTo 0) rows[i](scope)
     }
