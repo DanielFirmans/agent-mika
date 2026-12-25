@@ -776,7 +776,8 @@ class TaskRun(
     }
 
     suspend fun execute(priorTurns: List<Turn>): TaskState {
-        noticeTainted = NoticeTurn.tainted(priorTurns)
+        val effectivePrior = compactedPriorTurns(priorTurns)
+        noticeTainted = NoticeTurn.tainted(effectivePrior)
         guest = channelPeer?.let { peer ->
             peer.group != null && (service.application as MikaApp).channels.runtimeFor(peer.channelId)?.allowsPhoneTasks(peer) != true
         } ?: false
@@ -804,7 +805,7 @@ class TaskRun(
             wakeHandoff = null
             // OpenCode 引擎:这次运行交给沙箱里的 OpenCode server,不走 Mika 自己的智能体。
             // 条件检查和客人对话(非主人)照旧用 Mika 的。
-            if (!conditionCheck && !guest && openCodeEngineSelected()) return runOpenCodeTask(a, priorTurns)
+            if (!conditionCheck && !guest && openCodeEngineSelected()) return runOpenCodeTask(a, effectivePrior)
             // 每次启动（UI、定时、渠道都一样）重读所属对话（前台派出的子对话跟着前台对话）；此后整次运行只用这一份不可变路由。
             val (choice, effort) = withContext(Dispatchers.IO) {
                 runCatching {
@@ -822,9 +823,9 @@ class TaskRun(
             val web = assembleWeb(a, ph)
             if (conditionCheck && web == null) return TaskState.Failed(tr(R.string.fail_no_web), FailKind.Environment)
             lendPage(a, m, ph, web)
-            val pr = assemblePrompt(a, priorTurns)
+            val pr = assemblePrompt(a, effectivePrior)
             val t = assembleTools(a, m, ph, mem, rec, pr, web)
-            val agent = assembleAgent(a, m, ph, taskGate, mem, rec, pr, web, t, priorTurns)
+            val agent = assembleAgent(a, m, ph, taskGate, mem, rec, pr, web, t, effectivePrior)
             assembleTakeover(a, agent, ph, t)
             val end = withContext(a.tally) { agent.run(pr.runSpec, inbox) }
             resultReadyAtMs = SystemClock.elapsedRealtime()
@@ -832,6 +833,16 @@ class TaskRun(
         } finally {
             cleanup(a)
         }
+    }
+
+    /** Level 2 /compact: replace all turns up to the latest succeeded checkpoint with its summary. */
+    private fun compactedPriorTurns(priorTurns: List<Turn>): List<Turn> {
+        val idx = priorTurns.indexOfLast {
+            it.userText.startsWith("[COMPACT_USER:") && it.status == "succeeded" && it.outcome.isNotBlank()
+        }
+        if (idx < 0) return priorTurns
+        val head = Turn(userText = "[Previous conversation summary]", outcome = priorTurns[idx].outcome, status = "succeeded")
+        return listOf(head) + priorTurns.drop(idx + 1)
     }
 
     @Volatile internal var handoverRef: Takeover? = null

@@ -1,8 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="discord_title">Discord</string>
-    <string name="discord_entry_subtitle">Kendalikan Mika lewat DM Discord pribadi dengan bot sendiri</string>
-    <string name="discord_intro">Ngobrol dengan Mika lewat DM pribadi Discord pakai bot milik Anda sendiri. Tidak ada yang lewat server bersama.</string>
+    <string name="discord_entry_subtitle">Kendalikan Nicole lewat DM Discord pribadi dengan bot sendiri</string>
+    <string name="discord_intro">Ngobrol dengan Nicole lewat DM pribadi Discord pakai bot milik Anda sendiri. Tidak ada yang lewat server bersama.</string>
     <string name="discord_entry_unbound">Belum terhubung</string>
     <string name="discord_entry_paused">Dijeda</string>
     <string name="discord_entry_connected">Terhubung</string>
@@ -23,7 +23,7 @@
     <string name="discord_open_bot_dm">Buka DM Bot</string>
     <string name="discord_waiting_pair">Menunggu DM pemasangan Anda…</string>
     <string name="discord_change_token">Ganti token</string>
-    <string name="discord_pair_confirmed_reply">Berhasil dipasangkan dengan Mika! Sekarang Anda bisa mengirim tugas dan gambar di DM ini.</string>
+    <string name="discord_pair_confirmed_reply">Berhasil dipasangkan dengan Nicole! Sekarang Anda bisa mengirim tugas dan gambar di DM ini.</string>
     <string name="discord_pair_success">Bot Discord terpasang</string>
     <string name="discord_status_connected">Terhubung</string>
     <string name="discord_status_connected_detail">Mendengarkan DM pribadi Anda sebagai %1$s.</string>
@@ -38,13 +38,13 @@
     <string name="discord_bot_label">Bot</string>
     <string name="discord_owner_label">Pemilik terpasang</string>
     <string name="discord_receive_title">Terima pesan Discord</string>
-    <string name="discord_receive_subtitle">Jaga Discord tetap terhubung di latar belakang agar Mika bisa menerima DM Anda</string>
+    <string name="discord_receive_subtitle">Jaga Discord tetap terhubung di latar belakang agar Nicole bisa menerima DM Anda</string>
     <string name="discord_unlock_title">Buka kunci layar jarak jauh</string>
-    <string name="discord_unlock_subtitle">Mati secara default. Jika ponsel terkunci saat Anda DM Mika, izinkan Mika membuka layar dengan PIN atau sandi tersimpan.</string>
+    <string name="discord_unlock_subtitle">Mati secara default. Jika ponsel terkunci saat Anda DM Nicole, izinkan Nicole membuka layar dengan PIN atau sandi tersimpan.</string>
     <string name="discord_actions_section">Tindakan</string>
     <string name="discord_send_test">Kirim pesan uji</string>
     <string name="discord_sending_test">Mengirim uji…</string>
-    <string name="discord_test_message">Halo dari Mika! Saluran Discord Anda sudah terhubung dan siap.</string>
+    <string name="discord_test_message">Halo dari Nicole! Saluran Discord Anda sudah terhubung dan siap.</string>
     <string name="discord_test_sent">Pesan uji terkirim</string>
     <string name="discord_test_failed">Gagal mengirim pesan uji</string>
     <string name="discord_unbind">Putuskan bot Discord</string>
@@ -81,5 +81,5 @@
     <string name="discord_group_step2_title">2. Izinkan bot membaca dan menulis di saluran</string>
     <string name="discord_group_step2_sub">Bot perlu bisa melihat saluran dan mengirim pesan di sana (pengaturan saluran → Izin). Sebagian besar server sudah mengizinkannya.</string>
     <string name="discord_group_step3_title">3. Mention bot</string>
-    <string name="discord_group_step3_sub">Di saluran itu, tulis @bot_anda dan apa yang Anda perlukan. Mika menjawab di saluran.</string>
+    <string name="discord_group_step3_sub">Di saluran itu, tulis @bot_anda dan apa yang Anda perlukan. Nicole menjawab di saluran.</string>
 </resources>

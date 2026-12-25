@@ -331,6 +331,12 @@ class ChatViewModel(
         updateSettings { it.copy(effort = effort) }
     }
 
+    /** Per-conversation OpenCode permission override; Default clears override to inherit Settings. */
+    fun chooseOpenCodePermission(mode: com.wangzan101.mika.opencode.OpenCodePermissionMode) {
+        val value = if (mode == com.wangzan101.mika.opencode.OpenCodePermissionMode.Default) null else mode.id
+        updateSettings { it.copy(openCodePermission = value) }
+    }
+
     private fun updateSettings(change: (ConversationSettings) -> ConversationSettings) {
         val id = _ui.value.conversationId
         if (id != null && (id in materializedMainChoices || store.exists(id))) {
@@ -559,6 +565,8 @@ class ChatViewModel(
     fun saveEditAndResend(check: Prerequisites.Check): Boolean = sending.saveEditAndResend(check)
     fun resendEditedTurn(turnIndex: Int, check: Prerequisites.Check): Boolean = sending.resendEditedTurn(turnIndex, check)
     fun dismissBlocked() = sending.dismissBlocked()
+    fun recoverTurn(uiIndex: Int, runId: String?, goal: String, check: Prerequisites.Check): Boolean =
+        sending.recoverTurn(uiIndex, runId, goal, check)
     fun cancel() = sending.cancel()
     fun resume() = sending.resume()
     fun takeOver() = sending.takeOver()

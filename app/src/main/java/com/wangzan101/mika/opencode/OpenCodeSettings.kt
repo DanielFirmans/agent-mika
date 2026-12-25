@@ -8,13 +8,25 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.security.SecureRandom
 
 enum class OpenCodePermissionMode(val id: String, val label: String, val summary: String) {
-    Ask("ask", "Ask", "Always ask before running commands or editing files"),
+    RequestReview("request_review", "Request Review", "Always ask before running commands or editing files"),
+    Default("default", "Default", "Follow the permission mode from Settings"),
     Auto("auto", "Auto", "Allow read-only tools automatically, ask for edits/commands"),
     Turbo("turbo", "Turbo", "Auto-approve all permissions without stopping");
 
     companion object {
-        fun parse(id: String?): OpenCodePermissionMode =
-            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: Turbo
+        fun parse(id: String?): OpenCodePermissionMode = when (id?.lowercase()) {
+            "ask", "request_review" -> RequestReview
+            "default" -> Default
+            "auto" -> Auto
+            "turbo" -> Turbo
+            else -> Default
+        }
+
+        /** Resolve per-conversation override against global setting; Default safely resolves to Auto. */
+        fun resolve(overrideId: String?, global: OpenCodePermissionMode): OpenCodePermissionMode {
+            val chosen = overrideId?.takeIf { it.isNotBlank() }?.let(::parse)?.takeIf { it != Default } ?: global
+            return if (chosen == Default) Auto else chosen
+        }
     }
 }
 

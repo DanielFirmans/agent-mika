@@ -29,12 +29,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -268,6 +273,7 @@ fun ChatScreen(
     var voiceHolding by remember { mutableStateOf(false) }
     var editRequest by remember { mutableIntStateOf(0) }
     var composerHeight by rememberSaveable { mutableIntStateOf(0) }
+    var composerCardHeight by rememberSaveable { mutableIntStateOf(0) }
     // 输入框有没有焦点:空对话的星云和示例跟它同步进退(收键盘的动画不用等)
     var composerFocused by remember { mutableStateOf(false) }
     var topHeight by rememberSaveable { mutableIntStateOf(0) }
@@ -315,8 +321,8 @@ fun ChatScreen(
     // 前台派出去、此刻在等你的几件:对话末尾各一张问题卡
     val needs = ui.deskTasks.filter { it.need != null }.map { it.taskId }
     val rowCount = chatItemCount(ui.exchanges, kept, setupRow, hasBlocked = ui.blocked != null, calls, needs)
-    val canScrollForward by remember { derivedStateOf { listState.canScrollForward } }
-    val showScrollToBottom = ui.exchanges.isNotEmpty() && !followingTail && canScrollForward
+    val canScrollBackward by remember { derivedStateOf { listState.canScrollBackward } }
+    val showScrollToBottom = ui.exchanges.isNotEmpty() && !followingTail && canScrollBackward
     val scrollMarker = "${ui.conversationId}:${ui.exchanges.size}:${last?.steps?.size}:${last?.steers?.size}:${last?.status?.hashCode()}:${ui.blocked?.hashCode()}" +
         ":${callLog.size}:${callLog.lastOrNull()?.endMs}"
     val jump = pendingJump?.takeIf { it.conversationId == ui.conversationId }
@@ -331,12 +337,14 @@ fun ChatScreen(
     // 滚到前台派出的一件任务的问题卡并短暂高亮;它此刻不在等你(没有问题卡)时返回 false
     val jumpToNeed: (String) -> Boolean = { taskId ->
         val key = needCardKey(taskId)
-        val index = chatItemKeys(ui.exchanges, kept, setupRow, hasBlocked = ui.blocked != null, calls, needs).indexOf(key)
-        if (index < 0) false
+        val keys = chatItemKeys(ui.exchanges, kept, setupRow, hasBlocked = ui.blocked != null, calls, needs)
+        val chronoIdx = keys.indexOf(key)
+        if (chronoIdx < 0) false
         else {
+            val revIdx = (keys.size - 1 - chronoIdx).coerceAtLeast(0)
             scrollToBottomJob?.cancel()
             followingTail = false
-            scope.launch { if (reduceMotion) listState.scrollToItem(index) else listState.animateScrollToItem(index) }
+            scope.launch { if (reduceMotion) listState.scrollToItem(revIdx) else listState.animateScrollToItem(revIdx) }
             cardFlash = CardFlash(ui.conversationId, key, System.nanoTime())
             true
         }
@@ -345,13 +353,14 @@ fun ChatScreen(
         // 从搜索或文件库过来:先滚到目标消息,期间不要跟末尾;目标不在了就退回原来的逻辑。
         if (jump != null) {
             val keys = chatItemKeys(ui.exchanges, kept, setupRow, hasBlocked = ui.blocked != null, calls, needs)
-            val index = chatTargetKey(ui.exchanges, jump.target)?.let(keys::indexOf) ?: -1
-            if (index >= 0) {
+            val chronoIdx = chatTargetKey(ui.exchanges, jump.target)?.let(keys::indexOf) ?: -1
+            if (chronoIdx >= 0) {
+                val revIdx = (keys.size - 1 - chronoIdx).coerceAtLeast(0)
                 previousScrollMarker = scrollMarker
                 previousConversation = ui.conversationId
                 scrollToBottomJob?.cancel()
                 followingTail = false
-                listState.scrollToItem(index)
+                listState.scrollToItem(revIdx)
                 jumpHighlight = jump
                 vm.consumeJump(jump)
                 return@LaunchedEffect
@@ -367,79 +376,9 @@ fun ChatScreen(
             scrollToBottomJob?.cancel()
             followingTail = true
         }
-        if (!firstEntry && !changedConversation && !followingTail) return@LaunchedEffect
-        if (rowCount > 0) {
-            if (firstEntry || changedConversation || reduceMotion) listState.scrollToItem(rowCount - 1)
-            else listState.animateScrollToItem(rowCount - 1)
+        if (firstEntry || changedConversation) {
+            if (rowCount > 0) listState.scrollToItem(0)
         }
-    }
-    // 流式文字增长时跟住底部；用户主动向上翻看过程时不拉回去。
-    LaunchedEffect(last?.draft?.length) {
-        if (last?.draft.isNullOrEmpty() || !followingTail || listState.isScrollInProgress) return@LaunchedEffect
-        val layout = listState.layoutInfo
-        val end = layout.totalItemsCount - 1
-        val draft = layout.visibleItemsInfo.firstOrNull { it.index == end } ?: return@LaunchedEffect
-        val tailGap = draft.offset + draft.size - layout.viewportEndOffset
-        if (tailGap > with(density) { 240.dp.roundToPx() }) return@LaunchedEffect
-        val viewport = layout.viewportEndOffset - layout.viewportStartOffset
-        val offset = (draft.size - viewport + with(density) { 12.dp.roundToPx() }).coerceAtLeast(0)
-        listState.scrollToItem(end, offset)
-    }
-    // Keep Thought/command cards readable above the composer/keyboard while growing, and settle smoothly on collapse.
-    val liveTailKey = remember(last?.activities, last?.status) {
-        val lastAct = last?.activities?.lastOrNull()
-        "${last?.activities?.size}:${lastAct?.effect}:${lastAct?.output?.length}:${last?.status?.isActive()}"
-    }
-    var lastTailActive by remember(ui.conversationId) { mutableStateOf(last?.status?.isActive() == true) }
-    val tailMarginPx = with(density) { 16.dp.roundToPx() }
-    LaunchedEffect(liveTailKey, rowCount) {
-        val curActive = last?.status?.isActive() == true
-        val justFinished = lastTailActive && !curActive
-        lastTailActive = curActive
-        if (rowCount <= 0 || !followingTail || listState.isScrollInProgress) return@LaunchedEffect
-        if (justFinished) {
-            kotlinx.coroutines.delay(240L)
-            if (followingTail && !listState.isScrollInProgress) {
-                val layout = listState.layoutInfo
-                val end = layout.totalItemsCount - 1
-                val tail = layout.visibleItemsInfo.firstOrNull { it.index == end }
-                    ?: layout.visibleItemsInfo.lastOrNull()
-                    ?: return@LaunchedEffect
-                val gap = (tail.offset + tail.size) - (layout.viewportEndOffset - layout.afterContentPadding - tailMarginPx)
-                if (gap > 0) {
-                    if (reduceMotion) listState.scrollBy(gap.toFloat()) else listState.animateScrollBy(gap.toFloat())
-                }
-            }
-        } else if (curActive) {
-            val layout = listState.layoutInfo
-            val end = layout.totalItemsCount - 1
-            val tail = layout.visibleItemsInfo.firstOrNull { it.index == end }
-                ?: layout.visibleItemsInfo.lastOrNull()
-            if (end >= 0 && tail != null) {
-                val gap = (tail.offset + tail.size) - (layout.viewportEndOffset - layout.afterContentPadding - tailMarginPx)
-                if (gap > 0 && gap < with(density) { 520.dp.roundToPx() }) {
-                    if (reduceMotion) listState.scrollBy(gap.toFloat()) else listState.animateScrollBy(gap.toFloat())
-                }
-            }
-        }
-    }
-
-    // 输入栏变高(多半是输入法弹起,也可能是附件、多行输入):原本跟着最新消息时,对话流一起往上顶同样的距离,
-    // 最后一条仍贴着输入栏;用户正往上翻看时不动。变矮时列表到底自己会收回来。
-    var lastComposerHeight by remember { mutableIntStateOf(composerHeight) }
-    LaunchedEffect(composerHeight) {
-        val grown = composerHeight - lastComposerHeight
-        lastComposerHeight = composerHeight
-        if (grown <= 0 || !followingTail || listState.isScrollInProgress) return@LaunchedEffect
-        androidx.compose.runtime.withFrameNanos { }
-        if (!followingTail || listState.isScrollInProgress) return@LaunchedEffect
-        val layout = listState.layoutInfo
-        val end = layout.totalItemsCount - 1
-        val tail = layout.visibleItemsInfo.firstOrNull { it.index == end }
-            ?: layout.visibleItemsInfo.lastOrNull()
-            ?: return@LaunchedEffect
-        val gap = (tail.offset + tail.size) - (layout.viewportEndOffset - layout.afterContentPadding - tailMarginPx)
-        if (gap > 0) listState.scrollBy(gap.toFloat())
     }
 
     val context = LocalContext.current
@@ -532,62 +471,66 @@ fun ChatScreen(
             LocalResendEditedTurn provides { idx -> if (vm.editableTurn("u$idx") != null) confirmResendTurn = idx },
         ) {
             LazyColumn(
-                Modifier.fillMaxSize().testTag("chat-list").behindMenu(menuOpen) { lift.value }.voiceDim(voiceHolding, reduceMotion).glassSource(backdrop),
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+                    .testTag("chat-list")
+                    .behindMenu(menuOpen) { lift.value }
+                    .voiceDim(voiceHolding, reduceMotion)
+                    .glassSource(backdrop),
                 state = listState,
+                reverseLayout = true,
+                verticalArrangement = if (emptyConversation) Arrangement.Center else Arrangement.Bottom,
                 contentPadding = with(density) {
                     PaddingValues(
-                        start = if (emptyConversation) 0.dp else 16.dp, end = if (emptyConversation) 0.dp else 16.dp,
-                                        top = topHeight.toDp() + 4.dp, bottom = composerHeight.toDp() + if (emptyConversation) 0.dp else 24.dp,
+                        start = if (emptyConversation) 0.dp else 16.dp,
+                        end = if (emptyConversation) 0.dp else 16.dp,
+                        top = topHeight.toDp() + 4.dp,
+                        bottom = composerCardHeight.toDp() + if (emptyConversation) 0.dp else 20.dp,
                     )
                 },
             ) {
-                if (emptyConversation) {
-                    item("empty") {
-                        EmptyState(ui.conversationId, Modifier.fillParentMaxHeight(), reduceMotion = reduceMotion, fieldFocused = composerFocused, onPick = pickTask)
-                    }
-                }
-                val slashStart = convSlashCards.filter { it.afterTurnIndex <= 0 }
-                if (slashStart.isNotEmpty()) item("slash-start") { SlashFeedCardsBlock(slashStart, ui.conversationId) }
-                ui.exchanges.forEachIndexed { i, ex ->
-                    callMarkRows(calls.before(i), highlightKey, reduceMotion)
-                    timeMarkAt(ui.exchanges, i, calls)?.let { at -> item(timeMarkKey(i)) { TimeMarkLine(at, timeMarkKey(i)) } }
-                    val backgroundNote = i == ui.exchanges.lastIndex && ui.operatingPhone && !screenDocked
-                    exchange(
-                        i, ex, ui.conversationId, ui.takeoverStage, vm, reduceMotion, backgroundNote, openRun, kept,
-                        highlightKey = highlightKey,
-                        joinedAbove = replyJoinsAbove(ui.exchanges, i, calls),
-                        joinedBelow = replyJoinsAbove(ui.exchanges, i + 1, calls),
-                        recover = { _ ->
-                            val cleanGoal = ex.goal
-                                .replace(Regex("^(?:(?:Continue from the checkpoint|Restart from the beginning):\\s*)+"), "")
-                                .trim()
-                            ui.conversationId?.let { cid ->
-                                com.wangzan101.mika.chat.ConversationStore.shared(context).truncateFrom(cid, i)
-                            }
-                            vm.send(cleanGoal, check)
-                        },
-                    )
-                    // 「去设置」挂在发现手机没就绪的那一轮后面;配不上具体轮次时(下面)照旧挂在最后
-                    if (setupRow == i) item("ps$i") { PhoneSetupLine(openPhoneSetup) }
-                    val slashAfter = convSlashCards.filter { it.afterTurnIndex == i + 1 }
-                    if (slashAfter.isNotEmpty()) item("slash-after-$i") { SlashFeedCardsBlock(slashAfter, ui.conversationId) }
-                }
-                callMarkRows(calls.tail, highlightKey, reduceMotion)
-                deskNeedRows(ui.deskTasks, highlightKey, reduceMotion, vm::answerDeskTask, vm::cancelDeskTask, vm)
-                val slashTail = convSlashCards.filter { it.afterTurnIndex > ui.exchanges.size }
-                if (slashTail.isNotEmpty()) item("slash-tail") { SlashFeedCardsBlock(slashTail, ui.conversationId) }
-                if (setupRow == -1) item("phone-setup") { PhoneSetupLine(openPhoneSetup) }
-                ui.blocked?.let { problems ->
-                    item("blocked") {
-                        NeedCard(
-                            stringResource(R.string.chat_cannot_start),
-                            stringResource(R.string.chat_missing, problems.joinToString(stringResource(R.string.list_sep)) { StatusCopy.banner(it).title }),
-                        ) {
-                            CardButton(stringResource(R.string.ok_got_it), onClick = vm::dismissBlocked)
-                            CardButton(stringResource(R.string.chat_go_settings), primary = true, onClick = { vm.dismissBlocked(); openSettings() })
+                ReversedLazyRows().apply {
+                    if (emptyConversation) {
+                        item("empty") {
+                            EmptyState(ui.conversationId, Modifier.fillParentMaxHeight(), reduceMotion = reduceMotion, fieldFocused = composerFocused, onPick = pickTask)
                         }
                     }
-                }
+                    val slashStart = convSlashCards.filter { it.afterTurnIndex <= 0 }
+                    if (slashStart.isNotEmpty()) item("slash-start") { SlashFeedCardsBlock(slashStart, ui.conversationId) }
+                    ui.exchanges.forEachIndexed { i, ex ->
+                        callMarkRows(calls.before(i), highlightKey, reduceMotion)
+                        timeMarkAt(ui.exchanges, i, calls)?.let { at -> item(timeMarkKey(i)) { TimeMarkLine(at, timeMarkKey(i)) } }
+                        val backgroundNote = i == ui.exchanges.lastIndex && ui.operatingPhone && !screenDocked
+                        exchange(
+                            i, ex, ui.conversationId, ui.takeoverStage, vm, reduceMotion, backgroundNote, openRun, kept,
+                            highlightKey = highlightKey,
+                            joinedAbove = replyJoinsAbove(ui.exchanges, i, calls),
+                            joinedBelow = replyJoinsAbove(ui.exchanges, i + 1, calls),
+                            recover = { _ -> vm.recoverTurn(i, ex.runId, ex.goal, check) },
+                        )
+                        // 「去设置」挂在发现手机没就绪的那一轮后面;配不上具体轮次时(下面)照旧挂在最后
+                        if (setupRow == i) item("ps$i") { PhoneSetupLine(openPhoneSetup) }
+                        val slashAfter = convSlashCards.filter { it.afterTurnIndex == i + 1 }
+                        if (slashAfter.isNotEmpty()) item("slash-after-$i") { SlashFeedCardsBlock(slashAfter, ui.conversationId) }
+                    }
+                    callMarkRows(calls.tail, highlightKey, reduceMotion)
+                    deskNeedRows(ui.deskTasks, highlightKey, reduceMotion, vm::answerDeskTask, vm::cancelDeskTask, vm)
+                    val slashTail = convSlashCards.filter { it.afterTurnIndex > ui.exchanges.size }
+                    if (slashTail.isNotEmpty()) item("slash-tail") { SlashFeedCardsBlock(slashTail, ui.conversationId) }
+                    if (setupRow == -1) item("phone-setup") { PhoneSetupLine(openPhoneSetup) }
+                    ui.blocked?.let { problems ->
+                        item("blocked") {
+                            NeedCard(
+                                stringResource(R.string.chat_cannot_start),
+                                stringResource(R.string.chat_missing, problems.joinToString(stringResource(R.string.list_sep)) { StatusCopy.banner(it).title }),
+                            ) {
+                                CardButton(stringResource(R.string.ok_got_it), onClick = vm::dismissBlocked)
+                                CardButton(stringResource(R.string.chat_go_settings), primary = true, onClick = { vm.dismissBlocked(); openSettings() })
+                            }
+                        }
+                    }
+                }.emitInto(this)
             }
         }
 
@@ -601,6 +544,16 @@ fun ChatScreen(
         val isOpenCode = remember(ui.conversationId, convTick, globalEngine) {
             (ui.conversationId?.let { convStore.runEngine(it) }?.let { com.wangzan101.mika.settings.ExecutionEngine.parse(it) }
                 ?: globalEngine) == com.wangzan101.mika.settings.ExecutionEngine.OpenCode
+        }
+        val appForOc = context.applicationContext as? com.wangzan101.mika.MikaApp
+        val globalPermMode by (appForOc?.openCode?.settings?.permissionState?.collectAsState()
+            ?: remember { mutableStateOf(com.wangzan101.mika.opencode.OpenCodePermissionMode.Default) })
+        var permBump by remember { mutableIntStateOf(0) }
+        val localPermMode = remember(ui.conversationId, convTick, permBump) {
+            val raw = ui.conversationId?.let { cid ->
+                (convStore.pendingSettings(cid) ?: convStore.settings(cid)).openCodePermission
+            } ?: convStore.pendingSettings(null)?.openCodePermission
+            com.wangzan101.mika.opencode.OpenCodePermissionMode.parse(raw)
         }
         val memScope = remember(ui.conversationId, convTick) {
             com.wangzan101.mika.memory.MemoryScope.parse(ui.conversationId?.let { convStore.settings(it).memoryScope })
@@ -852,7 +805,7 @@ fun ChatScreen(
                     val cid = ui.conversationId
                     val turnAnchor = ui.exchanges.size
                     scope.launch {
-                        when (val out = handleSlashCommand(context, raw, cid, assistantNickname, host, onNewChat = { vm.newConversation() }, afterTurnIndex = turnAnchor)) {
+                        when (val out = handleSlashCommand(context, raw, cid, assistantNickname, host, onNewChat = { vm.newConversation() }, afterTurnIndex = turnAnchor, isOpenCode = isOpenCode)) {
                             SlashOutcome.NotSlash -> vm.submitComposer(check) { confirmEditSave = true }
                             SlashOutcome.Handled -> vm.input("")
                             is SlashOutcome.ForwardPrompt -> {
@@ -913,6 +866,14 @@ fun ChatScreen(
             onStopTask = vm::cancelDeskTask,
             onTaskDetail = openDeskTask,
             onTaskJump = vm::openConversation,
+            isOpenCode = isOpenCode,
+            localPermMode = localPermMode,
+            globalPermMode = globalPermMode,
+            onSelectLocalPerm = { mode ->
+                vm.chooseOpenCodePermission(mode)
+                permBump++
+            },
+            onCardHeight = { composerCardHeight = it },
         )
 
         val pipOccupiesCorner = !screenDocked && pip.visible && pip.mode != PipMode.Done
@@ -926,7 +887,7 @@ fun ChatScreen(
                 scrollToBottomJob = scope.launch {
                     scrollingToBottom = true
                     try {
-                        scrollListToBottom(listState, density, reduceMotion)
+                        if (reduceMotion) listState.scrollToItem(0) else listState.animateScrollToItem(0)
                         followingTail = listState.nearTail(tailThresholdPx)
                     } finally {
                         scrollingToBottom = false
@@ -1406,13 +1367,33 @@ internal fun ChatViewModel.submitComposer(check: Prerequisites.Check, spoken: St
     }
 }
 
-/** 最后一项可能是一段很长的答复，仅仅看到它的开头不代表用户正在看末尾。 */
-private fun LazyListState.nearTail(thresholdPx: Int): Boolean {
-    val layout = layoutInfo
-    val end = layout.totalItemsCount - 1
-    val tail = layout.visibleItemsInfo.firstOrNull { it.index == end } ?: return false
-    return tail.offset + tail.size - layout.viewportEndOffset <= thresholdPx
+/** Collects chronological LazyListScope emissions and replays them reversed for `reverseLayout = true`. */
+private class ReversedLazyRows : LazyListScope {
+    private val rows = ArrayList<LazyListScope.() -> Unit>()
+
+    override fun item(key: Any?, contentType: Any?, content: @Composable LazyItemScope.() -> Unit) {
+        rows += { item(key, contentType, content) }
+    }
+
+    override fun items(
+        count: Int,
+        key: ((index: Int) -> Any)?,
+        contentType: (index: Int) -> Any?,
+        itemContent: @Composable LazyItemScope.(index: Int) -> Unit,
+    ) {
+        for (i in 0 until count) {
+            rows += { item(key?.invoke(i), contentType(i)) { itemContent(i) } }
+        }
+    }
+
+    fun emitInto(scope: LazyListScope) {
+        for (i in rows.lastIndex downTo 0) rows[i](scope)
+    }
 }
+
+/** With `reverseLayout = true`, index 0 is the newest bottom edge. */
+private fun LazyListState.nearTail(thresholdPx: Int): Boolean =
+    (firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset <= thresholdPx) || !canScrollBackward
 
 // ---------- 空对话 ----------
 

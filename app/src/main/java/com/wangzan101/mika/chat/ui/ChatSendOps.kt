@@ -571,6 +571,59 @@ internal class ChatSendOps(private val vm: ChatViewModel, private val session: C
 
     fun dismissBlocked() = _ui.update { it.copy(blocked = null) }
 
+    /**
+     * Atomically recover a stopped/failed turn (Start over / Resume): strip old en/id/zh prefixes,
+     * map the store index by [runId] (never blindly trust UI index when ghosts exist), truncate
+     * both store and UI immediately so buttons vanish, and re-send the clean goal.
+     */
+    fun recoverTurn(uiIndex: Int, runId: String?, goal: String, check: Prerequisites.Check): Boolean {
+        val cleanGoal = stripRecoveryPrefixes(goal)
+        if (cleanGoal.isEmpty()) return false
+        if (paused()) {
+            vm.onPausedBlocked()
+            return false
+        }
+        if (teaching()) {
+            onTeachingBlocked()
+            return false
+        }
+        val ui = _ui.value
+        val id = ui.conversationId
+        val safeUiIdx = if (uiIndex in ui.exchanges.indices) uiIndex else ui.exchanges.indexOfFirst { runId != null && it.runId == runId }
+        val effectiveCheck = withConversationMainModel(check)
+        if (!effectiveCheck.canStartTask) {
+            _ui.update { it.copy(blocked = effectiveCheck.blockers) }
+            return false
+        }
+        if (id != null) {
+            val records = runCatching { store.records(id) }.getOrDefault(emptyList())
+            val storeIdx = when {
+                !runId.isNullOrBlank() -> records.indexOfFirst { it.first.runId == runId }.takeIf { it >= 0 }
+                safeUiIdx in records.indices -> safeUiIdx
+                else -> null
+            }
+            if (storeIdx != null) {
+                store.truncateFrom(id, storeIdx)
+            }
+        }
+        if (safeUiIdx >= 0) {
+            if (liveIndex >= safeUiIdx) liveIndex = -1
+            _ui.update { now ->
+                now.copy(exchanges = now.exchanges.take(safeUiIdx), blocked = null, composer = ComposerMode.Idle)
+            }
+        }
+        return send(cleanGoal, check)
+    }
+
+    private companion object {
+        val RECOVERY_PREFIX_RE = Regex(
+            """^(?:(?:Continue from the checkpoint|Restart from the beginning|Lanjutkan dari titik terakhir|Mulai ulang dari awal)\s*:\s*|(?:从断点继续|重新开始)\s*[:：]\s*)+""",
+            RegexOption.IGNORE_CASE,
+        )
+
+        fun stripRecoveryPrefixes(raw: String): String = raw.replace(RECOVERY_PREFIX_RE, "").trim()
+    }
+
     /** 停止:任务连同还没交到它手里的插话一起作废(插话不再当成下一件事)。 */
     fun cancel() {
         _ui.update { ui ->

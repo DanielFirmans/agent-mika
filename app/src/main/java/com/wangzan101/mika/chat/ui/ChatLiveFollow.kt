@@ -274,15 +274,26 @@ internal class ChatLiveFollow(private val vm: ChatViewModel, private val session
             // 从最近的往前配:同一句原话说过好几次时,配上的是最近那次
             val merged = stored.asReversed().map { s ->
                 val mine = tracked.lastOrNull { if (s.runId != null) it.runId == s.runId else it.runId == null && it.goal == s.goal }
+                    ?: if (s.runId != null && !s.status.active()) {
+                        tracked.lastOrNull { it.runId == null && !it.status.active() && it.goal == s.goal }
+                    } else null
                     ?: return@map s
                 tracked.remove(mine)
                 // 停止后补上的交代记在存下的那份里
                 val m = if (mine.status is ExchangeStatus.Cancelled && s.status is ExchangeStatus.Cancelled && s.status.summary != null) mine.copy(status = s.status) else mine
                 // 留页的记录(留下的站点、后来关掉的原因)也只在存下的那份里
                 val k = if (s.keptPage != null) m.copy(keptPage = s.keptPage, keptPageClosed = s.keptPageClosed) else m
-                if (k.goal.isEmpty()) k.copy(goal = s.goal) else k
+                val withRun = if (k.runId == null && s.runId != null) k.copy(runId = s.runId) else k
+                if (withRun.goal.isEmpty()) withRun.copy(goal = s.goal) else withRun
             }.asReversed()
-            val exchanges = merged + tracked + listOfNotNull(live)
+            // Drop finished live ghosts superseded by newer saved turns or already present in stored.
+            val newestSavedAt = merged.maxOfOrNull { it.startedAt } ?: 0L
+            val survivingTracked = tracked.filter { ex ->
+                ex.status.active() ||
+                    !(ex.runId == null && merged.any { s -> !s.status.active() && s.goal == ex.goal }) &&
+                    !(ex.startedAt > 0L && newestSavedAt > ex.startedAt)
+            }
+            val exchanges = merged + survivingTracked + listOfNotNull(live)
             if (exchanges == ui.exchanges) return@update ui
             liveIndex = if (live != null) exchanges.lastIndex else -1
             ui.copy(exchanges = exchanges)

@@ -62,6 +62,7 @@ sealed interface MdBlock {
 }
 
 object MarkdownModel {
+    internal const val INLINE_CODE_TAG = "inline_code"
     /** 嵌套再深的引用、列表就按纯文字显示,免得递归太深。 */
     private const val MAX_DEPTH = 12
     private val LINK_SCHEMES = setOf("http", "https", "mailto", "tel")
@@ -201,7 +202,11 @@ object MarkdownModel {
         for (n in children(parent)) when (n) {
             is Text -> append(n.literal)
             is SoftLineBreak, is HardLineBreak -> append('\n')
-            is Code -> withStyle(s.code) { append(n.literal) }
+            is Code -> {
+                pushStringAnnotation(INLINE_CODE_TAG, "1")
+                withStyle(s.code) { append(n.literal) }
+                pop()
+            }
             is Emphasis -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { appendInlines(n, s) }
             is StrongEmphasis -> withStyle(SpanStyle(fontWeight = s.strong, color = s.strongColor)) { appendInlines(n, s) }
             is Strikethrough -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { appendInlines(n, s) }

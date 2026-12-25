@@ -15,7 +15,7 @@
     <string name="agy_step_cli">正在安装官方 Antigravity CLI…</string>
     <string name="agy_step_oauth">正在启动 Google 登录…</string>
     <string name="agy_notif_signin_title">正在登录 Google Antigravity</string>
-    <string name="agy_notif_signin_body">请在浏览器完成登录，然后回 Mika 粘贴授权码。</string>
+    <string name="agy_notif_signin_body">请在浏览器完成登录，然后回 Nicole 粘贴授权码。</string>
     <string name="agy_code_title">粘贴 Google 授权码</string>
     <string name="agy_code_instructions">在浏览器完成登录后，复制授权码（4/…）或地址栏里的 localhost 回调链接并粘贴到下方。</string>
     <string name="agy_code_label">授权码或回调链接</string>

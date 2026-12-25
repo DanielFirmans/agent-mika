@@ -42,4 +42,17 @@ class OpenCodeSettingsTest {
         OpenCodeSettings(p).installedVersion = null
         assertNull(OpenCodeSettings(p).installedVersion)
     }
+
+    @Test fun permissionModeParsesLegacyAndResolvesOverride() {
+        assertEquals(OpenCodePermissionMode.RequestReview, OpenCodePermissionMode.parse("ask"))
+        assertEquals(OpenCodePermissionMode.RequestReview, OpenCodePermissionMode.parse("request_review"))
+        assertEquals(OpenCodePermissionMode.Default, OpenCodePermissionMode.parse("default"))
+        assertEquals(OpenCodePermissionMode.Default, OpenCodePermissionMode.parse(null))
+        assertEquals(OpenCodePermissionMode.Auto, OpenCodePermissionMode.parse("auto"))
+        assertEquals(OpenCodePermissionMode.Turbo, OpenCodePermissionMode.parse("turbo"))
+        assertEquals(OpenCodePermissionMode.Auto, OpenCodePermissionMode.resolve(null, OpenCodePermissionMode.Default))
+        assertEquals(OpenCodePermissionMode.Turbo, OpenCodePermissionMode.resolve(null, OpenCodePermissionMode.Turbo))
+        assertEquals(OpenCodePermissionMode.RequestReview, OpenCodePermissionMode.resolve("ask", OpenCodePermissionMode.Turbo))
+        assertEquals(OpenCodePermissionMode.Turbo, OpenCodePermissionMode.resolve("default", OpenCodePermissionMode.Turbo))
+    }
 }

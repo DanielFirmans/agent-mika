@@ -52,6 +52,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -105,6 +106,26 @@ import com.wangzan101.mika.settings.ui.StatusCopy
 import com.wangzan101.mika.ui.MarkdownModel
 import com.wangzan101.mika.ui.MarkdownText
 
+/** cl0udly-style thin centered divider shown for `/compact` turns instead of a verbose bubble. */
+@Composable
+private fun CompactedDivider(active: Boolean) {
+    val c = MikaTheme.colors
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.weight(1f).height(1.dp).background(c.hair))
+        Text(
+            if (active) stringResource(R.string.chat_compacted_divider) + "…" else stringResource(R.string.chat_compacted_divider),
+            style = DoneText,
+            color = c.ink3,
+            maxLines = 1,
+        )
+        Box(Modifier.weight(1f).height(1.dp).background(c.hair))
+    }
+}
+
 /** 跳转目标行的短暂高亮:一条全宽淡色底,约 1.8 秒后渐隐。 */
 @Composable
 internal fun JumpHighlight(active: Boolean, reduceMotion: Boolean, content: @Composable () -> Unit) {
@@ -132,6 +153,17 @@ internal fun LazyListScope.exchange(
     // 前台的一轮:用户的话、前台回的话;不走任务那套步骤和状态卡
     if (ex.deskReply != null) {
         deskExchange(index, ex, conversationId, reduceMotion, highlightKey, joinedAbove, joinedBelow, vm)
+        return
+    }
+    val isCompactTurn = ex.goal.startsWith("[COMPACT_USER:")
+    if (isCompactTurn) {
+        val active = ex.status.isActive()
+        item("u$index") { CompactedDivider(active) }
+        item("r$index") {
+            if (ex.status is ExchangeStatus.Failed) {
+                StatusCard(ex.status, stage, vm, ex.recordedRun, "r$index", conversationId = conversationId, recover = recover)
+            }
+        }
         return
     }
     if (ex.goal.isNotEmpty()) item("u$index") {
@@ -1064,6 +1096,7 @@ internal fun CommandGroupCard(
                     ),
             ) {
                 if (useChrono) {
+                    val latestCmdIdx = activities.indexOfLast { it.kind != "thought" && it.kind != "plan" }
                     activities.forEachIndexed { idx, act ->
                         if (idx > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.hair.copy(alpha = 0.6f)))
                         when {
@@ -1165,7 +1198,13 @@ internal fun CommandGroupCard(
                                 }
                             }
                             else -> {
-                                var cmdOpen by rememberSaveable(runId, "ccmd-$idx") { mutableStateOf(active && idx == activities.lastIndex) }
+                                val isLatestCmd = idx == latestCmdIdx
+                                var cmdOpen by rememberSaveable(runId, "ccmd-$idx") { mutableStateOf(active && isLatestCmd) }
+                                var userToggled by rememberSaveable(runId, "ccmd-ut-$idx") { mutableStateOf(false) }
+                                // While live, shrink older windows to 1 line when a newer one arrives unless manually toggled.
+                                LaunchedEffect(active, isLatestCmd) {
+                                    if (active && !userToggled) cmdOpen = isLatestCmd
+                                }
                                 val arrow by animateFloatAsState(
                                     if (cmdOpen) 90f else 0f,
                                     if (reduce) snap() else tween(200, easing = FastOutSlowInEasing),
@@ -1183,7 +1222,7 @@ internal fun CommandGroupCard(
                                     Row(
                                         Modifier
                                             .fillMaxWidth()
-                                            .clickable { cmdOpen = !cmdOpen }
+                                            .clickable { userToggled = true; cmdOpen = !cmdOpen }
                                             .padding(horizontal = 12.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1242,7 +1281,12 @@ internal fun CommandGroupCard(
                         }
                     }
                     commands.forEachIndexed { idx, a ->
-                        var cmdOpen by rememberSaveable(runId, "cmd-$idx") { mutableStateOf(active && idx == commands.lastIndex) }
+                        val isLatestCmd = idx == commands.lastIndex
+                        var cmdOpen by rememberSaveable(runId, "cmd-$idx") { mutableStateOf(active && isLatestCmd) }
+                        var userToggled by rememberSaveable(runId, "cmd-ut-$idx") { mutableStateOf(false) }
+                        LaunchedEffect(active, isLatestCmd) {
+                            if (active && !userToggled) cmdOpen = isLatestCmd
+                        }
                         val arrow by animateFloatAsState(
                             if (cmdOpen) 90f else 0f,
                             if (reduce) snap() else tween(200, easing = FastOutSlowInEasing),
@@ -1253,7 +1297,7 @@ internal fun CommandGroupCard(
                             Row(
                                 Modifier
                                     .fillMaxWidth()
-                                    .clickable { cmdOpen = !cmdOpen }
+                                    .clickable { userToggled = true; cmdOpen = !cmdOpen }
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),

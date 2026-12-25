@@ -1,8 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="slack_title">Slack</string>
-    <string name="slack_entry_subtitle">Kendalikan Mika lewat DM Slack pribadi dengan Socket Mode</string>
-    <string name="slack_intro">Ngobrol dengan Mika lewat DM pribadi Slack pakai aplikasi Slack milik Anda sendiri. Tanpa server publik.</string>
+    <string name="slack_entry_subtitle">Kendalikan Nicole lewat DM Slack pribadi dengan Socket Mode</string>
+    <string name="slack_intro">Ngobrol dengan Nicole lewat DM pribadi Slack pakai aplikasi Slack milik Anda sendiri. Tanpa server publik.</string>
     <string name="slack_entry_unbound">Belum terhubung</string>
     <string name="slack_entry_paused">Dijeda</string>
     <string name="slack_entry_connected">Terhubung</string>
@@ -27,7 +27,7 @@
     <string name="slack_open_bot_dm">Buka DM Bot</string>
     <string name="slack_waiting_pair">Menunggu DM pemasangan Anda…</string>
     <string name="slack_change_tokens">Ganti token</string>
-    <string name="slack_pair_confirmed_reply">Berhasil dipasangkan dengan Mika! Sekarang Anda bisa mengirim tugas dan gambar di DM Slack ini.</string>
+    <string name="slack_pair_confirmed_reply">Berhasil dipasangkan dengan Nicole! Sekarang Anda bisa mengirim tugas dan gambar di DM Slack ini.</string>
     <string name="slack_pair_success">App Slack terpasang</string>
     <string name="slack_status_connected">Terhubung</string>
     <string name="slack_status_connected_detail">Mendengarkan DM pribadi Anda di %1$s.</string>
@@ -43,13 +43,13 @@
     <string name="slack_workspace_label">Workspace</string>
     <string name="slack_owner_label">Pemilik terpasang</string>
     <string name="slack_receive_title">Terima pesan Slack</string>
-    <string name="slack_receive_subtitle">Jaga Slack tetap terhubung di latar belakang agar Mika bisa menerima DM Anda</string>
+    <string name="slack_receive_subtitle">Jaga Slack tetap terhubung di latar belakang agar Nicole bisa menerima DM Anda</string>
     <string name="slack_unlock_title">Buka kunci layar jarak jauh</string>
-    <string name="slack_unlock_subtitle">Mati secara default. Jika ponsel terkunci saat Anda DM Mika di Slack, izinkan Mika membuka layar dengan PIN atau sandi tersimpan.</string>
+    <string name="slack_unlock_subtitle">Mati secara default. Jika ponsel terkunci saat Anda DM Nicole di Slack, izinkan Nicole membuka layar dengan PIN atau sandi tersimpan.</string>
     <string name="slack_actions_section">Tindakan</string>
     <string name="slack_send_test">Kirim pesan uji</string>
     <string name="slack_sending_test">Mengirim uji…</string>
-    <string name="slack_test_message">Halo dari Mika! Saluran Slack Anda sudah terhubung dan siap.</string>
+    <string name="slack_test_message">Halo dari Nicole! Saluran Slack Anda sudah terhubung dan siap.</string>
     <string name="slack_test_sent">Pesan uji terkirim</string>
     <string name="slack_test_failed">Gagal mengirim pesan uji</string>
     <string name="slack_unbind">Putuskan app Slack</string>
@@ -84,9 +84,9 @@
     <string name="slack_supported">Didukung</string>
     <string name="slack_footer">DM pribadi: di sini hanya akun Slack Anda yang terpasang yang bisa berbicara dengan Mika. Saluran workspace dan orang lain diabaikan, kecuali Anda mengaktifkan Server &amp; grup. Token Anda disimpan aman di ponsel.</string>
     <string name="slack_group_step1_title">1. Biarkan aplikasi menerima mention</string>
-    <string name="slack_group_step1_sub">Aplikasi yang dibuat dari konfigurasi Mika sudah bisa. Untuk aplikasi lama: di Slack App Settings, tambahkan app_mentions:read di OAuth &amp; Permissions dan app_mention di Event Subscriptions, lalu ketuk Reinstall to Workspace.</string>
+    <string name="slack_group_step1_sub">Aplikasi yang dibuat dari konfigurasi Nicole sudah bisa. Untuk aplikasi lama: di Slack App Settings, tambahkan app_mentions:read di OAuth &amp; Permissions dan app_mention di Event Subscriptions, lalu ketuk Reinstall to Workspace.</string>
     <string name="slack_group_step2_title">2. Undang aplikasi ke saluran</string>
-    <string name="slack_group_step2_sub">Di saluran, kirim /invite @Mika (nama aplikasi Anda).</string>
+    <string name="slack_group_step2_sub">Di saluran, kirim /invite @Nicole (nama aplikasi Anda).</string>
     <string name="slack_group_step3_title">3. Mention aplikasi</string>
-    <string name="slack_group_step3_sub">Tulis @Mika dan apa yang Anda perlukan. Mika menjawab di utas di bawah pesan Anda.</string>
+    <string name="slack_group_step3_sub">Tulis @Nicole dan apa yang Anda perlukan. Nicole menjawab di utas di bawah pesan Anda.</string>
 </resources>

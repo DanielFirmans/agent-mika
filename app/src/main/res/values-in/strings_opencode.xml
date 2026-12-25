@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="opencode_title">Mesin OpenCode</string>
-    <string name="opencode_subtitle">Jalankan tugas dengan agen OpenCode di dalam sandbox Mika</string>
+    <string name="opencode_subtitle">Jalankan tugas dengan agen OpenCode di dalam sandbox Nicole</string>
     <string name="opencode_engine_group">Mesin</string>
     <string name="opencode_not_installed">Belum terpasang</string>
     <string name="opencode_installing">Memasang…</string>
@@ -25,7 +25,7 @@
     <string name="opencode_storage_state_off">Nonaktif</string>
     <string name="opencode_note">Mesin berjalan di dalam sandbox komputasi Mika. Dengan All files access aktif, perintah sandbox — termasuk mesin OpenCode — bisa membaca dan menulis storage bersama HP.</string>
     <string name="opencode_default_engine">Jadi mesin bawaan</string>
-    <string name="opencode_default_engine_note">Tugas baru dijalankan dengan OpenCode, bukan agen Mika sendiri. Tiap percakapan tetap bisa memilih mesinnya sendiri.</string>
+    <string name="opencode_default_engine_note">Tugas baru dijalankan dengan OpenCode, bukan agen Nicole sendiri. Tiap percakapan tetap bisa memilih mesinnya sendiri.</string>
     <string name="opencode_server_failed">Server OpenCode tidak bisa dimulai</string>
     <string name="opencode_timeout">Mesin OpenCode tidak selesai dalam satu jam, jadi dihentikan</string>
     <string name="opencode_model">Model</string>

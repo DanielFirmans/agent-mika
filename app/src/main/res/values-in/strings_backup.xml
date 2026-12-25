@@ -12,14 +12,14 @@
     <string name="backup_exported_skipped">Cadangan disimpan: %1$d file. %2$d kunci tidak dapat didekripsi dan dikecualikan.</string>
     <string name="backup_export_failed">Tidak dapat menyimpan cadangan.</string>
     <string name="backup_import_failed">Tidak dapat mengimpor cadangan ini.</string>
-    <string name="backup_from_newer_app">Cadangan ini berasal dari versi Mika yang lebih baru. Perbarui Mika terlebih dahulu sebelum mengimpor.</string>
+    <string name="backup_from_newer_app">Cadangan ini berasal dari versi Nicole yang lebih baru. Perbarui Nicole terlebih dahulu sebelum mengimpor.</string>
     <string name="backup_import_confirm_title">Ganti data saat ini?</string>
     <string name="backup_import_confirm_body">Ponsel ini sudah memiliki chat dan penyedia. Mengimpor akan menggantikannya.</string>
     <string name="backup_replace">Ganti semua</string>
     <string name="backup_imported_title">Cadangan dipulihkan</string>
     <string name="backup_imported_body">%1$d file dipulihkan.</string>
-    <string name="backup_after_import_body">Tutup Mika lalu buka lagi untuk menggunakan data yang dipulihkan. Setelah itu, pasangkan ulang wireless debugging, aktifkan kembali layanan aksesibilitas di Setelan Android, dan hapus file ZIP cadangan.</string>
-    <string name="backup_close_app">Tutup Mika</string>
+    <string name="backup_after_import_body">Tutup Nicole lalu buka lagi untuk menggunakan data yang dipulihkan. Setelah itu, pasangkan ulang wireless debugging, aktifkan kembali layanan aksesibilitas di Setelan Android, dan hapus file ZIP cadangan.</string>
+    <string name="backup_close_app">Tutup Nicole</string>
     <string name="backup_restart_note">Ekspor dulu sebelum menghapus apa pun: hanya instalasi ini yang dapat mendekripsi data Anda.</string>
     <string name="storage_label">Penyimpanan</string>
     <string name="storage_measuring">Menghitung…</string>
@@ -39,5 +39,5 @@
     <string name="storage_clear_screens_title">Hapus semua tangkapan layar eksekusi?</string>
     <string name="storage_clear_screens_body">Layar yang tersimpan di catatan eksekusi akan dihapus. Peristiwa dan ringkasan tetap ada.</string>
     <string name="storage_clear_web_title">Hapus data web?</string>
-    <string name="storage_clear_web_body">Menghapus cookie, data situs, dan cache. Anda akan keluar dari semua situs, termasuk yang dipakai Mika untuk tugas.</string>
+    <string name="storage_clear_web_body">Menghapus cookie, data situs, dan cache. Anda akan keluar dari semua situs, termasuk yang dipakai Nicole untuk tugas.</string>
 </resources>
