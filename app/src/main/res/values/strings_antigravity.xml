@@ -9,7 +9,7 @@
     <string name="agy_status_waiting_code">Waiting for code</string>
     <string name="agy_status_submitting">Verifying…</string>
     <string name="agy_signin_button">Sign in with Google Antigravity</string>
-    <string name="agy_signin_hint">Uses official Google OAuth and the native Antigravity CLI inside Mika\'s Linux sandbox. No API key required.</string>
+    <string name="agy_signin_hint">Uses official Google OAuth and the native Antigravity CLI inside Nicole\'s Linux sandbox. No API key required.</string>
     <string name="agy_step_sandbox">Preparing Linux runtime…</string>
     <string name="agy_step_packages">Checking Linux tools…</string>
     <string name="agy_step_cli">Installing official Antigravity CLI…</string>

@@ -39,8 +39,13 @@ import kotlinx.serialization.json.put
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
-/** 一次 OpenCode 运行的上限:到点还没收尾就停(用户也可以提前停)。 */
-private const val OPENCODE_RUN_TIMEOUT_MS = 60 * 60_000L
+/** Forward `/skill <name> [rest]` as `/<name> [rest]` for OpenCode. */
+internal fun formatOpenCodeSkillPrompt(goal: String): String {
+    val m = Regex("""^/skill\s+(\S+)(?:\s+(.*))?$""", RegexOption.DOT_MATCHES_ALL).matchEntire(goal.trim()) ?: return goal
+    val name = m.groupValues[1].trimStart('/')
+    val rest = m.groupValues[2].trim()
+    return if (rest.isEmpty()) "/$name" else "/$name $rest"
+}
 
 /** 这个对话的下一次任务走不走 OpenCode 引擎:对话自己的设置优先,没有看全局开关。 */
 internal fun TaskRun.openCodeEngineSelected(): Boolean {
@@ -488,7 +493,8 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                 "permission.asked" -> {
                     val rid = props.strOrNull("id") ?: return@collect
                     val permName = props.strOrNull("permission").orEmpty()
-                    val mode = oc.settings.permissionMode
+                    val convOverride = runCatching { ConversationStore.shared(service).settings(conversationId).openCodePermission }.getOrNull()
+                    val mode = OpenCodePermissionMode.resolve(convOverride, oc.settings.permissionMode)
                     val safeRead = permName in setOf("read", "list", "glob", "grep", "todowrite", "todoread", "webfetch")
                     if (mode == OpenCodePermissionMode.Turbo || (mode == OpenCodePermissionMode.Auto && safeRead)) {
                         side.launch { runCatching { api.replyPermission(rid, dir, "once") } }
@@ -553,7 +559,8 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
         }
         append("[System note: For a task with 3 or more steps, maintain a plan using the todowrite tool and mark each item completed as soon as it finishes.]")
     }
-    val promptText = if (!hadSession) seedFromTurns(priorTurns, shownGoal, storageHint) else shownGoal
+    val effectiveGoal = formatOpenCodeSkillPrompt(shownGoal)
+    val promptText = if (!hadSession && !effectiveGoal.startsWith("/")) seedFromTurns(priorTurns, effectiveGoal, storageHint) else effectiveGoal
     // Ensure Mika external provider (`mika-<uuid>`) is loaded in the live OpenCode server before prompting.
     if (modelProvider?.startsWith("mika-") == true && !modelId.isNullOrBlank()) {
         val liveProviders = api.providersResult().getOrNull().orEmpty()
@@ -573,10 +580,10 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
         TaskState.Failed(humanizeOpenCodeError(rawErr, modelId), FailKind.Model)
     } else {
         prompted.set(true)
-        // 等收尾;期间把插进来的话也发给会话,并每 2s 兜底轮询一次防止 SSE 漏掉完成/报错事件
-        val deadline = System.currentTimeMillis() + OPENCODE_RUN_TIMEOUT_MS
+        // Wait with no hard time cap; steer queued input, poll session every 2s, and exit cleanly if server dies.
         var pollTicks = 0
-        while (!finished.isCompleted && System.currentTimeMillis() < deadline && !inbox.wasCancelled) {
+        var unhealthyStreak = 0
+        while (!finished.isCompleted && !inbox.wasCancelled) {
             delay(500)
             val steers = inbox.takeSteers()
             if (steers.isNotEmpty()) {
@@ -602,20 +609,27 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
                     }
                 }
             }
+            if (pollTicks % 20 == 0 && !finished.isCompleted) {
+                val alive = runCatching { api.healthVersion() != null }.getOrDefault(false)
+                if (alive) {
+                    unhealthyStreak = 0
+                } else if (++unhealthyStreak >= 3) {
+                    failure.set("OpenCode server stopped responding.")
+                    finished.complete(Unit)
+                }
+            }
         }
-        val timedOut = !finished.isCompleted && !inbox.wasCancelled
         eventsJob.cancel()
         collectJob.cancel()
-        if (inbox.wasCancelled || timedOut || failure.get() != null) {
+        if (inbox.wasCancelled || failure.get() != null) {
             withTimeoutOrNull(3_000L) { runCatching { api.abort(session.id, dir) } }
         }
-        // Drop the dirty OpenCode session after cancel/timeout so the next turn (even on a different model) starts clean.
-        if (inbox.wasCancelled || timedOut) {
+        // Drop the dirty OpenCode session after cancel so the next turn (even on a different model) starts clean.
+        if (inbox.wasCancelled) {
             oc.sessions.remove(conversationId)
         }
         when {
             inbox.wasCancelled -> TaskState.Cancelled
-            timedOut -> TaskState.Failed(tr(R.string.opencode_timeout), FailKind.TimeLimit)
             failure.get() != null -> TaskState.Failed(humanizeOpenCodeError(failure.get().orEmpty(), modelId), FailKind.Model)
             else -> {
                 val lastMsg = runCatching {

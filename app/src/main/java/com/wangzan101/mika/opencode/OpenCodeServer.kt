@@ -113,11 +113,22 @@ class OpenCodeServer(private val app: MikaApp, private val runtime: OpenCodeRunt
                 runCatching { com.wangzan101.mika.settings.GitHubSandbox.sync(dirs, app.github.account) }
                 val port = settings.port
                 val logFile = java.io.File(dirs.work, ".opencode-serve.log")
-                val cfgFile = java.io.File(dirs.work, ".mika-opencode-config.json")
+                // Never leave API keys inside /workspaces or process env; keep them only in owner-readable /root/.config/opencode/opencode.json.
+                runCatching { java.io.File(dirs.work, ".mika-opencode-config.json").delete() }
+                runCatching { dirs.ensureHome() }
+                val ocCfgDir = java.io.File(dirs.home, ".config/opencode")
+                val ocCfgFile = java.io.File(ocCfgDir, "opencode.json")
                 if (desiredConfig != null) {
-                    runCatching { cfgFile.writeText(desiredConfig) }
+                    runCatching {
+                        ocCfgDir.mkdirs()
+                        ocCfgFile.writeText(desiredConfig)
+                        ocCfgFile.setReadable(false, false)
+                        ocCfgFile.setReadable(true, true)
+                        ocCfgFile.setWritable(false, false)
+                        ocCfgFile.setWritable(true, true)
+                    }
                 } else {
-                    runCatching { cfgFile.delete() }
+                    runCatching { ocCfgFile.delete() }
                 }
                 runCatching { logFile.writeText("") }
                 val env = buildMap<String, String> {
@@ -129,17 +140,10 @@ class OpenCodeServer(private val app: MikaApp, private val runtime: OpenCodeRunt
                         put("GH_TOKEN", ghToken)
                         put("GITHUB_TOKEN", ghToken)
                     }
-                    if (desiredConfig != null) {
-                        // Pass via file path AND env content so OpenCode 1.x always picks up Mika's external providers.
-                        put("OPENCODE_CONFIG", "/workspaces/.mika-opencode-config.json")
-                        put("OPENCODE_CONFIG_CONTENT", desiredConfig)
-                    }
                 }
-                val syncCfgCmd = if (desiredConfig != null) {
-                    "mkdir -p /root/.config/opencode && cp -f /workspaces/.mika-opencode-config.json /root/.config/opencode/opencode.json; "
-                } else ""
+                val chmodCfgCmd = if (desiredConfig != null) "chmod 600 /root/.config/opencode/opencode.json 2>/dev/null || true; " else ""
                 // Never use `pkill -f` here: it matches this very `/bin/sh -c` command line and kills itself (exit 0).
-                val cmd = syncCfgCmd +
+                val cmd = chmodCfgCmd +
                     "if [ -f /workspaces/.opencode-serve.pid ]; then " +
                     "old=\$(cat /workspaces/.opencode-serve.pid 2>/dev/null); " +
                     "if [ -n \"\$old\" ] && [ \"\$old\" != \"\$\$\" ]; then kill \"\$old\" >/dev/null 2>&1 || true; sleep 0.2; fi; " +

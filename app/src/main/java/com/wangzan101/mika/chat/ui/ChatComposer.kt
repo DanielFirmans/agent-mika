@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,12 +47,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -62,7 +67,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import com.wangzan101.mika.opencode.OpenCodePermissionMode
 import com.wangzan101.mika.R
 import com.wangzan101.mika.settings.ChatInteractionMode
 import com.wangzan101.mika.settings.FeatureFlags
@@ -161,6 +172,11 @@ internal fun Composer(
     onTaskDetail: (String) -> Unit = {},
     /** 进度条里等手机座位的那一行:跳到占着手机的对话。 */
     onTaskJump: (String) -> Unit = {},
+    isOpenCode: Boolean = false,
+    localPermMode: OpenCodePermissionMode = OpenCodePermissionMode.Default,
+    globalPermMode: OpenCodePermissionMode = OpenCodePermissionMode.Default,
+    onSelectLocalPerm: (OpenCodePermissionMode) -> Unit = {},
+    onCardHeight: (Int) -> Unit = {},
 ) {
     val c = MikaTheme.colors
     var fieldFocused by remember { mutableStateOf(false) }
@@ -216,7 +232,7 @@ internal fun Composer(
             .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
             .padding(start = ComposerInset, end = ComposerInset, top = 10.dp, bottom = 6.dp),
     ) {
-        Column(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().onSizeChanged { onCardHeight(it.height) }) {
             DeskTray(deskTasks, reduceMotion, backdrop, onStopTask, onTaskDetail, onTaskJump)
             FollowUpTray(
                 queued, active = mode != ComposerMode.Idle,
@@ -259,13 +275,22 @@ internal fun Composer(
             }
             SlashCommandPopup(
                 text = text,
+                isOpenCode = isOpenCode,
                 onPick = { cmd ->
-                    val range = findActiveSlashRange(text)
+                    val range = findActiveSlashRange(text, availableSlashCommands(isOpenCode))
                     val before = if (range != null) text.substring(0, range.first) else ""
                     val after = if (range != null) text.substring(range.last + 1).trimStart() else ""
                     val insert = if (cmd.immediate && cmd.argsHint.isEmpty() && after.isEmpty() && before.isEmpty()) "/${cmd.name}" else "/${cmd.name} "
                     val next = before + insert + after
                     fieldValue = TextFieldValue(next, TextRange((before + insert).length))
+                    onText(next)
+                },
+                onPickSkill = { skillName ->
+                    val replaceStart = text.lastIndexOf("/skill", ignoreCase = true).coerceAtLeast(0)
+                    val before = text.substring(0, replaceStart)
+                    val insert = "/skill $skillName "
+                    val next = before + insert
+                    fieldValue = TextFieldValue(next, TextRange(next.length))
                     onText(next)
                 },
             )
@@ -365,16 +390,24 @@ internal fun Composer(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Box(Modifier.weight(1f, fill = false), contentAlignment = Alignment.CenterStart) {
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                                 MainModelChip(mainModel, onClick = onMainModel, onReset = onResetMainModel)
                             }
-                            ChatTaskModeSwitch(
-                                mode = chatMode,
-                                reduceMotion = reduceMotion,
-                                onSelect = { selected ->
-                                    if (chatMode != selected) flags.setChatInteractionMode(selected)
-                                },
-                            )
+                            if (isOpenCode) {
+                                LocalPermissionsChip(
+                                    selected = localPermMode,
+                                    globalMode = globalPermMode,
+                                    onSelect = onSelectLocalPerm,
+                                )
+                            } else {
+                                ChatTaskModeSwitch(
+                                    mode = chatMode,
+                                    reduceMotion = reduceMotion,
+                                    onSelect = { selected ->
+                                        if (chatMode != selected) flags.setChatInteractionMode(selected)
+                                    },
+                                )
+                            }
                         }
                         // 话筒常驻:按住才听(或Tap模式单击),键盘出来以后长按输入框留给系统选字
                         if (vh != null) {
@@ -517,5 +550,145 @@ private fun ModeSegment(
             maxLines = 1,
             softWrap = false,
         )
+    }
+}
+
+/** Antigravity-styled Local Permissions selector shown in OpenCode engine mode next to the mic button. */
+@Composable
+private fun LocalPermissionsChip(
+    selected: OpenCodePermissionMode,
+    globalMode: OpenCodePermissionMode,
+    onSelect: (OpenCodePermissionMode) -> Unit,
+) {
+    val c = MikaTheme.colors
+    val density = LocalDensity.current
+    val screenW = LocalConfiguration.current.screenWidthDp.dp
+    val popupW = (screenW * 0.80f).coerceIn(256.dp, 360.dp)
+    var open by remember { mutableStateOf(false) }
+    val chipLabel = when (selected) {
+        OpenCodePermissionMode.RequestReview -> "Review"
+        else -> selected.label
+    }
+    Box {
+        Row(
+            Modifier
+                .height(34.dp)
+                .clip(CircleShape)
+                .background(c.fill)
+                .border(1.dp, c.edge, CircleShape)
+                .clickable { open = !open }
+                .padding(horizontal = 10.dp)
+                .testTag("composer-local-permissions"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Icon(MikaIcons.Lock, contentDescription = "Local Permissions", modifier = Modifier.size(13.dp), tint = c.ink2)
+            Text(
+                chipLabel,
+                style = MikaType.Caption.copy(fontWeight = FontWeight.Medium),
+                color = c.ink,
+                maxLines = 1,
+                softWrap = false,
+            )
+            Icon(MikaIcons.ChevronDown, contentDescription = null, modifier = Modifier.size(13.dp), tint = c.ink3)
+        }
+        if (open) {
+            val offsetY = -with(density) { 42.dp.roundToPx() }
+            Popup(
+                alignment = Alignment.BottomEnd,
+                offset = IntOffset(0, offsetY),
+                onDismissRequest = { open = false },
+                properties = PopupProperties(focusable = true),
+            ) {
+                val shape = RoundedCornerShape(18.dp)
+                Column(
+                    Modifier
+                        .width(popupW)
+                        .shadow(18.dp, shape)
+                        .clip(shape)
+                        .background(Color(0xFF17171B))
+                        .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
+                        .padding(vertical = 8.dp)
+                        .testTag("local-permissions-popup"),
+                ) {
+                    Text(
+                        "Local Permissions",
+                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        style = MikaType.Caption.copy(fontWeight = FontWeight.Medium, fontSize = 12.sp),
+                        color = Color(0xFF9A9AA6),
+                        maxLines = 1,
+                    )
+                    val resolvedGlobal = OpenCodePermissionMode.resolve(null, globalMode).label
+                    OpenCodePermissionMode.entries.forEach { mode ->
+                        val isSelected = selected == mode
+                        val icon = when (mode) {
+                            OpenCodePermissionMode.RequestReview -> MikaIcons.Shield
+                            OpenCodePermissionMode.Default -> MikaIcons.Lock
+                            OpenCodePermissionMode.Auto -> MikaIcons.Spark
+                            OpenCodePermissionMode.Turbo -> MikaIcons.Bolt
+                        }
+                        val sub = when (mode) {
+                            OpenCodePermissionMode.Default -> "Uses Settings ($resolvedGlobal)"
+                            else -> mode.summary
+                        }
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .background(if (isSelected) Color.White.copy(alpha = 0.06f) else Color.Transparent)
+                                .clickable {
+                                    onSelect(mode)
+                                    open = false
+                                }
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = if (isSelected) Color.White else Color(0xFFA0A0AC))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        mode.label,
+                                        style = MikaType.BodyStrong.copy(fontSize = 14.sp),
+                                        color = Color(0xFFF2F2F7),
+                                        maxLines = 1,
+                                    )
+                                    if (mode == OpenCodePermissionMode.Default) {
+                                        Box(
+                                            Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(Color.White.copy(alpha = 0.09f))
+                                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                                        ) {
+                                            Text(
+                                                "From settings",
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = Color(0xFFB4B4C0),
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                }
+                                Text(
+                                    sub,
+                                    style = MikaType.Hint.copy(fontSize = 11.5.sp),
+                                    color = Color(0xFF8E8E9A),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (isSelected) {
+                                Icon(MikaIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp), tint = c.accent)
+                            } else {
+                                Spacer(Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

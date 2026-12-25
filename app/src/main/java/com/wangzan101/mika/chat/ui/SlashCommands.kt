@@ -28,9 +28,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.wangzan101.mika.cap.sandbox.SandboxDirs
+import java.io.File
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -138,6 +141,59 @@ val SLASH_COMMANDS: List<SlashCommandSpec> = listOf(
     SlashCommandSpec("compact", "", "Summarize conversation to save tokens", immediate = true),
 )
 
+private val OPENCODE_SKILL_COMMAND = SlashCommandSpec("skill", "<name>", "Run installed OpenCode skill")
+
+internal fun availableSlashCommands(isOpenCode: Boolean): List<SlashCommandSpec> =
+    if (isOpenCode) SLASH_COMMANDS + OPENCODE_SKILL_COMMAND else SLASH_COMMANDS
+
+private val SKILL_QUERY_RE = Regex("""(?:^|\s)/skill\s+(\S*)$""", RegexOption.IGNORE_CASE)
+
+/** Returns the typed skill filter right after `/skill ` (empty string right after space), or null when inactive. */
+internal fun findActiveSkillQuery(text: String): String? {
+    if (text.contains('\n')) return null
+    return SKILL_QUERY_RE.find(text)?.groupValues?.getOrNull(1)?.lowercase(Locale.ROOT)
+}
+
+/** Reads installed OpenCode skills/commands from `dirs.home/.config/opencode/{skills,commands}`. */
+internal fun listOpenCodeSkills(context: Context): List<Pair<String, String>> = runCatching {
+    val base = File(SandboxDirs(context).home, ".config/opencode")
+    val found = linkedMapOf<String, String>()
+    fun frontmatterDesc(file: File, fallback: String): String = runCatching {
+        file.bufferedReader().useLines { lines ->
+            val head = lines.take(20).toList()
+            head.firstOrNull { it.trimStart().startsWith("description:", ignoreCase = true) }
+                ?.substringAfter(':')
+                ?.trim()
+                ?.trim('"', '\'')
+                ?.takeIf { it.isNotEmpty() }
+                ?: fallback
+        }
+    }.getOrDefault(fallback)
+    val skillsDir = File(base, "skills")
+    if (skillsDir.isDirectory) {
+        skillsDir.listFiles().orEmpty().sortedBy { it.name.lowercase(Locale.ROOT) }.forEach { entry ->
+            when {
+                entry.isDirectory -> {
+                    val skillMd = File(entry, "SKILL.md")
+                    if (skillMd.isFile) found.putIfAbsent(entry.name, frontmatterDesc(skillMd, "OpenCode skill"))
+                }
+                entry.isFile && entry.extension.equals("md", ignoreCase = true) -> {
+                    found.putIfAbsent(entry.nameWithoutExtension, frontmatterDesc(entry, "OpenCode skill"))
+                }
+            }
+        }
+    }
+    val cmdsDir = File(base, "commands")
+    if (cmdsDir.isDirectory) {
+        cmdsDir.listFiles().orEmpty().sortedBy { it.name.lowercase(Locale.ROOT) }.forEach { entry ->
+            if (entry.isFile && entry.extension.equals("md", ignoreCase = true)) {
+                found.putIfAbsent(entry.nameWithoutExtension, frontmatterDesc(entry, "OpenCode command"))
+            }
+        }
+    }
+    found.entries.map { it.key to it.value }
+}.getOrDefault(emptyList())
+
 private fun isDownloadUrlToken(token: String): Boolean =
     token.startsWith("http://", true) || token.startsWith("https://", true) || token.startsWith("magnet:", true)
 
@@ -166,7 +222,7 @@ internal fun normalizeSlashInput(rawInput: String): String {
 }
 
 /** Finds an active `/query` token at the start of input or after whitespace (ignoring slashes inside URLs). */
-internal fun findActiveSlashRange(text: String): IntRange? {
+internal fun findActiveSlashRange(text: String, commands: List<SlashCommandSpec> = SLASH_COMMANDS): IntRange? {
     if (text.contains('\n')) return null
     val slashIdx = text.lastIndexOf('/')
     if (slashIdx < 0) return null
@@ -174,7 +230,7 @@ internal fun findActiveSlashRange(text: String): IntRange? {
     val spaceIdx = text.indexOf(' ', startIndex = slashIdx)
     val firstToken = (if (spaceIdx < 0) text.substring(slashIdx + 1) else text.substring(slashIdx + 1, spaceIdx)).lowercase(Locale.ROOT)
     // Hide once a complete command is already typed followed by arguments.
-    if (spaceIdx >= 0 && firstToken.isNotEmpty() && SLASH_COMMANDS.any { it.name == firstToken }) return null
+    if (spaceIdx >= 0 && firstToken.isNotEmpty() && commands.any { it.name == firstToken }) return null
     val end = if (spaceIdx < 0) text.length else spaceIdx
     return slashIdx until end
 }
@@ -185,11 +241,70 @@ internal fun SlashCommandPopup(
     text: String,
     onPick: (SlashCommandSpec) -> Unit,
     modifier: Modifier = Modifier,
+    isOpenCode: Boolean = false,
+    onPickSkill: (String) -> Unit = {},
 ) {
-    val range = findActiveSlashRange(text) ?: return
+    val context = LocalContext.current
+    val skillQuery = if (isOpenCode) findActiveSkillQuery(text) else null
+    if (skillQuery != null) {
+        val skills by produceState<List<Pair<String, String>>>(emptyList(), context) {
+            value = withContext(Dispatchers.IO) { listOpenCodeSkills(context) }
+        }
+        val matches = remember(skills, skillQuery) {
+            skills.filter { (name, desc) ->
+                skillQuery.isEmpty() || name.lowercase(Locale.ROOT).startsWith(skillQuery) ||
+                    name.lowercase(Locale.ROOT).contains(skillQuery) || desc.lowercase(Locale.ROOT).contains(skillQuery)
+            }
+        }
+        if (matches.isEmpty()) return
+        val c = MikaTheme.colors
+        val shape = RoundedCornerShape(16.dp)
+        Column(
+            modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp)
+                .heightIn(max = 126.dp)
+                .clip(shape)
+                .background(c.surface)
+                .border(1.dp, c.hair, shape)
+                .keepsKeyboard()
+                .verticalScroll(rememberScrollState()),
+        ) {
+            matches.forEachIndexed { idx, (skillName, desc) ->
+                if (idx > 0) Box(Modifier.fillMaxWidth().height(0.5.dp).background(c.hair.copy(alpha = 0.5f)))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(42.dp)
+                        .clickable { onPickSkill(skillName) }
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        skillName,
+                        style = MikaType.BodyStrong.copy(fontFamily = FontFamily.Monospace, fontSize = 14.sp),
+                        color = c.accent,
+                        maxLines = 1,
+                    )
+                    Text(
+                        desc,
+                        style = MikaType.Hint.copy(fontSize = 11.5.sp),
+                        color = c.ink2,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+        return
+    }
+    val commands = remember(isOpenCode) { availableSlashCommands(isOpenCode) }
+    val range = findActiveSlashRange(text, commands) ?: return
     val query = text.substring(range.first + 1, range.last + 1).lowercase(Locale.ROOT)
-    val matches = remember(query) {
-        SLASH_COMMANDS.filter { query.isEmpty() || it.name.startsWith(query) || it.description.lowercase().contains(query) }
+    val matches = remember(query, commands) {
+        commands.filter { query.isEmpty() || it.name.startsWith(query) || it.description.lowercase().contains(query) }
     }
     if (matches.isEmpty()) return
     val c = MikaTheme.colors
@@ -295,6 +410,7 @@ suspend fun handleSlashCommand(
     host: SlashHostActions,
     onNewChat: () -> Unit,
     afterTurnIndex: Int = Int.MAX_VALUE,
+    isOpenCode: Boolean = false,
 ): SlashOutcome {
     val trimmed = normalizeSlashInput(rawInput)
     if (!trimmed.startsWith("/")) return SlashOutcome.NotSlash
@@ -432,6 +548,21 @@ suspend fun handleSlashCommand(
             else runSandboxCmd(app, arg, "$ $arg")
         }
         "compact" -> SlashOutcome.ForwardPrompt(buildCompactPrompt())
+        "skill" -> {
+            if (!isOpenCode) {
+                SlashOutcome.NotSlash
+            } else if (arg.isEmpty()) {
+                val skills = withContext(Dispatchers.IO) { listOpenCodeSkills(context) }
+                val body = if (skills.isEmpty()) {
+                    "No OpenCode skills installed yet.\nPut skills under ~/.config/opencode/skills/<name>/SKILL.md or commands under ~/.config/opencode/commands/<name>.md."
+                } else {
+                    skills.joinToString("\n") { (n, d) -> "• /skill $n — $d" }
+                }
+                SlashOutcome.ShowDialog("OpenCode skills", body)
+            } else {
+                SlashOutcome.ForwardPrompt("/skill $arg")
+            }
+        }
         "learn" -> {
             val topic = if (arg.isNotEmpty()) arg else "materi/file yang saya kirim"
             val display = if (arg.isNotEmpty()) "/learn $arg" else "/learn"

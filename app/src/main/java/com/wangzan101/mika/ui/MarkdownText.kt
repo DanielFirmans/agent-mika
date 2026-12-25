@@ -48,6 +48,10 @@ import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -60,7 +64,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -121,6 +127,7 @@ data class MarkdownLook(
 )
 
 val LocalMarkdownLook = staticCompositionLocalOf { MarkdownLook() }
+private val LocalInlineCodeFill = staticCompositionLocalOf { Color.Unspecified }
 
 @Composable
 fun MarkdownText(markdown: String, style: TextStyle, modifier: Modifier = Modifier, streaming: Boolean = false, reportStyle: Boolean = false) {
@@ -168,12 +175,15 @@ internal fun MarkdownDocument(markdown: String, streaming: Boolean = false, repo
             else -> colors.accent
         }
     }
+    val resolvedCodeFill = remember(look.codeFill, codeTint, colors.isDark) {
+        look.codeFill.takeOrElse { codeTint.copy(alpha = if (colors.isDark) 0.16f else 0.12f) }
+    }
     val styles = remember(colors, reportStyle, look, codeTint) {
         MarkdownModel.Styles.of(
             colors,
             if (reportStyle) FontWeight.Bold else FontWeight.SemiBold,
             strongColor = look.strongInk,
-            codeFill = look.codeFill.takeOrElse { codeTint.copy(alpha = if (colors.isDark) 0.16f else 0.12f) },
+            codeFill = Color.Unspecified,
             codeInk = codeTint,
         )
     }
@@ -196,7 +206,11 @@ internal fun MarkdownDocument(markdown: String, streaming: Boolean = false, repo
             }
         }
     }
-    CompositionLocalProvider(LocalUriHandler provides uriHandler, LocalReportStyle provides reportStyle) {
+    CompositionLocalProvider(
+        LocalUriHandler provides uriHandler,
+        LocalReportStyle provides reportStyle,
+        LocalInlineCodeFill provides resolvedCodeFill,
+    ) {
         content(blocks)
     }
 }
@@ -299,10 +313,65 @@ private fun JustifiedText(text: AnnotatedString, style: TextStyle, modifier: Mod
         }
         out.toAnnotatedString()
     }
-    Text(
+    StyledMdText(
         spaced,
         style = style.copy(textAlign = TextAlign.Start),
         modifier = modifier.fillMaxWidth().onSizeChanged { widthPx = it.width },
+    )
+}
+
+/** Draws rounded pill backgrounds behind inline code annotations without altering copyable text. */
+@Composable
+private fun StyledMdText(
+    text: AnnotatedString,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+) {
+    val fill = LocalInlineCodeFill.current
+    val hasInlineCode = remember(text, fill) {
+        fill.isSpecified && text.isNotEmpty() && text.getStringAnnotations(MarkdownModel.INLINE_CODE_TAG, 0, text.length).isNotEmpty()
+    }
+    if (!hasInlineCode) {
+        Text(text, modifier = modifier, style = style)
+        return
+    }
+    var layout by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
+    val density = LocalDensity.current
+    val hPad = with(density) { 2.dp.toPx() }
+    val vInset = with(density) { 1.dp.toPx() }
+    val radius = with(density) { 5.dp.toPx() }
+    Text(
+        text,
+        modifier = modifier.drawBehind {
+            val res = layout ?: return@drawBehind
+            val anns = text.getStringAnnotations(MarkdownModel.INLINE_CODE_TAG, 0, text.length)
+            for (ann in anns) {
+                val start = ann.start.coerceIn(0, text.length - 1)
+                val end = (ann.end - 1).coerceIn(start, text.length - 1)
+                val firstLine = res.getLineForOffset(start)
+                val lastLine = res.getLineForOffset(end)
+                for (line in firstLine..lastLine) {
+                    val segStart = maxOf(start, res.getLineStart(line))
+                    val segEnd = minOf(end, (res.getLineEnd(line, visibleEnd = true) - 1).coerceAtLeast(segStart))
+                    val a = res.getBoundingBox(segStart)
+                    val b = res.getBoundingBox(segEnd)
+                    val left = minOf(a.left, b.left) - hPad
+                    val right = maxOf(a.right, b.right) + hPad
+                    val top = res.getLineTop(line) + vInset
+                    val bottom = res.getLineBottom(line) - vInset
+                    if (right > left && bottom > top) {
+                        drawRoundRect(
+                            color = fill,
+                            topLeft = Offset(left, top),
+                            size = Size(right - left, bottom - top),
+                            cornerRadius = CornerRadius(radius, radius),
+                        )
+                    }
+                }
+            }
+        },
+        style = style,
+        onTextLayout = { layout = it },
     )
 }
 
@@ -313,11 +382,10 @@ private fun Block(b: MdBlock, style: TextStyle, depth: Int) {
     when (b) {
         is MdBlock.Para -> {
             val text = remember(b.text, find) { b.text.withFind(find) }
-            if (style.justified) JustifiedText(text, style, Modifier.fillMaxWidth()) else Text(text, style = style)
+            if (style.justified) JustifiedText(text, style, Modifier.fillMaxWidth()) else StyledMdText(text, style = style)
         }
-        is MdBlock.Heading -> Text(
+        is MdBlock.Heading -> StyledMdText(
             remember(b.text, find) { b.text.withFind(find) },
-            Modifier.padding(top = if (LocalReportStyle.current) 12.dp else if (look.flatHeadings) 4.dp else 2.dp),
             style = style.copy(
                 color = look.strongInk.takeOrElse { style.color },
                 fontSize = if (look.flatHeadings) (style.fontSize.value + if (b.level <= 2) 1f else 0.5f).sp
@@ -328,6 +396,7 @@ private fun Block(b: MdBlock, style: TextStyle, depth: Int) {
                 // 标题保持左对齐:两端对齐会把两行以上的标题也拉满,标题不该被撑开
                 textAlign = TextAlign.Start,
             ),
+            modifier = Modifier.padding(top = if (LocalReportStyle.current) 12.dp else if (look.flatHeadings) 4.dp else 2.dp),
         )
         is MdBlock.Code -> CodeBlock(b, style)
         is MdBlock.Quote -> if (look.quoteFill.isSpecified) {
@@ -376,7 +445,7 @@ private fun TableBlock(t: MdBlock.Table, style: TextStyle) {
                                 .then(if (r == 0) Modifier.background(MikaTheme.colors.fill) else Modifier)
                                 .padding(horizontal = if (report) 12.dp else 9.dp, vertical = if (report) 12.dp else 6.dp),
                         ) {
-                            Text(
+                            StyledMdText(
                                 remember(cell, find) { cell.withFind(find) },
                                 style = if (r == 0) cellStyle.copy(fontWeight = FontWeight.SemiBold) else cellStyle,
                             )

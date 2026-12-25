@@ -13,10 +13,10 @@
     <string name="assistant_auto_attach_sub">Matikan agar langsung mengetik bersih dulu, lalu tekan Tanya tentang layar saat perlu.</string>
     <string name="assistant_auto_attach_title">Otomatis screenshot saat panggil via tombol daya</string>
     <string name="assistant_hint_named">Tanya %1$s…</string>
-    <string name="biometric_lock_sub">Minta sidik jari atau kunci layar saat membuka Mika</string>
+    <string name="biometric_lock_sub">Minta sidik jari atau kunci layar saat membuka Nicole</string>
     <string name="biometric_lock_title">Kunci biometrik aplikasi</string>
     <string name="biometric_prompt_subtitle">Konfirmasi identitas untuk membuka chat &amp; vault</string>
-    <string name="biometric_prompt_title">Buka Kunci Mika</string>
+    <string name="biometric_prompt_title">Buka Kunci Nicole</string>
     <string name="biometric_unlock_button">Buka Kunci</string>
     <string name="briefing_all_day">Seharian</string>
     <string name="briefing_calendar_heading">Jadwal Kalender Hari Ini</string>
@@ -52,7 +52,7 @@
     <string name="delete">Hapus</string>
     <string name="downloads_add_heading">Tambah tautan atau video</string>
     <string name="downloads_cancel">Batal</string>
-    <string name="downloads_channel_name">Unduhan Mika</string>
+    <string name="downloads_channel_name">Unduhan Nicole</string>
     <string name="downloads_clear_done">Bersihkan selesai</string>
     <string name="downloads_clipboard_detected">Tautan terdeteksi di clipboard</string>
     <string name="downloads_delete">Hapus</string>
@@ -227,7 +227,7 @@
     <string name="obsidian_connected_badge">Terhubung</string>
     <string name="obsidian_enable_sync">Auto-sinkron ke Obsidian</string>
     <string name="obsidian_encrypted_note">Database asli tetap terenkripsi; file .md ditulis khusus di folder Vault</string>
-    <string name="obsidian_footer_note">File memory.bin internal Mika tetap terenkripsi penuh; menyalakan sync hanya menyalin salinan Markdown bersih agar mudah dibaca di Obsidian.</string>
+    <string name="obsidian_footer_note">File memory.bin internal Nicole tetap terenkripsi penuh; menyalakan sync hanya menyalin salinan Markdown bersih agar mudah dibaca di Obsidian.</string>
     <string name="obsidian_last_synced">Terakhir sinkron: %1$s</string>
     <string name="obsidian_not_connected">Belum terhubung</string>
     <string name="obsidian_pick_folder">Pilih folder Vault Obsidian</string>
@@ -274,7 +274,7 @@
     <string name="reminders_channel_standard_desc">Notifikasi pengingat dengan tombol Selesai &amp; Tunda</string>
     <string name="reminders_done_n">Selesai (%1$d)</string>
     <string name="reminders_edit">Edit pengingat</string>
-    <string name="reminders_empty_active">Belum ada pengingat aktif. Ketuk + atau minta Mika mengingatkanmu.</string>
+    <string name="reminders_empty_active">Belum ada pengingat aktif. Ketuk + atau minta Nicole mengingatkanmu.</string>
     <string name="reminders_empty_done">Belum ada pengingat yang selesai.</string>
     <string name="reminders_field_note">Catatan (opsional)</string>
     <string name="reminders_field_note_hint">Detail tambahan saat alarm berbunyi</string>
@@ -359,7 +359,7 @@
     <string name="widget_briefing">Briefing</string>
     <string name="widget_capture">Catat</string>
     <string name="widget_meeting">Rapat</string>
-    <string name="widget_name">Mika Asisten Cepat</string>
+    <string name="widget_name">Nicole Asisten Cepat</string>
     <string name="finance_add">+ Tambah</string>
     <string name="finance_add_asset_title">Tambah Aset / Lot PnL</string>
     <string name="finance_add_card">Tambah Kartu / Dompet</string>
@@ -435,7 +435,7 @@
     <string name="finance_upcoming_heading">Akan Datang</string>
     <string name="finance_used_this_month">Terpakai bulan ini</string>
     <string name="snap_act_short">Snap &amp; Aksi</string>
-    <string name="tk_ask_mika">Tanya Mika</string>
+    <string name="tk_ask_mika">Tanya Nicole</string>
     <string name="tk_clear">Bersihkan</string>
     <string name="tk_clip_capture">Tangkap Clipboard</string>
     <string name="tk_clip_clear_unpinned">Hapus Non-Pin</string>
@@ -670,7 +670,7 @@
     <string name="tk_section_focus_habits">Fokus, Lokasi &amp; Habit</string>
     <string name="tk_section_study_safety">Belajar, Keamanan &amp; Utilitas</string>
     <string name="tool_habit_manage">Kelola habit &amp; jurnal</string>
-    <string name="tool_mika_toolkit">Jalankan fitur bawaan Mika</string>
+    <string name="tool_mika_toolkit">Jalankan fitur bawaan Nicole</string>
     <string name="translate_mode_mlkit_desc">Mode kilat offline Google ML Kit (~0,3 detik, 0 kuota)</string>
     <string name="translate_mode_mlkit_short">Kilat (ML Kit Offline)</string>
     <string name="trig_short">Trigger</string>
@@ -693,13 +693,13 @@
     <string name="vt_unlock_btn">Buka dengan Sidik Jari</string>
     <string name="widget_agenda_empty">Belum ada pengingat atau alarm terjadwal</string>
     <string name="widget_agenda_habit_badge">%1$d/%2$d Habit</string>
-    <string name="widget_agenda_title">Agenda Mika</string>
+    <string name="widget_agenda_title">Agenda Nicole</string>
     <string name="widget_finance_cash_fmt">Kas %s</string>
     <string name="widget_finance_hide">Tutup</string>
     <string name="widget_finance_left_label">Sisa budget bulan ini</string>
     <string name="widget_finance_show">Lihat</string>
     <string name="widget_finance_spent_fmt">Keluar %s</string>
-    <string name="widget_finance_title">Dompet Mika</string>
+    <string name="widget_finance_title">Dompet Nicole</string>
     <string name="widget_focus_break">Istirahat</string>
     <string name="widget_focus_pause">Jeda</string>
     <string name="widget_focus_ready">Siap</string>
@@ -839,7 +839,7 @@
     <string name="chat_mode_chat">Chat</string>
     <string name="chat_mode_task">Task</string>
     <string name="chat_mode_placeholder">Tanya apa saja (mode Chat)...</string>
-    <string name="qs_pause_mika_label">Jeda Mika</string>
+    <string name="qs_pause_mika_label">Jeda Nicole</string>
     <string name="qs_pause_mika_paused">Dijeda</string>
     <string name="qs_pause_mika_active">Aktif</string>
     <string name="drawer_move_focus">Pindahkan ke ...</string>

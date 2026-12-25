@@ -952,6 +952,7 @@ class ConversationStore(
             str(o, "engine")?.takeIf(String::isNotEmpty),
             str(o, "memoryScope")?.takeIf(String::isNotEmpty),
             (o["memoryDisabled"] as? JsonPrimitive)?.contentOrNull == "true",
+            str(o, "openCodePermission")?.takeIf(String::isNotEmpty),
         )
     }.getOrDefault(ConversationSettings())
     }
@@ -989,6 +990,7 @@ class ConversationStore(
                     settings.engine?.let { put("engine", it) }
                     settings.memoryScope?.let { put("memoryScope", it) }
                     if (settings.memoryDisabled) put("memoryDisabled", true)
+                    settings.openCodePermission?.let { put("openCodePermission", it) }
                 }
                 AtomicFiles.write(f, json.toString(), durable = false)
                 true

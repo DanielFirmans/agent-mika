@@ -482,19 +482,19 @@ class McpServerStore(
                 StdioMcpEndpoint.connect(
                     serverId = config.id, command = argv, launcher = launcher, workspace = workspace,
                     environment = environment, timeoutSec = config.timeoutSec,
-                    clientName = "Mika", clientVersion = BuildConfig.VERSION_NAME,
+                    clientName = "Nicole", clientVersion = BuildConfig.VERSION_NAME,
                 ).map { it as McpRpcEndpoint }
             }
             "http-sse" -> LegacySseMcpEndpoint.connect(
                 serverId = config.id, url = config.url, http = http,
                 timeoutSec = config.timeoutSec,
-                clientName = "Mika", clientVersion = BuildConfig.VERSION_NAME,
+                clientName = "Nicole", clientVersion = BuildConfig.VERSION_NAME,
                 headerSource = { authHeaders(config) },
             ).map { it as McpRpcEndpoint }
             else -> HttpMcpEndpoint.connect(
                 serverId = config.id, url = config.url, http = http,
                 timeoutSec = config.timeoutSec,
-                clientName = "Mika", clientVersion = BuildConfig.VERSION_NAME,
+                clientName = "Nicole", clientVersion = BuildConfig.VERSION_NAME,
                 headerSource = { authHeaders(config) },
             ).map { it as McpRpcEndpoint }
         }

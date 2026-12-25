@@ -207,4 +207,29 @@ class UsageQueryTest {
         UsagePurpose.entries.forEach { assertEquals(it, UsagePurpose.of(it.key)) }
         assertEquals(UsagePurpose.Other, UsagePurpose.of("summarize"))
     }
+
+    @Test fun builtInUsageProvidersAreLabeledAndNotDeleted() {
+        val now = Instant.parse("2026-10-27T10:20:00Z")
+        val h = hourOf(now)
+        val s = snap(
+            row(h, "opencode:mika-abc", "glm-5", input = 20, output = 10),
+            row(h, "google-decision", "gemini-flash", UsagePurpose.Other, input = 5),
+            row(h, "jev-decision", "jev-1", UsagePurpose.Other, input = 3),
+            row(h, "removed-custom", "x", input = 2),
+            names = mapOf("removed-custom" to "Old Custom"),
+        )
+        val r = UsageQuery.report(s, UsageRange.Last24Hours, now, utc, emptyMap())
+        val oc = r.provider("opencode:mika-abc")!!
+        val google = r.provider("google-decision")!!
+        val jev = r.provider("jev-decision")!!
+        val gone = r.provider("removed-custom")!!
+        assertEquals("OpenCode", oc.name)
+        assertFalse(oc.deleted)
+        assertEquals("Google", google.name)
+        assertFalse(google.deleted)
+        assertEquals("Jev", jev.name)
+        assertFalse(jev.deleted)
+        assertEquals("Old Custom", gone.name)
+        assertTrue(gone.deleted)
+    }
 }

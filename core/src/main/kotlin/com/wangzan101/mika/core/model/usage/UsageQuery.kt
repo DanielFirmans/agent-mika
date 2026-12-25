@@ -159,9 +159,10 @@ object UsageQuery {
             val sortedModels = models.sortedWith(compareByDescending<Triple<String, UsageTotals, List<PurposeUsage>>> { it.second.tokens }
                 .thenByDescending { it.second.calls }.thenBy { it.first })
                 .map { (m, t, ps) -> ModelUsage(m, t, share(t, pTotal), ps) }
-            val name = live[pid] ?: snapshot.providerNames[pid] ?: pid
+            val builtIn = builtInProviderName(pid)
+            val name = live[pid] ?: builtIn ?: snapshot.providerNames[pid] ?: pid
             ProviderUsage(
-                pid, name, deleted = pid !in live, totals = pTotal, share = share(pTotal, total), models = sortedModels,
+                pid, name, deleted = pid !in live && builtIn == null, totals = pTotal, share = share(pTotal, total), models = sortedModels,
                 order = liveOrder[pid] ?: goneOrder.getValue(pid),
             )
         }.sortedWith(compareByDescending<ProviderUsage> { it.totals.tokens }.thenByDescending { it.totals.calls }.thenBy { it.order })
@@ -185,4 +186,12 @@ object UsageQuery {
 
     private fun share(part: UsageTotals, whole: UsageTotals): Double =
         if (whole.tokens <= 0) 0.0 else part.tokens.toDouble() / whole.tokens
+
+    /** Virtual built-in usage buckets (never stored in ProviderStore) keep clean labels instead of "(deleted)". */
+    internal fun builtInProviderName(id: String): String? = when {
+        id == "opencode" || id.startsWith("opencode:") -> "OpenCode"
+        id == "google-decision" -> "Google"
+        id == "jev-decision" -> "Jev"
+        else -> null
+    }
 }

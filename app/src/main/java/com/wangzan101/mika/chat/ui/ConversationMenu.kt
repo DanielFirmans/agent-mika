@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -185,7 +187,11 @@ internal fun LongPressMenu(
     BackHandler(onBack = onDismiss)
     Layout(
         content = {
-            lifted()
+            if (!showPanel) {
+                Box(Modifier.verticalScroll(rememberScrollState())) { lifted() }
+            } else {
+                lifted()
+            }
             if (showPanel) {
                 MenuCard {
                     entries.forEachIndexed { i, e ->
@@ -208,7 +214,8 @@ internal fun LongPressMenu(
         val w = constraints.maxWidth
         val h = constraints.maxHeight
         val rowW = bounds.width.roundToInt().coerceIn(0, w)
-        val lifted = measurables[0].measure(Constraints(minWidth = rowW, maxWidth = rowW, maxHeight = (h / 2).coerceAtLeast(0)))
+        val liftedMaxH = (if (!showPanel) (h * 0.70f).roundToInt() else h / 2).coerceAtLeast(0)
+        val lifted = measurables[0].measure(Constraints(minWidth = rowW, maxWidth = rowW, maxHeight = liftedMaxH))
         val menu = measurables.getOrNull(1)?.let {
             val menuW = min(MenuWidth.roundToPx(), w).coerceAtLeast(0)
             it.measure(Constraints(minWidth = menuW, maxWidth = menuW, maxHeight = h))
@@ -218,6 +225,15 @@ internal fun LongPressMenu(
             val origin = coordinates?.positionInWindow() ?: Offset.Zero
             val top = max(0f, insets.getTop(this@Layout) - origin.y)
             val bottom = min(h.toFloat(), view.rootView.height - insets.getBottom(this@Layout) - origin.y)
+            if (!showPanel) {
+                val cx = ((w - lifted.width) / 2f).roundToInt()
+                val cy = ((top + bottom - lifted.height) / 2f).roundToInt().coerceAtLeast(top.roundToInt())
+                lifted.placeWithLayer(cx, cy) {
+                    scaleX = 1f + LiftScale * progress()
+                    scaleY = scaleX
+                }
+                return@layout
+            }
             val at = placeMenu(bounds.top - origin.y, lifted.height.toFloat(), menu?.height?.toFloat() ?: 0f, MenuGap.toPx(), top, bottom)
             val x = (bounds.left - origin.x).roundToInt()
             lifted.placeWithLayer(x, at.rowTop.roundToInt()) {

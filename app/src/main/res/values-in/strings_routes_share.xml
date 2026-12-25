@@ -13,12 +13,12 @@
     <string name="routes_import_read_failed">Tidak bisa membaca file ini</string>
     <string name="routes_import_clipboard_empty">Papan klip tidak berisi teks</string>
     <string name="routes_import_not_route">Ini bukan rute yang dibagikan dari Mika. Tempel seluruh teks yang dibagikan, atau pilih file yang dibagikan.</string>
-    <string name="routes_import_unsupported">Rute ini berasal dari versi Mika lain yang tidak bisa dibaca versi ini. Perbarui Mika lalu coba lagi.</string>
+    <string name="routes_import_unsupported">Rute ini berasal dari versi Nicole lain yang tidak bisa dibaca versi ini. Perbarui Nicole lalu coba lagi.</string>
     <string name="routes_import_invalid">Rute ini tidak lengkap atau telah diubah, jadi tidak bisa diimpor:\n%1$s</string>
     <string name="routes_import_add">Tambahkan rute ini</string>
     <string name="routes_import_phrase">Kapan dipakai</string>
     <string name="routes_import_apps">Aplikasi terkait</string>
-    <string name="routes_import_privacy">Rute hanya mencatat di aplikasi mana dan apa yang diketuk. Setelah ditambahkan, Mika mengikutinya saat Anda meminta hal yang sama, tetap memeriksa layar di setiap langkah.</string>
+    <string name="routes_import_privacy">Rute hanya mencatat di aplikasi mana dan apa yang diketuk. Setelah ditambahkan, Nicole mengikutinya saat Anda meminta hal yang sama, tetap memeriksa layar di setiap langkah.</string>
     <string name="routes_import_duplicate_title">Rute ini sudah ada</string>
     <string name="routes_import_duplicate_body">“%1$s” sudah ada di rute Anda. Ganti, atau simpan salinan?</string>
     <string name="routes_import_overwrite">Ganti</string>

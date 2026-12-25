@@ -15,4 +15,6 @@ data class ConversationSettings(
     val memoryScope: String? = null,
     /** When true, this conversation neither reads nor saves memory. */
     val memoryDisabled: Boolean = false,
+    /** Per-conversation OpenCode permission override ("request_review" | "auto" | "turbo"); null follows Settings. */
+    val openCodePermission: String? = null,
 )
