@@ -273,11 +273,10 @@ internal class ChatLiveFollow(private val vm: ChatViewModel, private val session
             val tracked = ui.exchanges.filterIndexed { i, ex -> ex.live && i != liveIndex }.toMutableList()
             // 从最近的往前配:同一句原话说过好几次时,配上的是最近那次
             val merged = stored.asReversed().map { s ->
-                val mine = tracked.lastOrNull { if (s.runId != null) it.runId == s.runId else it.runId == null && it.goal == s.goal }
-                    ?: if (s.runId != null && !s.status.active()) {
-                        tracked.lastOrNull { it.runId == null && !it.status.active() && it.goal == s.goal }
-                    } else null
-                    ?: return@map s
+                val exact = tracked.lastOrNull { if (s.runId != null) it.runId == s.runId else it.runId == null && it.goal == s.goal }
+                val mine = exact ?: (if (s.runId != null && !s.status.active()) {
+                    tracked.lastOrNull { it.runId == null && !it.status.active() && it.goal == s.goal }
+                } else null) ?: return@map s
                 tracked.remove(mine)
                 // 停止后补上的交代记在存下的那份里
                 val m = if (mine.status is ExchangeStatus.Cancelled && s.status is ExchangeStatus.Cancelled && s.status.summary != null) mine.copy(status = s.status) else mine
