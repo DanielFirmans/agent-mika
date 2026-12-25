@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import com.wangzan101.mika.capsule.CapsuleController.Companion.IME_GONE_MS
 import com.wangzan101.mika.capsule.CapsuleController.Companion.IME_POLL_MS
+import com.wangzan101.mika.capsule.CapsuleController.Companion.NOTE_SENT_MS
 
 // 胶囊:输入框、发送与截屏附图
 /** 点了输入框:这时才让浮层能接收键盘,输入法对着它弹出。 */
