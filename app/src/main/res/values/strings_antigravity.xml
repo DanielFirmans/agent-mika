@@ -15,7 +15,7 @@
     <string name="agy_step_cli">Installing official Antigravity CLI…</string>
     <string name="agy_step_oauth">Starting Google sign-in…</string>
     <string name="agy_notif_signin_title">Signing in to Google Antigravity</string>
-    <string name="agy_notif_signin_body">Finish signing in in your browser, then paste the code in Mika.</string>
+    <string name="agy_notif_signin_body">Finish signing in in your browser, then paste the code in Nicole.</string>
     <string name="agy_code_title">Paste Google authorization code</string>
     <string name="agy_code_instructions">Finish signing in in Chrome, then copy the authorization code (4/…) or the localhost callback URL from your address bar and paste it below.</string>
     <string name="agy_code_label">Code or callback URL</string>

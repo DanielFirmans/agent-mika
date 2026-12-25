@@ -87,6 +87,7 @@ fun BrowserScreen(
     onBack: () -> Unit,
     /** 从别处的链接打开时为真:这页退到头就关掉标签回原来的页面,不停在浏览器首页。 */
     returnOnClose: Boolean = false,
+    onOpenPrismDownload: (String?) -> Unit = {},
 ) {
     val context = LocalContext.current
     var filePickerId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -125,6 +126,7 @@ fun BrowserScreen(
     val bookmarks by browser.bookmarks.entries.collectAsState()
     val looks by browser.looks.entries.collectAsState()
     val tabs by browser.tabs.collectAsState()
+    val tabThumbs by browser.tabThumbs.collectAsState()
     val find by browser.find.collectAsState()
     val fullscreen by browser.fullscreen.collectAsState()
     val searchEngines by browser.searchEngine.choices.collectAsState()
@@ -218,7 +220,15 @@ fun BrowserScreen(
             Column(Modifier.fillMaxSize()) {
                 BrowserPageBar(
                     p, host?.let(face),
+                    onExit = {
+                        browser.captureActiveThumbnail()
+                        onBack()
+                    },
                     onClose = browser::closeActiveTab,
+                    onTabs = {
+                        browser.captureActiveThumbnail()
+                        tabsOpen = true
+                    },
                     onSubmit = { input -> browser.submit(input)?.let(toast) },
                     onReload = browser::reload, onStop = browser::stop,
                     engines = searchEngines.all,
@@ -276,6 +286,7 @@ fun BrowserScreen(
                         }
                     },
                     onDownloads = { downloadsOpen = true },
+                    onPrismDownload = { onOpenPrismDownload(p.url) },
                     onToggleFavorite = {
                         if (host == null) return@BrowserMoreSheet
                         if (favorite) {
@@ -290,7 +301,10 @@ fun BrowserScreen(
                         browser.setDesktop(!p.desktop)
                         toast(if (p.desktop) tr(R.string.browser_switched_mobile) else tr(R.string.browser_switched_desktop))
                     },
-                    onTabs = { tabsOpen = true },
+                    onTabs = {
+                        browser.captureActiveThumbnail()
+                        tabsOpen = true
+                    },
                     tabsCount = tabs.size,
                     onHistory = { historyOpen = true },
                     onFind = browser::startFind,
@@ -310,7 +324,14 @@ fun BrowserScreen(
         )
     }
     if (downloadsOpen) {
-        DownloadsSheet(browser.downloads, onDismiss = { downloadsOpen = false })
+        DownloadsSheet(
+            browser.downloads,
+            onDismiss = { downloadsOpen = false },
+            onOpenPrism = {
+                downloadsOpen = false
+                onOpenPrismDownload(page?.url)
+            },
+        )
     }
     val askingAndroid = mediaPermissionId != null || locationPermissionId != null
     pagePermission?.takeUnless { askingAndroid }?.let { req ->
@@ -361,9 +382,12 @@ fun BrowserScreen(
     if (tabsOpen) {
         TabsSheet(
             tabs = tabs,
+            thumbs = tabThumbs,
+            face = face,
             onDismiss = { tabsOpen = false },
             onSelect = { id -> tabsOpen = false; browser.selectTab(id) },
             onClose = browser::closeTab,
+            onCloseAll = { browser.closeAllTabs(); tabsOpen = false },
             onNew = { tabsOpen = false; browser.newTab() },
         )
     }

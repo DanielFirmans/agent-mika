@@ -572,6 +572,21 @@ class FeatureFlags(private val prefs: SharedPreferences) {
     fun setCapsuleHoldToTalk(on: Boolean) { prefs.edit().putBoolean(CAPSULE_HOLD_TO_TALK, on).commit() }
     fun capsuleHoldToTalkChanges(): Flow<Boolean> = booleanChanges(CAPSULE_HOLD_TO_TALK, ::capsuleHoldToTalk)
 
+    /** Show the eye-off (Hide) action inside the floating capsule popup menu (default true). */
+    fun capsuleShowHideButton(): Boolean = prefs.getBoolean(CAPSULE_SHOW_HIDE_BUTTON, true)
+    fun setCapsuleShowHideButton(on: Boolean) { prefs.edit().putBoolean(CAPSULE_SHOW_HIDE_BUTTON, on).commit() }
+    fun capsuleShowHideButtonChanges(): Flow<Boolean> = booleanChanges(CAPSULE_SHOW_HIDE_BUTTON, ::capsuleShowHideButton)
+
+    /** Auto-attach a screenshot when opening the floating capsule conversation (default false). */
+    fun capsuleAutoAttachScreen(): Boolean = prefs.getBoolean(CAPSULE_AUTO_ATTACH_SCREEN, false)
+    fun setCapsuleAutoAttachScreen(on: Boolean) { prefs.edit().putBoolean(CAPSULE_AUTO_ATTACH_SCREEN, on).commit() }
+    fun capsuleAutoAttachScreenChanges(): Flow<Boolean> = booleanChanges(CAPSULE_AUTO_ATTACH_SCREEN, ::capsuleAutoAttachScreen)
+
+    /** Route in-app browser http(s) downloads through Prism Download instead of Android DownloadManager. */
+    fun browserUsePrismDownload(): Boolean = prefs.getBoolean(BROWSER_USE_PRISM_DOWNLOAD, false)
+    fun setBrowserUsePrismDownload(on: Boolean) { prefs.edit().putBoolean(BROWSER_USE_PRISM_DOWNLOAD, on).commit() }
+    fun browserUsePrismDownloadChanges(): Flow<Boolean> = booleanChanges(BROWSER_USE_PRISM_DOWNLOAD, ::browserUsePrismDownload)
+
     /** Customizable up-to-6 sidebar shortcuts rendered uniformly in the drawer grid. */
     fun drawerShortcuts(): List<com.wangzan101.mika.chat.DrawerShortcutId> =
         com.wangzan101.mika.chat.DrawerShortcutsCatalog.parse(prefs.getString(DRAWER_SHORTCUTS, null))
@@ -851,6 +866,9 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         private const val CAPSULE_HOLD_TO_TALK = "capsule_hold_to_talk"
         private const val CAPSULE_MENU_STYLE = "capsule_menu_style"
         private const val CAPSULE_MENU_LABELS = "capsule_menu_labels"
+        private const val CAPSULE_SHOW_HIDE_BUTTON = "capsule_show_hide_button"
+        private const val CAPSULE_AUTO_ATTACH_SCREEN = "capsule_auto_attach_screen"
+        private const val BROWSER_USE_PRISM_DOWNLOAD = "browser_use_prism_download"
         private const val ASSISTANT_AUTO_ATTACH_SCREEN = "assistant_auto_attach_screen"
         private const val APP_FONT = "app_font"
         private const val CUSTOM_FONT_VERSION = "custom_font_version"

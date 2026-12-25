@@ -776,7 +776,7 @@ class TaskRun(
     }
 
     suspend fun execute(priorTurns: List<Turn>): TaskState {
-        val effectivePrior = compactedPriorTurns(priorTurns)
+        val effectivePrior = compactPriorTurns(priorTurns)
         noticeTainted = NoticeTurn.tainted(effectivePrior)
         guest = channelPeer?.let { peer ->
             peer.group != null && (service.application as MikaApp).channels.runtimeFor(peer.channelId)?.allowsPhoneTasks(peer) != true
@@ -833,16 +833,6 @@ class TaskRun(
         } finally {
             cleanup(a)
         }
-    }
-
-    /** Level 2 /compact: replace all turns up to the latest succeeded checkpoint with its summary. */
-    private fun compactedPriorTurns(priorTurns: List<Turn>): List<Turn> {
-        val idx = priorTurns.indexOfLast {
-            it.userText.startsWith("[COMPACT_USER:") && it.status == "succeeded" && it.outcome.isNotBlank()
-        }
-        if (idx < 0) return priorTurns
-        val head = Turn(userText = "[Previous conversation summary]", outcome = priorTurns[idx].outcome, status = "succeeded")
-        return listOf(head) + priorTurns.drop(idx + 1)
     }
 
     @Volatile internal var handoverRef: Takeover? = null
@@ -937,4 +927,16 @@ class TaskRun(
         val NO_PHONE_HELPER_SHIZUKU: String get() = tr(R.string.task_no_phone_helper_shizuku)
         const val TAG = "MikaTask"
     }
+}
+
+/** Level 2 /compact: replace all turns up to the latest succeeded checkpoint with its summary. */
+internal fun compactPriorTurns(priorTurns: List<Turn>): List<Turn> {
+    val idx = priorTurns.indexOfLast {
+        it.userText.startsWith("[COMPACT_USER:") &&
+            (it.status == "succeeded" || it.status == com.wangzan101.mika.core.agent.DeskTurn.STATUS) &&
+            it.outcome.isNotBlank()
+    }
+    if (idx < 0) return priorTurns
+    val head = Turn(userText = "[Previous conversation summary]", outcome = priorTurns[idx].outcome, status = "succeeded")
+    return listOf(head) + priorTurns.drop(idx + 1)
 }

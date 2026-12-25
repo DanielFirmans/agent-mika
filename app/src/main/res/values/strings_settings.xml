@@ -185,7 +185,7 @@
     <string name="settings_step_limit_invalid">Enter a whole number from 1 to 500.</string>
     <string name="mcp_servers_title">MCP servers</string>
     <string name="mcp_servers_empty">No MCP server added</string>
-    <string name="mcp_servers_empty_sub">Add an external MCP server to expose its tools to Mika.</string>
+    <string name="mcp_servers_empty_sub">Add an external MCP server to expose its tools to Nicole.</string>
     <string name="mcp_servers_add">Add server</string>
     <string name="mcp_servers_name">Name</string>
     <string name="mcp_servers_url">Server URL</string>
@@ -263,7 +263,7 @@
     <string name="mcp_clear_token_title">Clear saved access token?</string>
     <string name="mcp_clear_token_body">Removes the saved access token for this server from this phone. Future requests will connect without a token.</string>
     <string name="mcp_manage_edit">Edit details</string>
-    <string name="mcp_manage_delete_note">Deleting removes this server and its saved credentials from Mika. It does not revoke access you granted on the service\'s own site.</string>
+    <string name="mcp_manage_delete_note">Deleting removes this server and its saved credentials from Nicole. It does not revoke access you granted on the service\'s own site.</string>
     <string name="mcp_custom_headers">Request headers</string>
     <string name="mcp_custom_header_name">Header name</string>
     <string name="mcp_custom_header_value">Header value</string>

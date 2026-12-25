@@ -77,14 +77,18 @@ import kotlin.math.roundToInt
 private enum class DownloadFilter { All, Active, Completed, Failed }
 
 @Composable
-fun DownloadsScreen(onBack: () -> Unit) {
+fun DownloadsScreen(
+    onBack: () -> Unit,
+    initialUrl: String? = null,
+    onInitialUrlConsumed: () -> Unit = {},
+) {
     val context = LocalContext.current
     val app = context.applicationContext as MikaApp
     val manager = remember { app.downloads }
     val state by manager.state.collectAsState()
     val telemetryMap by manager.telemetry.collectAsState()
     val scope = rememberCoroutineScope()
-    var urlInput by remember { mutableStateOf("") }
+    var urlInput by remember { mutableStateOf(initialUrl.orEmpty()) }
     var filenameInput by remember { mutableStateOf("") }
     var audioOnly by remember { mutableStateOf(false) }
     var updatingYtdlp by remember { mutableStateOf(false) }
@@ -93,6 +97,13 @@ fun DownloadsScreen(onBack: () -> Unit) {
     var openNotice by remember { mutableStateOf<String?>(null) }
     var inspectedId by remember { mutableStateOf<String?>(null) }
     var deleteTarget by remember { mutableStateOf<DownloadItem?>(null) }
+
+    LaunchedEffect(initialUrl) {
+        if (!initialUrl.isNullOrBlank()) {
+            urlInput = initialUrl
+            onInitialUrlConsumed()
+        }
+    }
 
     LaunchedEffect(Unit) {
         clipboardUrl = readClipboardUrl(context)

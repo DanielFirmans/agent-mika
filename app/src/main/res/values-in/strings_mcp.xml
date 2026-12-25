@@ -56,7 +56,7 @@
     <string name="mcp_usb_client">3. Atur klien MCP Anda</string>
     <string name="mcp_usb_client_sub">Perintah mulai akan mencetak alamat dan token di komputer. Tambahkan ke klien Anda dan pastikan waktu permintaan di atas ikut diperbarui.</string>
     <string name="mcp_copy_instructions">Salin petunjuk penyiapan</string>
-    <string name="mcp_usb_client_instructions">Tambahkan server MCP Streamable HTTP di http://127.0.0.1:%1$d/mcp pada komputer ini. Atur header Authorization ke Bearer diikuti token yang dicetak oleh perintah mulai Mika. Jangan cetak token di percakapan. Sambungkan atau muat ulang daftar alat dan pastikan waktu permintaan di ponsel diperbarui. Panduan: https://github.com/wangzan101/Mika/blob/main/docs/mcp.en.md</string>
+    <string name="mcp_usb_client_instructions">Tambahkan server MCP Streamable HTTP di http://127.0.0.1:%1$d/mcp pada komputer ini. Atur header Authorization ke Bearer diikuti token yang dicetak oleh perintah mulai Nicole. Jangan cetak token di percakapan. Sambungkan atau muat ulang daftar alat dan pastikan waktu permintaan di ponsel diperbarui. Panduan: https://github.com/wangzan101/Mika/blob/main/docs/mcp.en.md</string>
     <string name="mcp_network_enable">Izinkan koneksi jaringan ini</string>
     <string name="mcp_network_enable_action">Aktifkan akses jaringan</string>
     <string name="mcp_network_address_step">1. Pilih alamat yang bisa dijangkau</string>

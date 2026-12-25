@@ -1,17 +1,28 @@
 package com.wangzan101.mika.browser.ui
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,10 +49,17 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.wangzan101.mika.R
 import com.wangzan101.mika.browser.BrowserTab
 import com.wangzan101.mika.browser.FindState
@@ -52,6 +70,8 @@ import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.ui.components.Hairline
 import com.wangzan101.mika.ui.components.ListRow
 import com.wangzan101.mika.ui.components.MikaDialog
+import com.wangzan101.mika.ui.components.MikaDropdownItem
+import com.wangzan101.mika.ui.components.MikaDropdownMenu
 import com.wangzan101.mika.ui.components.MikaSwitch
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaShapes
@@ -82,8 +102,7 @@ fun BrowserMenuSheet(tabsCount: Int, onDismiss: () -> Unit, onTabs: () -> Unit, 
     }
 }
 
-/** 标签页面板:打开着的标签,点一下换过去,× 关掉;右上角新建。 */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Chrome-style 2-column tab switcher with search, count badge, new tab, and close-all menu. */
 @Composable
 fun TabsSheet(
     tabs: List<BrowserTab>,
@@ -91,50 +110,216 @@ fun TabsSheet(
     onSelect: (String) -> Unit,
     onClose: (String) -> Unit,
     onNew: () -> Unit,
+    thumbs: Map<String, Bitmap> = emptyMap(),
+    face: ((String) -> SiteFace)? = null,
+    onCloseAll: () -> Unit = {},
 ) {
     val c = MikaTheme.colors
-    ModalBottomSheet(
+    var query by rememberSaveable { mutableStateOf("") }
+    var menuOpen by remember { mutableStateOf(false) }
+    val filtered = remember(tabs, query) {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) tabs
+        else tabs.filter {
+            it.title.lowercase().contains(q) ||
+                it.url.lowercase().contains(q) ||
+                it.host.orEmpty().lowercase().contains(q)
+        }
+    }
+    Dialog(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = c.surface,
-        shape = MikaShapes.SheetTop,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 8.dp).testTag("browser-tabs")) {
+        Column(
+            Modifier.fillMaxSize()
+                .background(c.bg)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .testTag("browser-tabs"),
+        ) {
             Row(
-                Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(tr(R.string.browser_tabs), Modifier.weight(1f), style = MikaType.Title, color = c.ink)
-                Text(
-                    tr(R.string.browser_new_tab),
-                    Modifier.clip(MikaShapes.Pill).clickable(role = Role.Button, onClick = onNew).padding(horizontal = 10.dp, vertical = 8.dp),
-                    style = MikaType.BodyStrong, color = c.accent,
-                )
+                Box(
+                    Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(c.accentSoft)
+                        .clickable(role = Role.Button, onClickLabel = tr(R.string.browser_new_tab), onClick = onNew),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(MikaIcons.Plus, tr(R.string.browser_new_tab), Modifier.size(20.dp), tint = c.accent)
+                }
+                Row(
+                    Modifier.height(38.dp).clip(RoundedCornerShape(12.dp)).background(c.surface)
+                        .border(1.dp, c.hair, RoundedCornerShape(12.dp))
+                        .clickable(role = Role.Button, onClick = onDismiss)
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        Modifier.size(22.dp).clip(RoundedCornerShape(6.dp))
+                            .border(1.5.dp, c.ink, RoundedCornerShape(6.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            tabs.size.toString(),
+                            style = MikaType.Micro.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                            color = c.ink,
+                            maxLines = 1,
+                        )
+                    }
+                    Text(tr(R.string.browser_tabs), style = MikaType.BodyStrong, color = c.ink, maxLines = 1)
+                }
+                Box {
+                    Box(
+                        Modifier.size(42.dp).clip(CircleShape)
+                            .clickable(role = Role.Button, onClickLabel = tr(R.string.more)) { menuOpen = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(MikaIcons.More, tr(R.string.more), Modifier.size(20.dp), tint = c.ink)
+                    }
+                    MikaDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        MikaDropdownItem(
+                            label = tr(R.string.browser_new_tab),
+                            icon = MikaIcons.Plus,
+                            showDividerBelow = tabs.isNotEmpty(),
+                            onClick = { menuOpen = false; onNew() },
+                        )
+                        if (tabs.isNotEmpty()) {
+                            MikaDropdownItem(
+                                label = tr(R.string.browser_close_all_tabs),
+                                icon = MikaIcons.Trash,
+                                tint = c.bad,
+                                showDividerBelow = false,
+                                onClick = { menuOpen = false; onCloseAll() },
+                            )
+                        }
+                    }
+                }
             }
-            if (tabs.isEmpty()) {
-                Text(
-                    tr(R.string.browser_no_tabs), Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
-                    style = MikaType.Body, color = c.ink3,
-                )
-            }
-            Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
-                tabs.forEachIndexed { i, t ->
-                    if (i > 0) Hairline(start = 56.dp)
-                    ListRow(
-                        MikaIcons.Globe,
-                        t.title.ifBlank { tr(R.string.browser_new_tab) },
-                        subtitle = t.host ?: t.url,
-                        first = true,
-                        titleColor = if (t.active) c.accent else Color.Unspecified,
-                        onClick = { onSelect(t.id) },
-                        trailing = {
-                            val close = tr(R.string.browser_close_tab)
-                            Box(
-                                Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = close) { onClose(t.id) },
-                                contentAlignment = Alignment.Center,
-                            ) { Icon(MikaIcons.Close, close, Modifier.size(16.dp), tint = c.ink3) }
-                        },
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+                    .height(44.dp).clip(MikaShapes.Pill).background(c.fill)
+                    .border(0.5.dp, c.hair, MikaShapes.Pill)
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(MikaIcons.Search, null, Modifier.size(16.dp), tint = c.ink3)
+                Box(Modifier.weight(1f)) {
+                    if (query.isEmpty()) {
+                        Text(tr(R.string.browser_search_tabs), style = MikaType.Body, color = c.ink3, maxLines = 1)
+                    }
+                    BasicTextField(
+                        query, { query = it },
+                        Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        textStyle = MikaType.Body.copy(color = c.ink),
+                        cursorBrush = SolidColor(c.accent),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     )
+                }
+                if (query.isNotEmpty()) {
+                    Box(
+                        Modifier.size(24.dp).clip(CircleShape).clickable { query = "" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(MikaIcons.Close, tr(R.string.clear), Modifier.size(14.dp), tint = c.ink2)
+                    }
+                }
+            }
+            if (filtered.isEmpty()) {
+                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    Text(tr(R.string.browser_no_tabs), style = MikaType.Body, color = c.ink3)
+                }
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentPadding = PaddingValues(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(filtered, key = { it.id }) { t ->
+                        TabGridCard(
+                            tab = t,
+                            thumb = thumbs[t.id],
+                            siteFace = t.host?.let { h -> face?.invoke(h) },
+                            onSelect = { onSelect(t.id) },
+                            onClose = { onClose(t.id) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabGridCard(
+    tab: BrowserTab,
+    thumb: Bitmap?,
+    siteFace: SiteFace?,
+    onSelect: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val c = MikaTheme.colors
+    val shape = RoundedCornerShape(16.dp)
+    val borderColor = if (tab.active) c.accent else c.hair
+    val borderWidth = if (tab.active) 2.5.dp else 1.dp
+    val headerBg = if (tab.active) c.accentSoft else c.surface
+    Column(
+        Modifier.fillMaxWidth().aspectRatio(0.76f)
+            .clip(shape)
+            .background(c.surface)
+            .border(borderWidth, borderColor, shape)
+            .clickable(role = Role.Button, onClick = onSelect),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().background(headerBg).padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (siteFace != null) {
+                SiteTile(siteFace, 18.dp, RoundedCornerShape(4.dp), MikaType.Micro.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold))
+            } else {
+                Icon(MikaIcons.Globe, null, Modifier.size(16.dp), tint = if (tab.active) c.accent else c.ink3)
+            }
+            Text(
+                tab.title.ifBlank { tr(R.string.browser_new_tab) },
+                Modifier.weight(1f),
+                style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold),
+                color = c.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Box(
+                Modifier.size(28.dp).clip(CircleShape)
+                    .clickable(role = Role.Button, onClickLabel = tr(R.string.browser_close_tab), onClick = onClose),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(MikaIcons.Close, tr(R.string.browser_close_tab), Modifier.size(14.dp), tint = c.ink2)
+            }
+        }
+        Box(Modifier.fillMaxWidth().weight(1f).background(c.bg)) {
+            if (thumb != null && !thumb.isRecycled) {
+                val image = remember(thumb) { thumb.asImageBitmap() }
+                Image(
+                    image,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                    alignment = Alignment.TopCenter,
+                )
+            } else {
+                Column(
+                    Modifier.fillMaxSize().padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                ) {
+                    Box(Modifier.fillMaxWidth(0.9f).height(10.dp).clip(RoundedCornerShape(4.dp)).background(c.fill))
+                    Box(Modifier.fillMaxWidth(0.75f).height(10.dp).clip(RoundedCornerShape(4.dp)).background(c.fill))
+                    Box(Modifier.fillMaxWidth(0.5f).height(10.dp).clip(RoundedCornerShape(4.dp)).background(c.fill))
                 }
             }
         }

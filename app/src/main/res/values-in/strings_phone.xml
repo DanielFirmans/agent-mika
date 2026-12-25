@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="phone_title">Siapkan kontrol ponsel</string>
-    <string name="phone_intro">Nicole memakai aplikasi untuk Anda di layar virtual terpisah, jadi Anda tetap bisa memakai ponsel. Untuk itu Nicole meminjam fitur bawaan Android “Proses debug USB” dan “Proses debug nirkabel”: pasangkan sekali, lalu Nicole tersambung otomatis seterusnya — tanpa komputer. Tugas web dan berkas berjalan tanpa ini. Jangan ubah sakelar lain di Opsi developer kecuali diminta Mika: beberapa bisa menghapus isi ponsel Anda.</string>
+    <string name="phone_intro">Nicole memakai aplikasi untuk Anda di layar virtual terpisah, jadi Anda tetap bisa memakai ponsel. Untuk itu Nicole meminjam fitur bawaan Android “Proses debug USB” dan “Proses debug nirkabel”: pasangkan sekali, lalu Nicole tersambung otomatis seterusnya — tanpa komputer. Tugas web dan berkas berjalan tanpa ini. Jangan ubah sakelar lain di Opsi developer kecuali diminta Nicole: beberapa bisa menghapus isi ponsel Anda.</string>
     <string name="phone_later">Nanti saja</string>
     <string name="phone_bar_title">Kontrol ponsel</string>
     <string name="phone_skip_note">Anda boleh melewatinya dulu dan hanya memakai web, berkas, dan obrolan; Nicole akan mengingatkan saat pertama kali butuh aplikasi.</string>
@@ -131,7 +131,7 @@
     <string name="phone_guide_1">Ketuk “Pasangkan perangkat dengan kode pemasangan”</string>
     <string name="phone_guide_2">Notifikasi Nicole muncul di bagian atas layar; jika tidak, tarik ke bawah untuk membuka panel notifikasi</string>
     <string name="phone_guide_3">Ketuk “%1$s” dan ketik 6 digitnya</string>
-    <string name="phone_pairing_channel_off">Kode pemasangan dimasukkan lewat notifikasi, jadi aktifkan dulu notifikasi “%1$s” dari Mika.</string>
+    <string name="phone_pairing_channel_off">Kode pemasangan dimasukkan lewat notifikasi, jadi aktifkan dulu notifikasi “%1$s” dari Nicole.</string>
     <string name="phone_open_pairing_channel">Aktifkan notifikasi “%1$s”</string>
     <string name="phone_pairing_lowered">Notifikasi “%1$s” dari Nicole tidak akan muncul di bagian atas layar sekarang. Aktifkan “Munculkan di layar” agar Anda bisa memasukkan kode tepat di atas jendela pemasangan; jika tidak, tarik ke bawah ke panel notifikasi untuk memasukkannya.</string>
     <string name="phone_scanning_ports">Mencari port Proses debug nirkabel di ponsel ini…</string>
@@ -197,7 +197,7 @@
     <string name="phone_shizuku_line_starting">Pembantu ponsel tidak berjalan; memulainya melalui Shizuku…</string>
     <string name="phone_shizuku_line_running">Terhubung melalui Shizuku; berfungsi di Wi-Fi atau data seluler</string>
     <string name="phone_success_note_shizuku">Dimulai melalui Shizuku. Berfungsi pada data seluler tanpa Wi-Fi; setelah ponsel dinyalakan ulang, mulai Shizuku lagi dan Nicole tersambung kembali secara otomatis.</string>
-    <string name="phone_usage_note_shizuku">Menggunakan Shizuku untuk memulai pembantu bawaan Mika. Setelah dimulai, kontrol ponsel berfungsi di Wi-Fi atau data seluler tanpa wireless debugging. Nicole tidak pernah memulai Shizuku sendiri; setelah ponsel dinyalakan ulang, buka Shizuku untuk memulainya lagi (gunakan wireless debugging hanya jika itu metode awal yang dipakai Shizuku di perangkat ini), dan Nicole tersambung kembali secara otomatis.</string>
+    <string name="phone_usage_note_shizuku">Menggunakan Shizuku untuk memulai pembantu bawaan Nicole. Setelah dimulai, kontrol ponsel berfungsi di Wi-Fi atau data seluler tanpa wireless debugging. Nicole tidak pernah memulai Shizuku sendiri; setelah ponsel dinyalakan ulang, buka Shizuku untuk memulainya lagi (gunakan wireless debugging hanya jika itu metode awal yang dipakai Shizuku di perangkat ini), dan Nicole tersambung kembali secara otomatis.</string>
     <string name="phone_shizuku_group">Shizuku</string>
     <string name="phone_shizuku_not_installed">Belum terpasang</string>
     <string name="phone_shizuku_not_running">Terpasang · Tidak berjalan</string>

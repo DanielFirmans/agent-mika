@@ -192,7 +192,7 @@
     <string name="mcp_servers_signing_in">Menunggu login di browser…</string>
     <string name="mcp_servers_sign_in_ok">Berhasil masuk. Gunakan Simpan &amp; uji untuk memeriksa alat.</string>
     <string name="mcp_servers_sign_in_failed">Gagal masuk: %1$s</string>
-    <string name="mcp_oauth_page_ok">Berhasil masuk. Anda bisa kembali ke Mika.</string>
+    <string name="mcp_oauth_page_ok">Berhasil masuk. Anda bisa kembali ke Nicole.</string>
     <string name="mcp_oauth_page_failed">Gagal masuk. Kembali ke Nicole dan coba lagi.</string>
     <string name="mcp_servers_run_failed">Server MCP tidak tersedia: %1$s</string>
     <string name="mcp_servers_status_ok">Tersedia · %1$d alat</string>
@@ -246,7 +246,7 @@
     <string name="mcp_clear_token_title">Hapus token akses tersimpan?</string>
     <string name="mcp_clear_token_body">Menghapus token akses tersimpan untuk server ini dari ponsel ini. Permintaan berikutnya akan terhubung tanpa token.</string>
     <string name="mcp_manage_edit">Edit detail</string>
-    <string name="mcp_manage_delete_note">Menghapus akan menghapus server ini dan kredensial tersimpannya dari Mika. Ini tidak mencabut akses yang Anda berikan di situs resmi layanan.</string>
+    <string name="mcp_manage_delete_note">Menghapus akan menghapus server ini dan kredensial tersimpannya dari Nicole. Ini tidak mencabut akses yang Anda berikan di situs resmi layanan.</string>
     <string name="mcp_custom_headers">Header permintaan</string>
     <string name="mcp_custom_header_name">Nama header</string>
     <string name="mcp_custom_header_value">Nilai header</string>

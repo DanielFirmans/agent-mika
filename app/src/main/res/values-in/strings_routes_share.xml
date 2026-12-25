@@ -12,7 +12,7 @@
     <string name="routes_import_pick_file">Pilih file</string>
     <string name="routes_import_read_failed">Tidak bisa membaca file ini</string>
     <string name="routes_import_clipboard_empty">Papan klip tidak berisi teks</string>
-    <string name="routes_import_not_route">Ini bukan rute yang dibagikan dari Mika. Tempel seluruh teks yang dibagikan, atau pilih file yang dibagikan.</string>
+    <string name="routes_import_not_route">Ini bukan rute yang dibagikan dari Nicole. Tempel seluruh teks yang dibagikan, atau pilih file yang dibagikan.</string>
     <string name="routes_import_unsupported">Rute ini berasal dari versi Nicole lain yang tidak bisa dibaca versi ini. Perbarui Nicole lalu coba lagi.</string>
     <string name="routes_import_invalid">Rute ini tidak lengkap atau telah diubah, jadi tidak bisa diimpor:\n%1$s</string>
     <string name="routes_import_add">Tambahkan rute ini</string>

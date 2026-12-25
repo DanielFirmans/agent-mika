@@ -18,7 +18,13 @@ import com.wangzan101.mika.core.screen.user.UserScreenMessage
 import com.wangzan101.mika.task.TaskService
 import com.wangzan101.mika.chat.ui.FollowUpMode
 import com.wangzan101.mika.chat.ui.ScreenCopy
+import com.wangzan101.mika.chat.ui.SlashHostActions
+import com.wangzan101.mika.chat.ui.SlashOutcome
+import com.wangzan101.mika.chat.ui.handleSlashCommand
+import com.wangzan101.mika.chat.ui.normalizeSlashInput
 import com.wangzan101.mika.chat.ui.screenThumbnail
+import com.wangzan101.mika.settings.ExecutionEngine
+import com.wangzan101.mika.ui.MainActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -72,7 +78,52 @@ internal fun CapsuleController.send() {
     val mode = inputUi.followUpMode
     inputUi = CardInputUi()
     cardWindow?.setFocusable(false)
-    if (shot != null) deliver(c, kind, shot, text, mode) else submit(c, kind, text, CapsuleCards.conversationOf(c), mode)
+    if (shot != null) {
+        deliver(c, kind, shot, text, mode)
+        refresh()
+        return
+    }
+    val normalized = normalizeSlashInput(text)
+    if (normalized.startsWith("/")) {
+        val convId = CapsuleCards.conversationOf(c)
+        val isOpenCode = flags.executionEngine() == ExecutionEngine.OpenCode
+        scope.launch {
+            val host = SlashHostActions(
+                openMemory = { open(null); collapse() },
+                openRemind = { openMainAction(MainActivity.EXTRA_OPEN_REMINDERS); collapse() },
+                openDownloads = { openMainAction(MainActivity.EXTRA_OPEN_DOWNLOADS); collapse() },
+                openSettings = { open(null); collapse() },
+                sendPrompt = { prompt ->
+                    submit(c, kind, prompt, convId, mode)
+                    refresh()
+                },
+            )
+            when (val outcome = handleSlashCommand(
+                context = context,
+                rawInput = normalized,
+                conversationId = convId,
+                assistantNickname = "Nicole",
+                host = host,
+                onNewChat = { freshChat(true) },
+                isOpenCode = isOpenCode,
+            )) {
+                SlashOutcome.NotSlash -> submit(c, kind, text, convId, mode)
+                SlashOutcome.Handled -> {
+                    val noteText = if (normalized.startsWith("/download", ignoreCase = true)) tr(R.string.downloads_short) else "OK"
+                    showNote(noteText, CapsuleKind.Done, opensMika = false, NOTE_SENT_MS)
+                }
+                is SlashOutcome.ForwardPrompt -> submit(c, kind, outcome.prompt, convId, mode)
+                is SlashOutcome.ShowDialog -> android.widget.Toast.makeText(
+                    context,
+                    "${outcome.title}: ${outcome.body}".take(200),
+                    android.widget.Toast.LENGTH_LONG,
+                ).show()
+            }
+            refresh()
+        }
+        return
+    }
+    submit(c, kind, text, CapsuleCards.conversationOf(c), mode)
     refresh()
 }
 
@@ -135,9 +186,10 @@ internal fun CapsuleController.deliver(c: CardView, kind: CardInputKind, shot: C
  * 那张卡片没有输入框(要你接管、同意)时没有地方预览,就和 [expand] 一样只展开。
  * 扇形的「问这一屏」给了 [into]:就是那张聊天卡片(有任务在进行时是新对话,见 [launchTarget]),不再按 [CapsuleCards.of] 挑。
  */
-internal fun CapsuleController.previewScreen(into: CardView.Chat? = null) {
+internal fun CapsuleController.previewScreen(into: CardView.Chat? = null, forceCapture: Boolean = false) {
     val v = view ?: return
     if (capturing) return
+    val shouldAttach = forceCapture || flags.capsuleAutoAttachScreen()
     scope.launch {
         if (into == null && (v.kind == CapsuleKind.Idle || v.kind == CapsuleKind.Notice)) idle = loadIdle()
         val target = into ?: CapsuleCards.of(model.cardRuns(), follow, idle)
@@ -149,6 +201,7 @@ internal fun CapsuleController.previewScreen(into: CardView.Chat? = null) {
         if (into != null) pinned = into else CapsuleCards.conversationOf(target)?.let { follow = it }
         open()
         refresh()
+        if (!shouldAttach) return@launch
         val shot = captureScreen() ?: return@launch
         val thumb = withContext(Dispatchers.Default) { shot.jpeg?.let(::screenThumbnail) }
         if (expanded) inputUi = inputUi.copy(screen = PendingScreen(shot, thumb))

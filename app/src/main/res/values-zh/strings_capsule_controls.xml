@@ -3,9 +3,15 @@
     <string name="capsule_edge_reveal">显示胶囊</string>
     <string name="capsule_hide_at_edge">贴边自动隐藏</string>
     <string name="capsule_hide_fullscreen">全屏时隐藏胶囊</string>
-    <string name="capsule_tile_label">Nicole 胶囊</string>
+    <string name="capsule_menu_labels_title">显示按钮文字</string>
+    <string name="capsule_menu_labels_sub">关闭后浮窗菜单仅显示圆形图标</string>
+    <string name="capsule_show_hide_title">在菜单中显示隐藏按钮</string>
+    <string name="capsule_show_hide_sub">在浮窗菜单中显示隐藏图标（仍可通过快捷设置开关）</string>
+    <string name="capsule_auto_attach_title">浮窗自动附带截图</string>
+    <string name="capsule_auto_attach_sub">打开浮窗对话时自动截取并附加当前屏幕</string>
+    <string name="capsule_tile_label">尼可 胶囊</string>
     <string name="capsule_tile_enabled">允许添加到快捷设置</string>
-    <string name="capsule_tile_setup">请打开 Nicole，设置好手机操作后使用悬浮胶囊。</string>
+    <string name="capsule_tile_setup">请打开 尼可，设置好手机操作后使用悬浮胶囊。</string>
     <string name="pip_size_smaller">缩小画面</string>
     <string name="pip_size_larger">放大画面</string>
     <string name="pip_size_reset">恢复默认大小</string>

@@ -3,6 +3,12 @@
     <string name="capsule_edge_reveal">Tampilkan kapsul</string>
     <string name="capsule_hide_at_edge">Sembunyikan otomatis di tepi layar</string>
     <string name="capsule_hide_fullscreen">Sembunyikan kapsul saat layar penuh</string>
+    <string name="capsule_menu_labels_title">Tampilkan label tombol</string>
+    <string name="capsule_menu_labels_sub">Matikan untuk menampilkan ikon bulat saja di menu mengambang</string>
+    <string name="capsule_show_hide_title">Tampilkan tombol Sembunyikan di menu</string>
+    <string name="capsule_show_hide_sub">Tampilkan ikon mata di menu mengambang (tetap bisa disembunyikan lewat Setelan Cepat)</string>
+    <string name="capsule_auto_attach_title">Lampirkan tangkapan layar otomatis di kapsul</string>
+    <string name="capsule_auto_attach_sub">Otomatis mengambil dan melampirkan layar saat membuka obrolan mengambang</string>
     <string name="capsule_tile_label">Kapsul Nicole</string>
     <string name="capsule_tile_enabled">Tersedia di Setelan Cepat</string>
     <string name="capsule_tile_setup">Buka Nicole dan siapkan kontrol ponsel untuk menggunakan kapsul mengambang.</string>

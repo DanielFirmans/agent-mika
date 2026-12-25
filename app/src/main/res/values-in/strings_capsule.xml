@@ -27,7 +27,7 @@
     <string name="capsule_swap_side">Pindah ke sisi lain</string>
     <string name="capsule_desc_needs">%1$s, ketuk untuk menangani</string>
     <string name="capsule_desc_running">Nicole sedang bekerja: %1$s, ketuk untuk melihat detail</string>
-    <string name="capsule_desc_other">Mika: %1$s, ketuk untuk melihat detail</string>
+    <string name="capsule_desc_other">Nicole: %1$s, ketuk untuk melihat detail</string>
     <string name="capsule_then_tap_right">Ketuk sisi kanan setelah selesai</string>
     <string name="capsule_need_of_total">%1$d perlu Anda · total %2$d</string>
     <string name="capsule_of_total">%1$s · total %2$d</string>

@@ -149,6 +149,8 @@ fun BrowserPageBar(
     onReload: () -> Unit,
     onStop: () -> Unit,
     engines: List<SearchEngineSpec> = SearchEngine.entries,
+    onExit: () -> Unit = onClose,
+    onTabs: () -> Unit = {},
 ) {
     val c = MikaTheme.colors
     val focus = LocalFocusManager.current
@@ -171,8 +173,16 @@ fun BrowserPageBar(
                     style = MikaType.Body, color = c.accent,
                 )
             } else {
-                BarIconButton(MikaIcons.Close, tr(R.string.browser_close_page), onClose)
-                AddressPill(page, face, engines, Modifier.weight(1f)) { editing = true }
+                BarIconButton(MikaIcons.ExitDoor, tr(R.string.browser_exit), onExit)
+                AddressPill(
+                    page = page,
+                    face = face,
+                    engines = engines,
+                    modifier = Modifier.weight(1f),
+                    onClick = { editing = true },
+                    onClose = onClose,
+                    onTabs = onTabs,
+                )
                 if (page.loading) BarIconButton(MikaIcons.Stop, tr(R.string.chat_stop), onStop)
                 else BarIconButton(MikaIcons.Refresh, tr(R.string.refresh), onReload)
             }
@@ -187,27 +197,58 @@ fun BrowserPageBar(
 }
 
 @Composable
-private fun AddressPill(page: BrowserPage, face: SiteFace?, engines: List<SearchEngineSpec>, modifier: Modifier, onClick: () -> Unit) {
+private fun AddressPill(
+    page: BrowserPage,
+    face: SiteFace?,
+    engines: List<SearchEngineSpec>,
+    modifier: Modifier,
+    onClick: () -> Unit,
+    onClose: () -> Unit,
+    onTabs: () -> Unit,
+) {
     val c = MikaTheme.colors
     val query = AddressInput.searchQuery(page.url, engines)
     val shown = query ?: face?.name ?: page.url
     Row(
         modifier.height(40.dp).clip(MikaShapes.Pill).background(c.fill)
-            .clickable(onClickLabel = tr(R.string.browser_edit_url), role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp).testTag("browser-address-pill"),
+            .border(0.5.dp, c.hair, MikaShapes.Pill)
+            .padding(horizontal = 4.dp).testTag("browser-address-pill"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
-        when {
-            query != null -> Icon(MikaIcons.Search, null, Modifier.size(14.dp), tint = c.ink3)
-            page.url.startsWith("https://") -> Icon(MikaIcons.Lock, tr(R.string.browser_secure), Modifier.size(14.dp), tint = c.ink3)
+        Box(
+            Modifier.size(32.dp).clip(CircleShape)
+                .clickable(role = Role.Button, onClickLabel = tr(R.string.browser_close_page), onClick = onClose)
+                .testTag("browser-close-tab-pill"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(MikaIcons.Close, tr(R.string.browser_close_page), Modifier.size(16.dp), tint = c.ink2)
         }
-        Text(shown, Modifier.weight(1f, fill = false), style = MikaType.Body, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (page.desktop) {
-            Text(
-                BROWSER_DESKTOP_TAG, Modifier.background(c.warnSoft, RoundedCornerShape(MikaRadius.BubbleTail)).padding(horizontal = 6.dp, vertical = 1.dp),
-                style = TagText, color = c.warn, maxLines = 1,
-            )
+        Row(
+            Modifier.weight(1f).fillMaxHeight()
+                .clickable(onClickLabel = tr(R.string.browser_edit_url), role = Role.Button, onClick = onClick)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        ) {
+            when {
+                query != null -> Icon(MikaIcons.Search, null, Modifier.size(14.dp), tint = c.ink3)
+                page.url.startsWith("https://") -> Icon(MikaIcons.Lock, tr(R.string.browser_secure), Modifier.size(14.dp), tint = c.ink3)
+            }
+            Text(shown, Modifier.weight(1f, fill = false), style = MikaType.Body, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (page.desktop) {
+                Text(
+                    BROWSER_DESKTOP_TAG, Modifier.background(c.warnSoft, RoundedCornerShape(MikaRadius.BubbleTail)).padding(horizontal = 6.dp, vertical = 1.dp),
+                    style = TagText, color = c.warn, maxLines = 1,
+                )
+            }
+        }
+        Box(
+            Modifier.size(32.dp).clip(CircleShape)
+                .clickable(role = Role.Button, onClickLabel = tr(R.string.browser_tabs), onClick = onTabs)
+                .testTag("browser-tabs-pill"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(MikaIcons.Apps, tr(R.string.browser_tabs), Modifier.size(17.dp), tint = c.ink2)
         }
     }
 }
@@ -306,6 +347,7 @@ fun BrowserMoreSheet(
     bookmarked: Boolean = false,
     onToggleBookmark: () -> Unit = {},
     onDownloads: () -> Unit = {},
+    onPrismDownload: () -> Unit = {},
     onTabs: () -> Unit = {},
     tabsCount: Int = 0,
     onHistory: () -> Unit = {},
@@ -340,6 +382,7 @@ fun BrowserMoreSheet(
                     onClick = act(onToggleBookmark),
                 )
                 ListRow(MikaIcons.Download, tr(R.string.browser_downloads), onClick = act(onDownloads))
+                ListRow(MikaIcons.Download, tr(R.string.downloads_short), subtitle = tr(R.string.browser_prism_shortcut_sub), onClick = act(onPrismDownload))
                 ListRow(
                     MikaIcons.Apps, tr(R.string.browser_tabs), detail = tabsCount.takeIf { it > 0 }?.toString(),
                     onClick = act(onTabs),

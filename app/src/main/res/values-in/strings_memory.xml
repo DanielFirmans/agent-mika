@@ -18,6 +18,8 @@
     <string name="memory_empty">Belum ada yang diingat</string>
     <string name="not_found">Tidak ditemukan</string>
     <string name="memory_add">Tulis sendiri</string>
+    <string name="memory_copy_to">Salin ke %1$s</string>
+    <string name="memory_copied_to">Disalin ke %1$s</string>
     <string name="memory_nothing_pending">Tidak ada yang perlu ditinjau</string>
     <string name="memory_pending_title">Memori menunggu persetujuan Anda</string>
     <string name="memory_switches">Sakelar</string>

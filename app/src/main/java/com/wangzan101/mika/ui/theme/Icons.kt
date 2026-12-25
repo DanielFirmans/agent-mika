@@ -76,6 +76,12 @@ object MikaIcons {
         "M5.8 13.5 h2.9 a1.8 1.8 0 0 1 1.8 1.8 v2.9 a1.8 1.8 0 0 1 -1.8 1.8 h-2.9 a1.8 1.8 0 0 1 -1.8 -1.8 v-2.9 a1.8 1.8 0 0 1 1.8 -1.8 z",
         "M15.3 13.5 h2.9 a1.8 1.8 0 0 1 1.8 1.8 v2.9 a1.8 1.8 0 0 1 -1.8 1.8 h-2.9 a1.8 1.8 0 0 1 -1.8 -1.8 v-2.9 a1.8 1.8 0 0 1 1.8 -1.8 z",
     )
+    /** Exit door icon: return to Nicole without closing the active browser tab. */
+    val ExitDoor = stroke(
+        "exit-door",
+        "M14 4 H6 a2 2 0 0 0 -2 2 v12 a2 2 0 0 0 2 2 h8",
+        "M10 12 h10 M17 8 l3 4 l-3 4",
+    )
     val Globe = stroke(
         "globe", "M3 12 a9 9 0 1 0 18 0 a9 9 0 1 0 -18 0",
         "M3 12 h18 M12 3 c2.5 2.6 3.8 5.6 3.8 9 s-1.3 6.4 -3.8 9 c-2.5 -2.6 -3.8 -5.6 -3.8 -9 s1.3 -6.4 3.8 -9 z",

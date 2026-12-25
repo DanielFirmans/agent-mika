@@ -250,6 +250,8 @@
     <string name="chat_quoting_mika">Quoting Nicole: %1$s</string>
     <string name="chat_quoting_you">Quoting you: %1$s</string>
     <string name="chat_edit_message">Edit message</string>
+    <string name="chat_retry_message">Retry</string>
+    <string name="frontdesk_working_on_it">Working on it…</string>
     <string name="chat_withdraw_message">Withdraw message</string>
     <string name="pip_close">Close the small view for this task</string>
     <string name="pip_unmute">Turn sound back on</string>

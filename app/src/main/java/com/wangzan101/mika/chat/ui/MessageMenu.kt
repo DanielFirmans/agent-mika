@@ -142,6 +142,7 @@ internal fun MessageMenu(
     onSelect: () -> Unit,
     onDismiss: () -> Unit,
     onEdit: (() -> Unit)? = null,
+    onRetry: (() -> Unit)? = null,
     onWithdraw: (() -> Unit)? = null,
     onBranch: (() -> Unit)? = null,
     onBranchRetry: (() -> Unit)? = null,
@@ -159,6 +160,7 @@ internal fun MessageMenu(
             buildList {
                 add(MenuEntry(stringResource(R.string.chat_copy), MikaIcons.Copy, "message-menu-copy", onClick = onCopy))
                 add(MenuEntry(stringResource(R.string.chat_select_text), MikaIcons.SelectText, "message-menu-select", onClick = onSelect))
+                onRetry?.let { add(MenuEntry(stringResource(R.string.chat_retry_message), MikaIcons.Refresh, "message-menu-retry", onClick = it)) }
                 onEdit?.let { add(MenuEntry(stringResource(R.string.chat_edit_message), MikaIcons.Edit, "message-menu-edit", onClick = it)) }
             }
         } else if (pickingRemind) {

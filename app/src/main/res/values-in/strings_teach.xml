@@ -10,7 +10,7 @@
     <string name="teach_paused">Dijeda</string>
     <string name="teach_pause">Jeda</string>
     <string name="teach_resume">Lanjutkan</string>
-    <string name="teach_end">Akhiri demonstrasi</string>
+    <string name="teach_end">Selesai</string>
     <string name="teach_discard">Buang</string>
     <string name="teach_busy">Ada tugas yang berjalan. Tunggu selesai sebelum mengajar.</string>
     <string name="teach_need_a11y">Nyalakan aksesibilitas sebelum demonstrasi. Tanpa itu Nicole tidak melihat ketukan.</string>

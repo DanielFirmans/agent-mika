@@ -10,7 +10,7 @@
     <string name="teach_paused">Paused</string>
     <string name="teach_pause">Pause</string>
     <string name="teach_resume">Resume</string>
-    <string name="teach_end">Finish demonstration</string>
+    <string name="teach_end">Finish</string>
     <string name="teach_discard">Discard</string>
     <string name="teach_busy">A task is running. Wait until it finishes before teaching.</string>
     <string name="teach_need_a11y">Turn on accessibility before demonstrating. Nicole cannot see taps without it.</string>

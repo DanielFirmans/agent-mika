@@ -37,7 +37,7 @@
     <string name="miniapp_ask_mika">Tanya Nicole</string>
     <string name="miniapp_edit">Ubah</string>
     <string name="miniapp_ask_about">"Tentang %1$s: "</string>
-    <string name="miniapp_suggestion">Saran Mika: %1$s</string>
+    <string name="miniapp_suggestion">Saran Nicole: %1$s</string>
     <string name="miniapp_suggestion_yes">Oke</string>
     <string name="miniapp_suggestion_no">Tidak usah</string>
     <string name="miniapp_paused">Nicole dijeda. Di sini Anda tetap bisa melihat dan mencatat; tugas untuk Nicole atau AI menunggu sampai dilanjutkan.</string>

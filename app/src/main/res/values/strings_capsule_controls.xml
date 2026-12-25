@@ -3,6 +3,12 @@
     <string name="capsule_edge_reveal">Show capsule</string>
     <string name="capsule_hide_at_edge">Auto-hide at screen edge</string>
     <string name="capsule_hide_fullscreen">Hide capsule in fullscreen</string>
+    <string name="capsule_menu_labels_title">Show button labels</string>
+    <string name="capsule_menu_labels_sub">Turn off to show circular icons only in the floating menu</string>
+    <string name="capsule_show_hide_title">Show Hide button in menu</string>
+    <string name="capsule_show_hide_sub">Show the eye-off button inside the floating menu (still toggleable from Quick Settings)</string>
+    <string name="capsule_auto_attach_title">Auto-attach screenshot in capsule</string>
+    <string name="capsule_auto_attach_sub">Automatically capture and attach the screen when opening the floating chat</string>
     <string name="capsule_tile_label">Nicole capsule</string>
     <string name="capsule_tile_enabled">Available in Quick Settings</string>
     <string name="capsule_tile_setup">Open Nicole and set up phone control to use the floating capsule.</string>

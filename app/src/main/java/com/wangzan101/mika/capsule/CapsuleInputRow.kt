@@ -39,6 +39,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -93,7 +94,9 @@ private fun CameraKey(onClick: () -> Unit, onRegion: () -> Unit) {
     val region = rememberUpdatedState(onRegion)
     val view = LocalView.current
     Box(
-        Modifier.testTag("capsule-camera").size(38.dp).clip(MikaShapes.Pill).background(c.ink.copy(alpha = 0.05f))
+        Modifier.testTag("capsule-camera").size(38.dp).clip(MikaShapes.Pill)
+            .background(c.ink.copy(alpha = 0.08f))
+            .border(0.5.dp, c.hair, MikaShapes.Pill)
             .pressOrHold(view, onClick = { click.value() }, onLongPress = { region.value() })
             .semantics {
                 role = Role.Button
@@ -103,7 +106,7 @@ private fun CameraKey(onClick: () -> Unit, onRegion: () -> Unit) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(MikaIcons.Camera, null, Modifier.size(18.dp), tint = c.ink2)
+        Icon(MikaIcons.Camera, null, Modifier.size(18.dp), tint = c.ink)
     }
 }
 
@@ -138,14 +141,16 @@ private fun ScreenChip(p: PendingScreen, onRemove: () -> Unit) {
 @Composable
 private fun SendKey(enabled: Boolean, onSend: () -> Unit, start: Dp = 0.dp) {
     val c = MikaTheme.colors
+    val activeTint = if (c.accent.luminance() > 0.55f) Color(0xFF111114) else c.onAccent
     Box(
         Modifier.testTag("capsule-send").padding(start = start).size(KeySize).clip(MikaShapes.Pill)
-            .background(if (enabled) c.accent else c.ink3.copy(alpha = 0.3f))
+            .background(if (enabled) c.accent else c.ink.copy(alpha = 0.12f))
+            .then(if (enabled) Modifier else Modifier.border(0.5.dp, c.hair, MikaShapes.Pill))
             .clickable(enabled = enabled, role = Role.Button, onClickLabel = CardCopy.SEND, onClick = onSend)
             .semantics { contentDescription = CardCopy.SEND },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(MikaIcons.Up, null, Modifier.size(17.dp), tint = Color.White)
+        Icon(MikaIcons.Up, null, Modifier.size(17.dp), tint = if (enabled) activeTint else c.ink2)
     }
 }
 
@@ -157,7 +162,9 @@ private fun InputField(field: CardInput, ui: CardInputUi, actions: CardActions, 
     val keyboard = LocalSoftwareKeyboardController.current
     if (!ui.open) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 42.dp).clip(shape).background(c.ink.copy(alpha = 0.05f))
+            Modifier.fillMaxWidth().heightIn(min = 42.dp).clip(shape)
+                .background(c.ink.copy(alpha = 0.07f))
+                .border(0.5.dp, c.hair, shape)
                 .padding(end = if (stop != null || ui.screen != null) 4.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -166,7 +173,7 @@ private fun InputField(field: CardInput, ui: CardInputUi, actions: CardActions, 
                     .clickable(role = Role.Button, onClickLabel = field.hint, onClick = actions::openInput).padding(horizontal = 12.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                Text(ui.draft.ifEmpty { field.hint }, style = Body, color = if (ui.draft.isEmpty()) c.ink3 else c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(ui.draft.ifEmpty { field.hint }, style = Body, color = if (ui.draft.isEmpty()) c.ink2 else c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             stop?.let { StopKey(it) }
             // 挂着一屏时不用打开输入框也能直接发
@@ -182,12 +189,12 @@ private fun InputField(field: CardInput, ui: CardInputUi, actions: CardActions, 
     var fieldValue by remember { mutableStateOf(TextFieldValue(ui.draft, TextRange(ui.draft.length))) }
     val shownValue = if (fieldValue.text == ui.draft) fieldValue else TextFieldValue(ui.draft, TextRange(ui.draft.length))
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 42.dp).clip(shape).background(c.ink.copy(alpha = 0.05f))
-            .border(1.dp, c.accent.copy(alpha = 0.5f), shape).padding(start = 12.dp, end = 4.dp),
+        Modifier.fillMaxWidth().heightIn(min = 42.dp).clip(shape).background(c.ink.copy(alpha = 0.07f))
+            .border(1.dp, c.accent.copy(alpha = 0.65f), shape).padding(start = 12.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.weight(1f).padding(vertical = 10.dp)) {
-            if (ui.draft.isEmpty()) Text(field.hint, style = Body, color = c.ink3, maxLines = 1)
+            if (ui.draft.isEmpty()) Text(field.hint, style = Body, color = c.ink2, maxLines = 1)
             BasicTextField(
                 shownValue, { v -> fieldValue = v; if (v.text != ui.draft) actions.draft(v.text) },
                 Modifier.testTag("capsule-field").fillMaxWidth().focusRequester(focus).semantics { contentDescription = field.hint },

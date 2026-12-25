@@ -16,7 +16,7 @@ class AskMikaTileService : TileService() {
         super.onStartListening()
         qsTile?.let { tile ->
             tile.label = tr(R.string.tile_ask_mika)
-            tile.icon = Icon.createWithResource(this, R.drawable.ic_notification)
+            tile.icon = Icon.createWithResource(this, R.drawable.ic_qs_ask_nicole)
             tile.state = Tile.STATE_INACTIVE
             tile.updateTile()
         }

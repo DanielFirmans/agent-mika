@@ -72,7 +72,7 @@
     <string name="explain_a11y_off">Turn on the accessibility service</string>
     <string name="explain_a11y_off_body">Nicole uses the accessibility service to read and control its own virtual screen. Find Nicole under Accessibility in system settings (on some phones it’s under “Downloaded apps” or “Installed services”) and turn it on.</string>
     <string name="explain_a11y_not_running_body">System settings show Nicole’s accessibility service as on, but it isn’t actually running (this often happens after Nicole is force-stopped). Turn Nicole off in accessibility settings, then on again.</string>
-    <string name="explain_a11y_restricted_off_body">If Android blocks you from turning on Nicole, open Nicole’s app info and choose “Allow restricted settings” from the menu if that option is available. Then return to Accessibility and turn on Mika.</string>
+    <string name="explain_a11y_restricted_off_body">If Android blocks you from turning on Nicole, open Nicole’s app info and choose “Allow restricted settings” from the menu if that option is available. Then return to Accessibility and turn on Nicole.</string>
     <string name="explain_a11y_restricted_body">Android may block accessibility for apps installed outside an app store until restricted settings are allowed. Open Nicole’s app info, open its menu, and choose “Allow restricted settings” if it is available. Then turn Nicole off and on again under Accessibility.</string>
     <string name="explain_no_model">Add a model</string>
     <string name="explain_no_model_body">Nicole needs a large language model with tool calling to think and act. Just enter the provider’s URL, the model name and an API key.</string>

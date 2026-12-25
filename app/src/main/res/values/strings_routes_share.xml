@@ -12,7 +12,7 @@
     <string name="routes_import_pick_file">Pick file</string>
     <string name="routes_import_read_failed">Couldn’t read this file</string>
     <string name="routes_import_clipboard_empty">The clipboard has no text</string>
-    <string name="routes_import_not_route">This isn’t a route shared from Mika. Paste the whole shared text, or pick the shared file.</string>
+    <string name="routes_import_not_route">This isn’t a route shared from Nicole. Paste the whole shared text, or pick the shared file.</string>
     <string name="routes_import_unsupported">This route comes from a different version of Nicole that this version can’t read. Update Nicole and try again.</string>
     <string name="routes_import_invalid">This route is incomplete or was changed, so it can’t be imported:\n%1$s</string>
     <string name="routes_import_add">Add this route</string>

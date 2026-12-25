@@ -49,6 +49,14 @@
     <string name="browser_desktop">Desktop</string>
     <string name="browser_login_done">Signed in</string>
     <string name="browser_close_page">Close page</string>
+    <string name="browser_exit">Exit browser</string>
+    <string name="browser_prism_shortcut_sub">Open current URL in Prism Download</string>
+    <string name="browser_dl_engine_default">Default</string>
+    <string name="browser_dl_engine_default_hint">Uses Android system DownloadManager</string>
+    <string name="browser_dl_engine_prism_hint">Uses Prism Download custom folder &amp; multi-ray engine</string>
+    <string name="browser_download_started_prism">Queued in Prism Download: %1$s</string>
+    <string name="browser_search_tabs">Search your tabs</string>
+    <string name="browser_close_all_tabs">Close all tabs</string>
     <string name="browser_edit_url">Edit URL</string>
     <string name="browser_secure">Secure connection</string>
     <string name="browser_forward">Forward</string>

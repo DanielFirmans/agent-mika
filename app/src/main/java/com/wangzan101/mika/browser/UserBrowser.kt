@@ -149,6 +149,37 @@ class UserBrowser private constructor(private val app: Context) {
     /** 打开的普通标签,按打开顺序;[BrowserTab.active] 是看着的那一个。 */
     val tabs: StateFlow<List<BrowserTab>> = _tabs.asStateFlow()
 
+    private val _tabThumbs = MutableStateFlow<Map<String, Bitmap>>(emptyMap())
+    /** Lightweight scaled preview thumbnails per tab id for the Chrome-style tab switcher. */
+    val tabThumbs: StateFlow<Map<String, Bitmap>> = _tabThumbs.asStateFlow()
+
+    fun captureActiveThumbnail() {
+        val active = tab ?: return
+        val v = active.view
+        if (v.width <= 0 || v.height <= 0) return
+        val url = v.url
+        if (url.isNullOrBlank() || url == "about:blank") return
+        val targetW = 360
+        val scale = (targetW.toFloat() / v.width).coerceAtMost(0.5f)
+        val w = (v.width * scale).toInt().coerceAtLeast(1)
+        val h = (v.height * scale).toInt().coerceAtLeast(1)
+        val bmp = runCatching {
+            val b = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
+            val canvas = android.graphics.Canvas(b)
+            canvas.scale(scale, scale)
+            v.draw(canvas)
+            b
+        }.getOrNull() ?: return
+        val prev = _tabThumbs.value[active.id]
+        _tabThumbs.value = _tabThumbs.value + (active.id to bmp)
+        if (prev != null && prev !== bmp && !prev.isRecycled) prev.recycle()
+    }
+
+    fun closeAllTabs() {
+        val ids = openTabs.map { it.id }
+        ids.forEach { closeTab(it) }
+    }
+
     private val _find = MutableStateFlow(FindState())
     /** 页内查找的状态;关闭时为 [FindState.active] = false。 */
     val find: StateFlow<FindState> = _find.asStateFlow()
@@ -429,6 +460,7 @@ class UserBrowser private constructor(private val app: Context) {
         stopFind()
         exitFullscreen()
         val prev = tab
+        if (prev != null) captureActiveThumbnail()
         if (prev != null && loans.closing(prev)) takeAway(prev)
         tab = target
         showActive()
@@ -444,6 +476,10 @@ class UserBrowser private constructor(private val app: Context) {
         loginFor.remove(t)
         probes.remove(t)?.let(main::removeCallbacks)
         release(t)
+        _tabThumbs.value[t.id]?.let { bmp ->
+            _tabThumbs.value = _tabThumbs.value - t.id
+            if (!bmp.isRecycled) bmp.recycle()
+        }
         // 只借出/看着的标签才走借出逻辑;关后台标签不该把当前页答应借出的那份作废
         val handed = if (t === tab || loans.current?.tab === t) loans.closing(t) else false
         if (!handed) t.destroy() else handedOff(t)
@@ -827,6 +863,18 @@ class UserBrowser private constructor(private val app: Context) {
                 }
                 job.start()
                 return
+            }
+            val usePrism = com.wangzan101.mika.settings.FeatureFlags.get(app).browserUsePrismDownload()
+            if (usePrism && (target.startsWith("http://", true) || target.startsWith("https://", true))) {
+                val appInstance = app as? com.wangzan101.mika.MikaApp
+                if (appInstance != null) {
+                    val guessed = runCatching { android.webkit.URLUtil.guessFileName(target, contentDisposition, mime) }.getOrNull()
+                    val queued = runCatching { appInstance.downloads.enqueue(target, preferredName = guessed) }.getOrNull()
+                    if (queued != null) {
+                        _notice.value = tr(R.string.browser_download_started_prism, queued.fileName)
+                        return
+                    }
+                }
             }
             scope.launch {
                 val saved = try {

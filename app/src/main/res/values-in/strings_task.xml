@@ -21,7 +21,7 @@
     <string name="gate_finish_unknown">Aplikasi yang baru dibuka memerlukan Anda di layar. Ketuk Lanjutkan setelah selesai</string>
     <string name="gate_moved_away">Anda membuka aplikasi ini. Ketuk Lanjutkan setelah selesai</string>
     <string name="gate_moved_away_gave_up">Anda membuka aplikasi ini. Tidak ada yang menekan Lanjutkan selama %1$d menit, jadi tugas dihentikan.</string>
-    <string name="gate_move_back_failed">Gagal memindahkan aplikasi kembali ke layar Mika. Ketuk Lanjutkan untuk mencoba lagi</string>
+    <string name="gate_move_back_failed">Gagal memindahkan aplikasi kembali ke layar Nicole. Ketuk Lanjutkan untuk mencoba lagi</string>
     <string name="gate_shell_down">Kontrol ponsel terputus. Ketuk Lanjutkan setelah tersambung kembali (atau perbaiki di Pengaturan)</string>
     <plurals name="queue_ahead">
         <item quantity="other">Dalam antrean: %1$d tugas di depan</item>
@@ -32,9 +32,9 @@
     <string name="task_waiting_display">Dalam antrean: dimulai setelah tugas lain selesai</string>
     <string name="task_waiting_seat">Menunggu “%1$s” selesai memakai ponsel</string>
     <string name="task_waiting_seat_other">Menunggu tugas lain selesai memakai ponsel</string>
-    <string name="task_no_phone_helper">Kontrol ponsel belum siap. Selesaikan “Siapkan kontrol ponsel” di Mika. Tugas web dan berkas tidak terpengaruh.</string>
+    <string name="task_no_phone_helper">Kontrol ponsel belum siap. Selesaikan “Siapkan kontrol ponsel” di Nicole. Tugas web dan berkas tidak terpengaruh.</string>
     <string name="task_no_a11y">Layanan aksesibilitas Nicole nonaktif. Aktifkan Nicole di Aksesibilitas pada setelan sistem.</string>
-    <string name="task_a11y_not_running">Layanan aksesibilitas Nicole sudah aktif, tetapi Android belum menghubungkannya. Nonaktifkan Nicole lalu aktifkan lagi di Aksesibilitas pada setelan sistem. Jika Android mencegahnya, izinkan dulu setelan dibatasi di info aplikasi Mika.</string>
+    <string name="task_a11y_not_running">Layanan aksesibilitas Nicole sudah aktif, tetapi Android belum menghubungkannya. Nonaktifkan Nicole lalu aktifkan lagi di Aksesibilitas pada setelan sistem. Jika Android mencegahnya, izinkan dulu setelan dibatasi di info aplikasi Nicole.</string>
     <string name="task_error">Galat tugas: %1$s</string>
     <string name="task_app_blocked">“%1$s” dinonaktifkan, jadi Nicole tidak bisa membaca atau mengoperasikannya. Izinkan di Pengaturan › Akses aplikasi dan coba lagi.</string>
     <string name="task_app_this_app">Aplikasi ini</string>
@@ -44,7 +44,7 @@
     <string name="task_condition_interrupted">Pemeriksaan kondisi terhenti</string>
     <string name="task_check_unfinished">Pemeriksaan terjadwal belum selesai: %1$s</string>
     <string name="task_may_make_sound">Aplikasi ini mungkin mengeluarkan suara</string>
-    <string name="task_notif_title">Mika: %1$s</string>
+    <string name="task_notif_title">Nicole: %1$s</string>
     <plurals name="task_active">
         <item quantity="other">%1$d tugas berjalan</item>
     </plurals>

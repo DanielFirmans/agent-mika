@@ -204,7 +204,7 @@ private fun IconButton(icon: ImageVector, label: String, onClick: () -> Unit) {
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, null, Modifier.size(18.dp), tint = MikaTheme.colors.ink3)
+        Icon(icon, null, Modifier.size(18.dp), tint = MikaTheme.colors.ink2)
     }
 }
 

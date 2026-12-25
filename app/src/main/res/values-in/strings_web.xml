@@ -10,7 +10,7 @@
     <string name="web_last_visit">Terakhir dikunjungi %1$s</string>
     <string name="web_manage">Kelola</string>
     <string name="web_logout_all_title">Keluar dari semua dan hapus data web</string>
-    <string name="web_you_signed_in">Anda masuk ke situs ini lewat Mika.</string>
+    <string name="web_you_signed_in">Anda masuk ke situs ini lewat Nicole.</string>
     <string name="web_mika_visited">Nicole pernah mengunjungi situs ini.</string>
     <string name="web_open_login">Buka halaman masuk</string>
     <string name="web_cleared">Cookie dan penyimpanan web untuk %1$s dihapus; Anda perlu masuk lagi. Sebagian data mungkin tersisa; gunakan “Keluar dari semua” untuk menghapus semuanya.</string>
@@ -18,7 +18,7 @@
     <string name="web_clear_site">Hapus data situs ini</string>
     <string name="web_sign_out_site">Keluar dari situs ini</string>
     <string name="web_logout_all_q">Keluar dari semua dan hapus data web?</string>
-    <string name="web_logout_all_body">Keluar dari setiap situs di browser bawaan dan menghapus data web mereka yang tersimpan di Mika. Nicole perlu masuk lagi saat memakai situs-situs itu.</string>
+    <string name="web_logout_all_body">Keluar dari setiap situs di browser bawaan dan menghapus data web mereka yang tersimpan di Nicole. Nicole perlu masuk lagi saat memakai situs-situs itu.</string>
     <string name="web_logged_out_all">Sudah keluar dari semua dan data web dihapus.</string>
     <string name="web_logout_all">Keluar dari semua</string>
     <string name="date_pattern_md_compact">d MMM</string>

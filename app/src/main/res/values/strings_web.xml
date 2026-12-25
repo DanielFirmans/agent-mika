@@ -10,7 +10,7 @@
     <string name="web_last_visit">Last visited %1$s</string>
     <string name="web_manage">Manage</string>
     <string name="web_logout_all_title">Sign out of all and clear web data</string>
-    <string name="web_you_signed_in">You signed in to this site within Mika.</string>
+    <string name="web_you_signed_in">You signed in to this site within Nicole.</string>
     <string name="web_mika_visited">Nicole has visited this site.</string>
     <string name="web_open_login">Open sign-in</string>
     <string name="web_cleared">Cleared cookies and web storage for %1$s; you’ll need to sign in again. Some data may remain; use “Sign out of all” to clear everything.</string>
@@ -18,7 +18,7 @@
     <string name="web_clear_site">Clear this site’s data</string>
     <string name="web_sign_out_site">Sign out of this site</string>
     <string name="web_logout_all_q">Sign out of all and clear web data?</string>
-    <string name="web_logout_all_body">Signs out of every site in the built-in browser and clears their web data stored in Mika. Nicole will need to sign in again when it uses those sites.</string>
+    <string name="web_logout_all_body">Signs out of every site in the built-in browser and clears their web data stored in Nicole. Nicole will need to sign in again when it uses those sites.</string>
     <string name="web_logged_out_all">Signed out of all and cleared web data.</string>
     <string name="web_logout_all">Sign out of all</string>
     <string name="date_pattern_md_compact">MMM d</string>

@@ -237,6 +237,8 @@
     <string name="chat_quoting_mika">Mengutip Nicole: %1$s</string>
     <string name="chat_quoting_you">Mengutip Anda: %1$s</string>
     <string name="chat_edit_message">Ubah pesan</string>
+    <string name="chat_retry_message">Coba lagi</string>
+    <string name="frontdesk_working_on_it">Sedang dikerjakan…</string>
     <string name="chat_withdraw_message">Tarik pesan</string>
     <string name="pip_close">Tutup tampilan kecil untuk tugas ini</string>
     <string name="pip_unmute">Kembalikan suara</string>

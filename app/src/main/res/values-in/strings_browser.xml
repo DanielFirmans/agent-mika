@@ -48,6 +48,14 @@
     <string name="browser_desktop">Desktop</string>
     <string name="browser_login_done">Sudah masuk</string>
     <string name="browser_close_page">Tutup halaman</string>
+    <string name="browser_exit">Keluar dari browser</string>
+    <string name="browser_prism_shortcut_sub">Buka URL saat ini di Prism Download</string>
+    <string name="browser_dl_engine_default">Default</string>
+    <string name="browser_dl_engine_default_hint">Memakai DownloadManager bawaan Android</string>
+    <string name="browser_dl_engine_prism_hint">Memakai folder khusus &amp; engine multi-ray Prism Download</string>
+    <string name="browser_download_started_prism">Masuk antrean Prism Download: %1$s</string>
+    <string name="browser_search_tabs">Cari tab Anda</string>
+    <string name="browser_close_all_tabs">Tutup semua tab</string>
     <string name="browser_edit_url">Ubah URL</string>
     <string name="browser_secure">Koneksi aman</string>
     <string name="browser_forward">Maju</string>

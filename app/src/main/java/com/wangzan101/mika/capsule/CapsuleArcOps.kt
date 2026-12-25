@@ -140,7 +140,8 @@ internal fun CapsuleController.layoutArc(): Boolean {
     val screen = windowOn?.overlays()?.area() ?: return false
     val a = area() ?: return false
     val items = CapsuleLauncher.items(
-        v, statusTitle(v), flags.capsuleSlots(), savedTasks(), canTalk = canTalk(), miniApps = miniAppNames, unseen = model.unseen(),
+        v, statusTitle(v), flags.capsuleSlots(), savedTasks(), canTalk = canTalk(),
+        miniApps = miniAppNames, unseen = model.unseen(), showHide = flags.capsuleShowHideButton(),
     )
     val room = room()
     val density = context.resources.displayMetrics.density

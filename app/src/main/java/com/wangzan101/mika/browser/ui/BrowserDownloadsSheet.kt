@@ -54,6 +54,10 @@ import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
 import com.wangzan101.mika.ui.theme.MikaRadius
+import androidx.compose.foundation.border
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.text.font.FontWeight
+import com.wangzan101.mika.settings.FeatureFlags
 import com.wangzan101.mika.ui.theme.MikaShapes
 import kotlinx.coroutines.delay
 
@@ -63,9 +67,15 @@ import kotlinx.coroutines.delay
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DownloadsSheet(downloads: BrowserDownloads, onDismiss: () -> Unit) {
+fun DownloadsSheet(
+    downloads: BrowserDownloads,
+    onDismiss: () -> Unit,
+    onOpenPrism: () -> Unit = {},
+) {
     val context = LocalContext.current
     val c = MikaTheme.colors
+    val flags = remember(context) { FeatureFlags.get(context) }
+    val usePrism by remember(flags) { flags.browserUsePrismDownloadChanges() }.collectAsState(flags.browserUsePrismDownload())
     var items by remember { mutableStateOf<List<BrowserDownload>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<BrowserDownload?>(null) }
@@ -90,6 +100,40 @@ fun DownloadsSheet(downloads: BrowserDownloads, onDismiss: () -> Unit) {
                 tr(R.string.browser_downloads), Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 10.dp),
                 style = MikaType.Title, color = c.ink,
             )
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp)
+                    .clip(MikaShapes.Pill).background(c.fill).padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                DownloadEnginePill(
+                    label = tr(R.string.browser_dl_engine_default),
+                    selected = !usePrism,
+                    onClick = { flags.setBrowserUsePrismDownload(false) },
+                    modifier = Modifier.weight(1f),
+                )
+                DownloadEnginePill(
+                    label = tr(R.string.downloads_short),
+                    selected = usePrism,
+                    onClick = { flags.setBrowserUsePrismDownload(true) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 6.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    tr(if (usePrism) R.string.browser_dl_engine_prism_hint else R.string.browser_dl_engine_default_hint),
+                    Modifier.weight(1f),
+                    style = MikaType.Caption,
+                    color = c.ink3,
+                )
+                if (usePrism) {
+                    TextButton(onClick = onOpenPrism) {
+                        Text(tr(R.string.downloads_short), style = MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), color = c.accent)
+                    }
+                }
+            }
             if (loaded && items.isEmpty()) {
                 Text(
                     tr(R.string.browser_download_empty), Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
@@ -170,6 +214,26 @@ private fun DownloadRow(
                 Box(Modifier.fillMaxHeight().fillMaxWidth(percent / 100f).background(c.accent))
             }
         }
+    }
+}
+
+@Composable
+private fun DownloadEnginePill(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val c = MikaTheme.colors
+    Box(
+        modifier.height(34.dp).clip(MikaShapes.Pill)
+            .background(if (selected) c.surface else androidx.compose.ui.graphics.Color.Transparent)
+            .then(if (selected) Modifier.border(0.5.dp, c.hair, MikaShapes.Pill) else Modifier)
+            .clickable(role = Role.Tab, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            style = MikaType.Caption.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
+            color = if (selected) c.ink else c.ink2,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
