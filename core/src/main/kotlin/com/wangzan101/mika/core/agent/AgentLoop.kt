@@ -860,10 +860,11 @@ class AgentLoop(
                 track.markRecovery()
             }
             // Repeated identical tool calls (e.g. searching/launching a folder name as an app) waste minutes.
-            val callSig = "${first.name}\u0000${first.argsJson.trim()}"
+            // Screen observations legitimately repeat while polling, so exclude phone_observe.
             if (exec.changed == true) {
                 identicalToolCalls.clear()
-            } else {
+            } else if (first.name != "phone_observe") {
+                val callSig = "${first.name}\u0000${first.argsJson.trim()}"
                 val repeats = (identicalToolCalls[callSig] ?: 0) + 1
                 identicalToolCalls[callSig] = repeats
                 if (repeats == 3) {
