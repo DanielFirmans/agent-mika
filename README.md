@@ -1,20 +1,20 @@
 <div align="center">
 
-<img src="docs/media/logo.png" alt="Nicole" width="88" />
+<img src="docs/media/logo.png" alt="Nicole" width="96" />
 
 # Nicole
 
 **The AI assistant that lives in your phone: say one sentence, and it gets the job done in the background.**
 
-It operates apps, browses the web, runs code (native Nicole + OpenCode engine), manages multi-ray downloads (Prism Download), keeps Focus Profile memories (`Work` / `Private`), makes images and videos, answers and places calls, and reads and writes your phone's data. It works on a hidden background screen, so you keep using your phone as usual.
+Native Nicole + **OpenCode** engine (with scoped Focus Profile memory), **Prism Download**, unified **`Nicole Agent Data/`** storage, **Google Antigravity** sign-in, built-in browser, offline voice packs, calls, and automation — working on a hidden background screen while you use your phone as usual.
 
 <a href="https://github.com/DanielFirmans/Nicole/releases/latest"><img src="https://img.shields.io/badge/Download%20APK-Android%2010%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" /></a> <a href="#get-started-in-three-steps"><img src="https://img.shields.io/badge/Get%20started-↓-555?style=for-the-badge" alt="Get started" /></a> <a href="docs/README.en.md"><img src="https://img.shields.io/badge/Docs-Guide-555?style=for-the-badge" alt="Docs" /></a>
 
-<a href="https://github.com/DanielFirmans/Nicole"><img src="https://img.shields.io/github/stars/DanielFirmans/Nicole?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/DanielFirmans/Nicole/releases"><img src="https://img.shields.io/github/downloads/DanielFirmans/Nicole/total?label=downloads&color=2ea043" alt="downloads" /></a> <a href="https://github.com/DanielFirmans/Nicole/releases/latest"><img src="https://img.shields.io/github/v/release/DanielFirmans/Nicole?include_prereleases&label=version" alt="version" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-%231%20Kotlin%20daily%20%26%20weekly-555" alt="Trendshift" /></a>
+<a href="https://github.com/DanielFirmans/Nicole"><img src="https://img.shields.io/github/stars/DanielFirmans/Nicole?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/DanielFirmans/Nicole/releases"><img src="https://img.shields.io/github/downloads/DanielFirmans/Nicole/total?label=downloads&color=2ea043" alt="downloads" /></a> <a href="https://github.com/DanielFirmans/Nicole/releases/latest"><img src="https://img.shields.io/github/v/release/DanielFirmans/Nicole?include_prereleases&label=version" alt="version" /></a>
 
-<sub>Open source fork of <a href="https://github.com/wangzan101/Mika">Mika</a> · No server · No root · <code>app.nicole.crp</code></sub>
+<sub>Open source fork of <a href="https://github.com/wangzan101/Mika">Mika</a> (Apache-2.0) · <code>com.ellcrp.nicole</code> · <code>app.nicole.crp</code> · No server · No root · X: <a href="https://x.com/NeonSCE">@NeonSCE</a></sub>
 
-<img src="docs/media/readme/hero.webp" width="100%" alt="Mika intro animation: it opens with the Mika logo and the line &quot;The AI assistant that lives in your phone&quot;; then say &quot;compare three milk tea shops nearby and make a table&quot;, keep scrolling your phone while Mika opens a delivery app on its background screen, compares the shops one by one and hands back a table; then three real screen recordings: comparing two phones on the web as a table, saving three cafés seen on Xiaohongshu to Dianping, and charting a bill; finally the eight kinds of things it can do" />
+<img src="docs/media/readme/hero.webp" width="100%" alt="Nicole intro animation: it opens with the Nicole logo and the line &quot;The AI assistant that lives in your phone&quot;; then say &quot;compare three milk tea shops nearby and make a table&quot;, keep scrolling your phone while Nicole opens a delivery app on its background screen, compares the shops one by one and hands back a table; then three real screen recordings: comparing two phones on the web as a table, saving three cafés seen on Xiaohongshu to Dianping, and charting a bill; finally the eight kinds of things it can do" />
 
 English · [简体中文](docs/readme/README.zh-CN.md) · [繁體中文](docs/readme/README.zh-Hant.md) · [日本語](docs/readme/README.ja.md) · [한국어](docs/readme/README.ko.md) · [Español](docs/readme/README.es.md) · [Türkçe](docs/readme/README.tr.md) · [Tiếng Việt](docs/readme/README.vi.md) · [Português](docs/readme/README.pt.md) · [Русский](docs/readme/README.ru.md) · [Bahasa Indonesia](docs/readme/README.id.md) · [العربية](docs/readme/README.ar.md) · [فارسی](docs/readme/README.fa.md)
 
@@ -25,7 +25,7 @@ English · [简体中文](docs/readme/README.zh-CN.md) · [繁體中文](docs/re
 <td align="center" width="20%" valign="top">📱<br/><b>Leaves your screen alone</b><br/><sub>Works on a separate background screen while you use your phone</sub></td>
 <td align="center" width="20%" valign="top">🧩<br/><b>Works with any app</b><br/><sub>Reads the screen and finds buttons like a person, no per-app integration</sub></td>
 <td align="center" width="20%" valign="top">📲<br/><b>Install and go</b><br/><sub>One APK: no root, no computer kept plugged in</sub></td>
-<td align="center" width="20%" valign="top">🔒<br/><b>Your data stays on your phone</b><br/><sub>No Mika server; it talks only to the model you pick</sub></td>
+<td align="center" width="20%" valign="top">🔒<br/><b>Your data stays on your phone</b><br/><sub>No Nicole server; it talks only to the model you pick</sub></td>
 <td align="center" width="20%" valign="top">🧠<br/><b>Gets better with use</b><br/><sub>Remembers your preferences and turns finished tasks into skills</sub></td>
 </tr>
 </table>
@@ -34,7 +34,7 @@ English · [简体中文](docs/readme/README.zh-CN.md) · [繁體中文](docs/re
 
 Just say it. Everything below is a real screen recording or screenshot from a test phone.
 
-<sub>Several demos use apps popular in China: WeChat is the main messaging app there, Meituan is for food delivery, and Xiaohongshu (RED) and Dianping are for finding places to go. Mika isn't tied to them; it works with any app or website on your phone.</sub>
+<sub>Several demos use apps popular in China: WeChat is the main messaging app there, Meituan is for food delivery, and Xiaohongshu (RED) and Dianping are for finding places to go. Nicole isn't tied to them; it works with any app or website on your phone.</sub>
 
 <table>
 <tr>
@@ -42,8 +42,8 @@ Just say it. Everything below is a real screen recording or screenshot from a te
 <th align="center">🌐 Browse the web</th>
 </tr>
 <tr>
-<td align="center" valign="top" width="33%"><img src="docs/media/readme/app-capsule-order.webp" width="220" alt="While watching a video, tap the capsule and say &quot;order the same takeout as last time on Meituan&quot;; Mika opens Meituan in the capsule's small live view, finds that restaurant and stops before checkout to wait for you; the video never pauses" /><br/><b>"Order the same takeout as last time on Meituan"</b><br/><sub>Said from the capsule while a video plays; it stops before checkout for your OK</sub></td>
-<td align="center" valign="top" width="33%"><img src="docs/media/readme/app-ask-screen-save.webp" width="220" alt="Looking at a list of cafés on Xiaohongshu, tap the capsule, ask about this screen and say &quot;save the top three on Dianping&quot;; Mika opens Dianping in the background and saves them one by one" /><br/><b>"Save the top three on Dianping"</b><br/><sub>"Ask about this screen" on a Xiaohongshu list; it finds and saves each one</sub></td>
+<td align="center" valign="top" width="33%"><img src="docs/media/readme/app-capsule-order.webp" width="220" alt="While watching a video, tap the capsule and say &quot;order the same takeout as last time on Meituan&quot;; Nicole opens Meituan in the capsule's small live view, finds that restaurant and stops before checkout to wait for you; the video never pauses" /><br/><b>"Order the same takeout as last time on Meituan"</b><br/><sub>Said from the capsule while a video plays; it stops before checkout for your OK</sub></td>
+<td align="center" valign="top" width="33%"><img src="docs/media/readme/app-ask-screen-save.webp" width="220" alt="Looking at a list of cafés on Xiaohongshu, tap the capsule, ask about this screen and say &quot;save the top three on Dianping&quot;; Nicole opens Dianping in the background and saves them one by one" /><br/><b>"Save the top three on Dianping"</b><br/><sub>"Ask about this screen" on a Xiaohongshu list; it finds and saves each one</sub></td>
 <td align="center" valign="top" width="33%"><img src="docs/media/readme/web-compare-phones.webp" width="220" alt="The background browser goes through web pages and a comparison table of two phones appears in the chat" /><br/><b>"Compare the iPhone 17 Pro and Xiaomi 17 Pro in a table"</b><br/><sub>Reads official sites and reviews in the background browser; sources included</sub></td>
 </tr>
 <tr>
@@ -51,7 +51,7 @@ Just say it. Everything below is a real screen recording or screenshot from a te
 <th align="center">🎨 Images and videos</th>
 </tr>
 <tr>
-<td align="center" valign="top"><img src="docs/media/readme/files-bill-chart.webp" width="220" alt="Send a bill and Mika runs Python to draw a spending chart" /><br/><b>"Where did my money go last month? Draw a chart"</b><br/><sub>Runs Python on the phone and replies with a chart and takeaways</sub></td>
+<td align="center" valign="top"><img src="docs/media/readme/files-bill-chart.webp" width="220" alt="Send a bill and Nicole runs Python to draw a spending chart" /><br/><b>"Where did my money go last month? Draw a chart"</b><br/><sub>Runs Python on the phone and replies with a chart and takeaways</sub></td>
 <td align="center" valign="top"><img src="docs/media/readme/files-receipts-pdf.webp" width="220" alt="Picks this month's receipt photos from the gallery and puts them into one PDF in the chat" /><br/><b>"Put this month's receipt photos into one PDF"</b><br/><sub>Picks the receipts from the gallery and sends the PDF to the chat</sub></td>
 <td align="center" valign="top"><img src="docs/media/readme/gen-poster.webp" width="220" alt="A beige invitation-style poster for a book club appears in the chat, with a PNG for phones and an A4 PDF for printing" /><br/><b>"Make a poster for this weekend's book club"</b><br/><sub>Plus an A4 PDF ready to print</sub></td>
 </tr>
@@ -62,55 +62,55 @@ Just say it. Everything below is a real screen recording or screenshot from a te
 </tr>
 <tr>
 <td align="center" valign="top"><img src="docs/media/readme/phone-auto-answer.webp" width="220" alt="The answer tab of AI calls: auto-answer is on standby, with settings for who to answer, how long to wait, who you always answer yourself, the greeting and instructions for the AI" /><br/><b>It answers calls for you and makes calls to get things done</b><br/><sub>You get a summary and to-dos after hang-up</sub></td>
-<td align="center" valign="top"><img src="docs/media/readme/data-app-usage.webp" width="220" alt="Asked which apps were used most in the last 7 days, Mika reads the phone's usage stats directly and ranks them in seconds" /><br/><b>"Which apps did I use most in the last 7 days?"</b><br/><sub>No app opened, ranked in seconds</sub></td>
-<td align="center" valign="top"><img src="docs/media/readme/auto-daily-issues.webp" width="220" alt="Say &quot;every morning at 8, check new issues in wangzan101/Mika on GitHub, pick out the bugs and rank them&quot;; Mika agrees on the ranking rules and confirms a scheduled task that runs daily at 08:00" /><br/><b>"Every day at 8, check new issues and rank the bugs"</b><br/><sub>Sets up a scheduled task that runs on time</sub></td>
+<td align="center" valign="top"><img src="docs/media/readme/data-app-usage.webp" width="220" alt="Asked which apps were used most in the last 7 days, Nicole reads the phone's usage stats directly and ranks them in seconds" /><br/><b>"Which apps did I use most in the last 7 days?"</b><br/><sub>No app opened, ranked in seconds</sub></td>
+<td align="center" valign="top"><img src="docs/media/readme/auto-daily-issues.webp" width="220" alt="Say &quot;every morning at 8, check new issues in DanielFirmans/Nicole on GitHub, pick out the bugs and rank them&quot;; Nicole agrees on the ranking rules and confirms a scheduled task that runs daily at 08:00" /><br/><b>"Every day at 8, check new issues and rank the bugs"</b><br/><sub>Sets up a scheduled task that runs on time</sub></td>
 </tr>
 </table>
 
 You can also say:
 
-- **Apps**: "Sum up what the group chatted about today"; set Mika as the default digital assistant and long-press the power button to call it with the current screen <sub>(works with any app, no root, no per-app integration; logins, verification codes and payments are handed to you)</sub>
+- **Apps**: "Sum up what the group chatted about today"; set Nicole as the default digital assistant and long-press the power button to call it with the current screen <sub>(works with any app, no root, no per-app integration; logins, verification codes and payments are handed to you)</sub>
 - **Web**: "See what people say about these earbuds and sum up the pros and cons", "Download this paper's PDF and translate it into Chinese" <sub>(a built-in desktop-class browser that stays signed in, downloads and uploads)</sub>
 - **Files**: "Transcribe this recording and turn it into meeting notes", "Combine the tables in these screenshots into one Excel sheet" <sub>(each conversation has a Linux sandbox that runs Python, Node and shell)</sub>
 - **Create**: send a photo, "change the background to a beach"; "make a 5-second video from this photo" <sub>(images with OpenAI or Gemini, videos with Volcengine Ark Seedance, all on your own key)</sub>
 - **Calls**: "Call the repairman and ask what time he can come fix the AC tomorrow"; after a call, draft a follow-up message <sub>(Standard mode: speech recognition → your chat model → speech synthesis, any models; or Realtime with OpenAI Realtime or Volcengine Ark Doubao)</sub>
 - **Phone data**: "Move tomorrow's meeting to 4 and text everyone invited", "What was that verification code just now?", "Turn on Do Not Disturb and turn it off at 7 tomorrow" <sub>(asks you before deleting or texting)</sub>
 - **Automation**: "Do my daily check-ins in these shopping apps, and every day at 8 from now on", "Tell me when this drops by more than $50"
-- **Mini apps**: "Make me a water-intake tracker", "How much water did I drink this week?" <sub>(little tools Mika builds in chat, each with its own data and screen; scheduled tasks and reminders can write into them)</sub>
+- **Mini apps**: "Make me a water-intake tracker", "How much water did I drink this week?" <sub>(little tools Nicole builds in chat, each with its own data and screen; scheduled tasks and reminders can write into them)</sub>
 
 ## Call it from anywhere
 
 <table>
 <tr>
-<td align="center" width="26%"><img src="docs/media/readme/remote-wechat.webp" width="180" alt="In WeChat, send Mika &quot;check how many stars wangzan101/Mika has on GitHub and send me a screenshot&quot;; Mika checks in the background and sends the text and screenshot back to WeChat" /><br/><b>Out and about? Send one line in WeChat</b><br/><sub>Results come back to WeChat; Feishu works too</sub></td>
-<td align="center" width="74%"><img src="docs/media/readme/remote-computer.webp" width="700" alt="On the left, Claude on a computer hands off a task in one sentence; on the right, Mika on the phone opens an SUV sales chart on its background screen, and the result goes back to the computer" /><br/><b>AI agents on your computer can hand it tasks</b><br/><sub>One sentence in Claude Code or Codex and it gets done on the phone (<a href="docs/computer.en.md">use Mika from a computer</a>)</sub></td>
+<td align="center" width="26%"><img src="docs/media/readme/remote-wechat.webp" width="180" alt="In WeChat, send Nicole &quot;check how many stars DanielFirmans/Nicole has on GitHub and send me a screenshot&quot;; Nicole checks in the background and sends the text and screenshot back to WeChat" /><br/><b>Out and about? Send one line in WeChat</b><br/><sub>Results come back to WeChat; Feishu works too</sub></td>
+<td align="center" width="74%"><img src="docs/media/readme/remote-computer.webp" width="700" alt="On the left, Claude on a computer hands off a task in one sentence; on the right, Nicole on the phone opens an SUV sales chart on its background screen, and the result goes back to the computer" /><br/><b>AI agents on your computer can hand it tasks</b><br/><sub>One sentence in Claude Code or Codex and it gets done on the phone (<a href="docs/computer.en.md">use Nicole from a computer</a>)</sub></td>
 </tr>
 </table>
 
 | From | How |
 |---|---|
 | **Floating capsule** | In any app, tap the capsule and pick **Ask about this screen** to send it what you're looking at: "how should I reply?", "save these places"; you can also type or speak |
-| **Long-press power** | Once Mika is the default digital assistant, long-press to call it with the current screen attached |
+| **Long-press power** | Once Nicole is the default digital assistant, long-press to call it with the current screen attached |
 | **Phone calls** | Answers and places calls for you, then writes up a summary and follow-up messages |
 
 ## Get started in three steps
 
-1. **Install**: download the APK from [Releases](https://github.com/wangzan101/Mika/releases/latest).
-2. **Connect a model**: in Settings › Model, enter an API key, or just sign in with a ChatGPT, xAI or OpenRouter account ([models and sign-in](docs/models.en.md)). Models are billed at the provider's prices; Mika itself is free.
+1. **Install**: download the APK from [Releases](https://github.com/DanielFirmans/Nicole/releases/latest).
+2. **Connect a model**: in Settings › Model, enter an API key, or just sign in with a ChatGPT, xAI or OpenRouter account ([models and sign-in](docs/models.en.md)). Models are billed at the provider's prices; Nicole itself is free.
 3. **To operate phone apps**: follow the "Set up phone control" wizard in Settings and pair wireless debugging on the phone once ([setup guide](docs/setup-guide.en.md)). Skip this if you only want chat, web and files.
 
 Then try saying: "Set alarms for 9:40 and 10:00 tomorrow morning".
 
 > 💡 Have a computer handy? Send this to the AI agent on it and it will set everything up for you:<br/>
-> `Follow https://github.com/wangzan101/Mika/blob/main/docs/install-with-agent.en.md to install Mika on the Android phone connected over USB.`
+> `Follow https://github.com/DanielFirmans/Nicole/blob/main/docs/install-with-agent.en.md to install Nicole on the Android phone connected over USB.`
 
 ## And more
 
 <table>
 <tr>
 <td align="center" width="25%"><img src="docs/media/readme/skip-splash-ad.webp" width="150" alt="A splash ad gets skipped automatically" /><br/><sub>Splash ads, skipped in a blink</sub></td>
-<td align="center" width="25%"><img src="docs/media/readme/ask-screen-reply.webp" width="150" alt="A text message arrives; tap the capsule and ask about this screen, &quot;how should I reply?&quot;, and Mika suggests replies for a few cases" /><br/><sub>Ask about this screen: "how should I reply?"</sub></td>
-<td align="center" width="25%"><img src="docs/media/readme/teach-skill.webp" width="150" alt="Teaching Mika to look up an SUV sales ranking in a car app; after one demo it turns the steps into a skill" /><br/><sub>Show it once and it learns</sub></td>
+<td align="center" width="25%"><img src="docs/media/readme/ask-screen-reply.webp" width="150" alt="A text message arrives; tap the capsule and ask about this screen, &quot;how should I reply?&quot;, and Nicole suggests replies for a few cases" /><br/><sub>Ask about this screen: "how should I reply?"</sub></td>
+<td align="center" width="25%"><img src="docs/media/readme/teach-skill.webp" width="150" alt="Teaching Nicole to look up an SUV sales ranking in a car app; after one demo it turns the steps into a skill" /><br/><sub>Show it once and it learns</sub></td>
 <td align="center" width="25%"><img src="docs/media/readme/memory-preference.webp" width="150" alt="Say &quot;from now on, always less ice in my coffee&quot; and a new preference appears on the memory page" /><br/><sub>Say it once, remembered for good</sub></td>
 </tr>
 </table>
@@ -118,10 +118,11 @@ Then try saying: "Set alarms for 9:40 and 10:00 tomorrow morning".
 - **Talk while it works**: add, correct or stop at any time while a task runs; after a stop, say "continue" and it picks up where it left off.
 - **Saved and multi-step tasks**: save things you say often as templates with blanks; chain several steps and it does them in order.
 - **Hold to talk**: the phone's built-in recognition, a dozen-plus speech providers, or an offline voice pack.
+- **Nicole additions**: **OpenCode** engine with scoped Focus Profile (`Work` / `Private`) memory injection, **WelcomeScreen** one-tap storage access button, unified **`/storage/emulated/0/Nicole Agent Data/`** folder (with MediaStore fallback), **Prism Download**, **Google Antigravity** sign-in, and mirrored **`voice-models-v1`** offline voice packs.
 - **Extensions**: MCP servers (Notion, GitHub and more, with guided setup) and plugins; a Feishu bot ([Feishu](docs/feishu.en.md)).
 - **See every step**: replay what it tapped and typed at each step; token usage by day and by provider.
 
-By default Mika runs in **Ask mode**: it checks with you only before spending money (placing orders, paying) and just does everything else. You can switch to **Autonomous mode** instead ([Ask and Autonomous](docs/modes.en.md)). For the details of each feature, see [features in detail](docs/features.en.md).
+By default Nicole runs in **Ask mode**: it checks with you only before spending money (placing orders, paying) and just does everything else. You can switch to **Autonomous mode** instead ([Ask and Autonomous](docs/modes.en.md)). For the details of each feature, see [features in detail](docs/features.en.md).
 
 <details>
 <summary>Apps and websites with built-in usage knowledge (anything not listed still works)</summary>
@@ -153,7 +154,7 @@ You can also skip the key and sign in with a ChatGPT (Plus / Pro), xAI / Grok or
 
 ## Which phones
 
-Chat, web and files work from Android 10; operating apps needs Android 12, and **Android 14+ is recommended**. Not sure your phone is up to it? Run Settings › Advanced › Recovery & repair › **Compatibility self-check**: it takes about a minute, and you can [send us the results](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml) in one tap.
+Chat, web and files work from Android 10; operating apps needs Android 12, and **Android 14+ is recommended**. Not sure your phone is up to it? Run Settings › Advanced › Recovery & repair › **Compatibility self-check**: it takes about a minute, and you can [send us the results](https://github.com/DanielFirmans/Nicole/issues/new?template=device-report.yml) in one tap.
 
 <details>
 <summary>Detailed requirements</summary>
@@ -169,18 +170,18 @@ Chat, web and files work from Android 10; operating apps needs Android 12, and *
 
 ## Privacy & safety
 
-- **There is no Mika server**: what you say and what's on your screen go only to the model provider you set up; API keys and memories are stored encrypted on the phone, conversations and run records stay on the device, and update checks only contact GitHub and the update mirrors listed under About (on by default; you can edit them or turn them off).
+- **There is no Nicole server**: what you say and what's on your screen go only to the model provider you set up; API keys and memories are stored encrypted on the phone, conversations and run records stay on the device, and update checks only contact GitHub and the update mirrors listed under About (on by default; you can edit them or turn them off).
 - Memory keeps only preferences and ways of doing things you've clearly told it, and you can view, edit or delete them; passwords, verification codes and card numbers are never kept.
 - Operating third-party apps and websites automatically may break their terms of service, so use your own judgment. For anything important, use Ask mode and check the results ([disclaimer](docs/disclaimer.en.md)). Apps like WeChat run their own risk controls and may show a security warning or restrict login when operated automatically: keep the pace moderate and be careful with important accounts.
 
 <details>
 <summary><b>FAQ</b></summary>
 
-**Wireless debugging turned itself off?** Android turns it off when you change Wi-Fi or restart. With your permission, Mika turns it back on by itself; if it still can't connect, go back to "Set up phone control" and pair again.
+**Wireless debugging turned itself off?** Android turns it off when you change Wi-Fi or restart. With your permission, Nicole turns it back on by itself; if it still can't connect, go back to "Set up phone control" and pair again.
 
 **Can't find wireless debugging on my phone?** Some phone systems leave it out. You can start the phone helper from a computer over USB instead; see the [setup guide](docs/setup-guide.en.md).
 
-**Some screens can't be read or captured?** Pages like payments and password entry block screenshots, so Mika asks you to take over there.
+**Some screens can't be read or captured?** Pages like payments and password entry block screenshots, so Nicole asks you to take over there.
 
 **Can I use a model running on my own computer?** Yes: pick "Custom" as the provider and enter its address on your local network.
 
@@ -194,14 +195,14 @@ More answers are in the [FAQ](docs/faq.en.md).
 
 ## How it works
 
-The phone helper is started over wireless debugging (pair once) and opens apps on a separate virtual screen; Mika reads the UI structure, looks at a screenshot when that isn't enough, and decides what to tap next. The full design is in the [architecture notes](docs/dev/architecture.md).
+The phone helper is started over wireless debugging (pair once) and opens apps on a separate virtual screen; Nicole reads the UI structure, looks at a screenshot when that isn't enough, and decides what to tap next. The full design is in the [architecture notes](docs/dev/architecture.md).
 
 <details>
 <summary>Diagram</summary>
 
 ```mermaid
 flowchart LR
-    you["What you say"] --> mika["Mika<br/>(on your phone)"]
+    you["What you say"] --> mika["Nicole<br/>(on your phone)"]
     mika <--> model["Model provider you pick"]
     mika --> screen["Background screen<br/>phone helper + accessibility"] --> apps["Apps on the phone"]
     mika --> web["Built-in browser"] --> sites["Websites"]

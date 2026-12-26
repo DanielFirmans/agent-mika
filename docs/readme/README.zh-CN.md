@@ -1,8 +1,8 @@
-<!-- translated-from: README.md @ 041f562ae19c -->
+<!-- translated-from: README.md @ 45029344da21 -->
 
 <div align="center">
 
-<img src="../media/logo.png" alt="Mika" width="88" />
+<img src="../media/logo.png" alt="Nicole" width="96" />
 
 # 尼可 (Nicole)
 
@@ -12,7 +12,7 @@
 
 <a href="https://github.com/DanielFirmans/Nicole/releases/latest"><img src="https://img.shields.io/badge/下载%20APK-安卓%2010%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="下载 APK" /></a> <a href="#三步开始"><img src="https://img.shields.io/badge/三步开始-↓-555?style=for-the-badge" alt="三步开始" /></a> <a href="../README.md"><img src="https://img.shields.io/badge/文档-使用说明-555?style=for-the-badge" alt="文档" /></a>
 
-<a href="https://github.com/DanielFirmans/Nicole"><img src="https://img.shields.io/github/stars/DanielFirmans/Nicole?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/DanielFirmans/Nicole/releases"><img src="https://img.shields.io/github/downloads/DanielFirmans/Nicole/total?label=%E4%B8%8B%E8%BD%BD&color=2ea043" alt="下载量" /></a> <a href="https://github.com/DanielFirmans/Nicole/releases/latest"><img src="https://img.shields.io/github/v/release/wangzan101/Mika?include_prereleases&label=%E7%89%88%E6%9C%AC" alt="版本" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-Kotlin%20日榜%2F周榜第一-555" alt="Trendshift" /></a>
+<a href="https://github.com/DanielFirmans/Nicole"><img src="https://img.shields.io/github/stars/DanielFirmans/Nicole?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/DanielFirmans/Nicole/releases"><img src="https://img.shields.io/github/downloads/DanielFirmans/Nicole/total?label=%E4%B8%8B%E8%BD%BD&color=2ea043" alt="下载量" /></a> <a href="https://github.com/DanielFirmans/Nicole/releases/latest"><img src="https://img.shields.io/github/v/release/DanielFirmans/Nicole?include_prereleases&label=%E7%89%88%E6%9C%AC" alt="版本" /></a>
 
 <sub>开源免费 · 没有服务器 · 不用 Root</sub>
 
@@ -63,7 +63,7 @@
 <tr>
 <td align="center" valign="top"><img src="../media/readme/phone-auto-answer.webp" width="220" alt="AI 接打电话的接听页：自动接听来电待命中，可设接听范围、接听等待、始终由本人接听、开场白和给 AI 的交代" /><br/><b>来电它替你接，要办的事它替你打</b><br/><sub>挂断后给你摘要和待办</sub></td>
 <td align="center" valign="top"><img src="../media/readme/data-app-usage.webp" width="220" alt="问「最近 7 天我刷得最多的是哪几个 App」，Mika 直接读手机的使用时长，几秒出排行" /><br/><b>「最近 7 天我刷得最多的是哪几个 App？」</b><br/><sub>不开 App，几秒出排行</sub></td>
-<td align="center" valign="top"><img src="../media/readme/auto-daily-issues.webp" width="220" alt="说「每天早上 8 点看看 GitHub 上 wangzan101/Mika 新开的 issue，挑出 bug 排个序发我」，Mika 定好排序规则，确认定时任务每天 08:00 运行" /><br/><b>「每天 8 点看看新开的 issue，挑出 bug 排个序」</b><br/><sub>建好定时任务，到点自己办</sub></td>
+<td align="center" valign="top"><img src="../media/readme/auto-daily-issues.webp" width="220" alt="说「每天早上 8 点看看 GitHub 上 DanielFirmans/Nicole 新开的 issue，挑出 bug 排个序发我」，Mika 定好排序规则，确认定时任务每天 08:00 运行" /><br/><b>「每天 8 点看看新开的 issue，挑出 bug 排个序」</b><br/><sub>建好定时任务，到点自己办</sub></td>
 </tr>
 </table>
 
@@ -82,7 +82,7 @@
 
 <table>
 <tr>
-<td align="center" width="26%"><img src="../media/readme/remote-wechat.webp" width="180" alt="在微信里给 Mika 发「看看 GitHub 上 wangzan101/Mika 这个仓库现在多少 star，截图发我」，Mika 在后台查完，文字和截图发回微信" /><br/><b>人在外面，微信里发一句</b><br/><sub>结果发回微信；飞书也一样</sub></td>
+<td align="center" width="26%"><img src="../media/readme/remote-wechat.webp" width="180" alt="在微信里给 Mika 发「看看 GitHub 上 DanielFirmans/Nicole 这个仓库现在多少 star，截图发我」，Mika 在后台查完，文字和截图发回微信" /><br/><b>人在外面，微信里发一句</b><br/><sub>结果发回微信；飞书也一样</sub></td>
 <td align="center" width="74%"><img src="../media/readme/remote-computer.webp" width="700" alt="左边电脑上的 Claude 一句话派活，右边手机上 Mika 在后台屏打开汽车之家查 SUV 销量榜，结果回到电脑" /><br/><b>电脑上的 AI 助手也能派活</b><br/><sub>Claude Code、Codex 一句话，手机上就办起来（<a href="../computer.md">从电脑使用 Mika</a>）</sub></td>
 </tr>
 </table>
