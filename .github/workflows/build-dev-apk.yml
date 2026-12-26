@@ -1,0 +1,71 @@
+name: Build Dev APK (rewrite-tesnet)
+
+on:
+  push:
+    branches: [rewrite-tesnet]
+    paths:
+      - ".github/workflows/build-dev-apk.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build-dev:
+    name: Build Nicole Dev APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+      - name: Assemble Dev perf APK (-PdevInstall)
+        run: ./gradlew :app:assemblePerf -PdevInstall --stacktrace
+      - name: Assemble Dev debug APK (-PdevInstall)
+        run: ./gradlew :app:assembleDebug -PdevInstall --stacktrace
+      - name: Verify package ID and label
+        run: |
+          set -euo pipefail
+          AAPT2="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name aapt2 | sort | tail -n1)"
+          mkdir -p out
+          cp app/build/outputs/apk/perf/app-arm64-v8a-perf.apk out/Nicole-Dev-arm64-v8a-perf.apk
+          cp app/build/outputs/apk/debug/app-debug.apk out/Nicole-Dev-debug.apk
+          for apk in out/*.apk; do
+            echo "=== $apk ==="
+            "$AAPT2" dump badging "$apk" | grep -E "^(package:|application-label:)"
+            "$AAPT2" dump badging "$apk" | grep -q "name='app.nicole.crp.dev'"
+          done
+          ls -lh out/
+      - name: Publish dev pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="dev-rewrite-tesnet"
+          SHORT_SHA="$(git rev-parse --short=7 HEAD)"
+          cat > notes.md <<EOF
+          ## Nicole Dev (\`rewrite-tesnet\`)
+          Test build with side-by-side application ID **\`app.nicole.crp.dev\`** (label: **Nicole Dev**).
+          Does **not** collide with or overwrite the main **Nicole** (\`app.nicole.crp\`) app.
+
+          - Branch: \`rewrite-tesnet\` (\`${SHORT_SHA}\`)
+          - Package namespace: \`com.ellcrp.nicole\`
+          - Application ID: \`app.nicole.crp.dev\`
+
+          ### Files
+          - **\`Nicole-Dev-arm64-v8a-perf.apk\`** — Recommended for ARM64 phones (smooth release-level performance).
+          - **\`Nicole-Dev-debug.apk\`** — Debug build.
+          EOF
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/*.apk --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "Nicole Dev (rewrite-tesnet)" --notes-file notes.md --prerelease
+          else
+            gh release create "$TAG" out/*.apk               --repo "$GITHUB_REPOSITORY"               --target "$GITHUB_SHA"               --title "Nicole Dev (rewrite-tesnet)"               --notes-file notes.md               --prerelease
+          fi
