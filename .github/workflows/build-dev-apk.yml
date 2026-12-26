@@ -29,7 +29,7 @@ jobs:
       - name: Check translations
         run: python3 tools/i18n/translations.py check
       - name: Core checks and tests
-        run: ./gradlew :core:test --stacktrace
+        run: ./gradlew :core:test --continue --stacktrace
       - name: App unit tests and lint
         run: ./gradlew :app:testDebugUnitTest :app:lintDebug --stacktrace
       - name: Assemble Dev perf APK (-PdevInstall)
