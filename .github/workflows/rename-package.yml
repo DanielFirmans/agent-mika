@@ -104,7 +104,7 @@ jobs:
       - name: Verify core & app compile, unit tests, and lint
         run: |
           tools/check.sh core
-          ./gradlew --no-daemon :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:lintDebug
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:lintDebug # retry after ChatCopyTest URL sync
 
       - name: Remove temp workflow and commit to rewrite-tesnet
         run: |
