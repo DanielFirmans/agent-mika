@@ -7,7 +7,7 @@ This document is written for **an AI assistant that is drafting a Mika persona f
 If you are the user: send your AI assistant the line below, replacing the last sentence with what you want.
 
 ```
-Follow https://github.com/wangzan101/Mika/blob/main/docs/persona-writing.en.md and write a Mika persona for me. What I want: shorter answers, less talk while working, the tone of a reliable colleague.
+Follow https://github.com/DanielFirmans/Nicole/blob/main/docs/persona-writing.en.md and write a Mika persona for me. What I want: shorter answers, less talk while working, the tone of a reliable colleague.
 ```
 
 If you are the AI assistant: read "What a persona can change" first, ask the user what effect they want, then deliver the result in the "Delivery format". When you are unsure what the user wants, ask once; do not invent a character for them.

@@ -8,7 +8,7 @@
     <string name="chat_greeting_evening">晚上好</string>
     <string name="chat_greeting_night">夜深了</string>
     <string name="chat_empty_prompt">想让 尼可 做什么？</string>
-    <string name="chat_example_github_star">打开网页 https://github.com/wangzan101/mika，给这个项目点 star</string>
+    <string name="chat_example_github_star">打开网页 https://github.com/DanielFirmans/Nicole，给这个项目点 star</string>
     <string name="chat_example_follow">打开小红书，搜索博主“王赞不赞”，点击关注，然后加入群聊</string>
     <string name="chat_example_group_summary">帮我总结微信群聊，尼可内测体验群今天都聊了些啥</string>
     <string name="chat_example_alarms">帮我订明天早上9:40、9:50、10:00 的闹钟</string>
@@ -315,7 +315,7 @@
     <string name="chat_example_group_summary_blurb">一句话看完内测群今天聊了啥</string>
     <string name="chat_example_share_title">把 尼可 分享给朋友</string>
     <string name="chat_example_share_blurb">推荐给用得上的朋友</string>
-    <string name="chat_example_share">把 尼可 的项目链接 https://github.com/wangzan101/mika 分享给一个朋友，告诉他 尼可 能帮人操作手机</string>
+    <string name="chat_example_share">把 尼可 的项目链接 https://github.com/DanielFirmans/Nicole 分享给一个朋友，告诉他 尼可 能帮人操作手机</string>
     <string name="chat_video">视频</string>
     <string name="chat_video_play">播放</string>
     <string name="chat_editing_message">正在编辑消息</string>

@@ -1,4 +1,4 @@
-<!-- translated-from: README.md @ 38bb3ad541c4 -->
+<!-- translated-from: README.md @ 041f562ae19c -->
 
 <div align="center">
 
@@ -12,7 +12,7 @@
 
 <a href="https://github.com/DanielFirmans/Nicole/releases/latest"><img src="https://img.shields.io/badge/下载%20APK-安卓%2010%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="下载 APK" /></a> <a href="#三步开始"><img src="https://img.shields.io/badge/三步开始-↓-555?style=for-the-badge" alt="三步开始" /></a> <a href="../README.md"><img src="https://img.shields.io/badge/文档-使用说明-555?style=for-the-badge" alt="文档" /></a>
 
-<a href="https://github.com/DanielFirmans/Nicole"><img src="https://img.shields.io/github/stars/wangzan101/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/DanielFirmans/Nicole/releases"><img src="https://img.shields.io/github/downloads/wangzan101/Mika/total?label=%E4%B8%8B%E8%BD%BD&color=2ea043" alt="下载量" /></a> <a href="https://github.com/DanielFirmans/Nicole/releases/latest"><img src="https://img.shields.io/github/v/release/wangzan101/Mika?include_prereleases&label=%E7%89%88%E6%9C%AC" alt="版本" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-Kotlin%20日榜%2F周榜第一-555" alt="Trendshift" /></a>
+<a href="https://github.com/DanielFirmans/Nicole"><img src="https://img.shields.io/github/stars/DanielFirmans/Nicole?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/DanielFirmans/Nicole/releases"><img src="https://img.shields.io/github/downloads/DanielFirmans/Nicole/total?label=%E4%B8%8B%E8%BD%BD&color=2ea043" alt="下载量" /></a> <a href="https://github.com/DanielFirmans/Nicole/releases/latest"><img src="https://img.shields.io/github/v/release/wangzan101/Mika?include_prereleases&label=%E7%89%88%E6%9C%AC" alt="版本" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-Kotlin%20日榜%2F周榜第一-555" alt="Trendshift" /></a>
 
 <sub>开源免费 · 没有服务器 · 不用 Root</sub>
 
@@ -214,10 +214,10 @@ flowchart LR
 
 ## Star History
 
-<a href="https://star-history.com/#wangzan101/Mika&Date">
+<a href="https://star-history.com/#DanielFirmans/Nicole&Date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=wangzan101/Mika&type=Date&theme=dark&v=20261125-2135" />
-    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=wangzan101/Mika&type=Date&v=20261125-2135" width="600" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=DanielFirmans/Nicole&type=Date&theme=dark&v=20261125-2135" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=DanielFirmans/Nicole&type=Date&v=20261125-2135" width="600" />
   </picture>
 </a>
 
@@ -226,7 +226,7 @@ flowchart LR
 感谢每一位参与 Mika 的人：
 
 <a href="https://github.com/DanielFirmans/Nicole/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=wangzan101/Mika&max=100&columns=12" alt="Contributors" />
+  <img src="https://contrib.rocks/image?repo=DanielFirmans/Nicole&max=100&columns=12" alt="Contributors" />
 </a>
 
 ## 许可证

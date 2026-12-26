@@ -1,4 +1,4 @@
-<!-- translated-from: README.md @ 38bb3ad541c4 -->
+<!-- translated-from: README.md @ 041f562ae19c -->
 <div align="center">
 
 <img src="../media/logo.png" alt="Mika" width="88" />
@@ -11,7 +11,7 @@ Mika mengoperasikan aplikasi, menjelajah web, menjalankan kode, membuat gambar d
 
 <a href="https://github.com/DanielFirmans/Nicole/releases/latest"><img src="https://img.shields.io/badge/Unduh%20APK-Android%2010%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="Unduh APK" /></a> <a href="#mulai-dalam-tiga-langkah"><img src="https://img.shields.io/badge/Mulai-↓-555?style=for-the-badge" alt="Mulai" /></a> <a href="../README.en.md"><img src="https://img.shields.io/badge/Dokumentasi-Panduan-555?style=for-the-badge" alt="Dokumentasi" /></a>
 
-<a href="https://github.com/DanielFirmans/Nicole"><img src="https://img.shields.io/github/stars/wangzan101/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/DanielFirmans/Nicole/releases"><img src="https://img.shields.io/github/downloads/wangzan101/Mika/total?label=unduhan&color=2ea043" alt="unduhan" /></a> <a href="https://github.com/DanielFirmans/Nicole/releases/latest"><img src="https://img.shields.io/github/v/release/wangzan101/Mika?include_prereleases&label=versi" alt="versi" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-%231%20Kotlin%20daily%20%26%20weekly-555" alt="Trendshift: repositori Kotlin #1 harian dan mingguan" /></a>
+<a href="https://github.com/DanielFirmans/Nicole"><img src="https://img.shields.io/github/stars/DanielFirmans/Nicole?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/DanielFirmans/Nicole/releases"><img src="https://img.shields.io/github/downloads/DanielFirmans/Nicole/total?label=unduhan&color=2ea043" alt="unduhan" /></a> <a href="https://github.com/DanielFirmans/Nicole/releases/latest"><img src="https://img.shields.io/github/v/release/wangzan101/Mika?include_prereleases&label=versi" alt="versi" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-%231%20Kotlin%20daily%20%26%20weekly-555" alt="Trendshift: repositori Kotlin #1 harian dan mingguan" /></a>
 
 <sub>Sumber terbuka dan gratis · Tanpa server · Tanpa root</sub>
 
@@ -214,10 +214,10 @@ flowchart LR
 
 ## Star History
 
-<a href="https://star-history.com/#wangzan101/Mika&Date">
+<a href="https://star-history.com/#DanielFirmans/Nicole&Date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=wangzan101/Mika&type=Date&theme=dark&v=20261125-2135" />
-    <img alt="Grafik Star History" src="https://api.star-history.com/svg?repos=wangzan101/Mika&type=Date&v=20261125-2135" width="600" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=DanielFirmans/Nicole&type=Date&theme=dark&v=20261125-2135" />
+    <img alt="Grafik Star History" src="https://api.star-history.com/svg?repos=DanielFirmans/Nicole&type=Date&v=20261125-2135" width="600" />
   </picture>
 </a>
 
@@ -226,7 +226,7 @@ flowchart LR
 Terima kasih kepada semua orang yang telah membantu membangun Mika:
 
 <a href="https://github.com/DanielFirmans/Nicole/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=wangzan101/Mika&max=100&columns=12" alt="Kontributor" />
+  <img src="https://contrib.rocks/image?repo=DanielFirmans/Nicole&max=100&columns=12" alt="Kontributor" />
 </a>
 
 ## Lisensi

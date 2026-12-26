@@ -184,9 +184,9 @@ Chat, web and files work from Android 10; operating apps needs Android 12, and *
 
 **Can I use a model running on my own computer?** Yes: pick "Custom" as the provider and enter its address on your local network.
 
-**Is the app in English?** Yes. The app UI comes in English, Arabic, Persian, Simplified Chinese, Traditional Chinese, Japanese, Korean, Spanish, Portuguese, Russian, Indonesian, Turkish and Vietnamese, follows your system language, and can be switched in Settings › Language & appearance. The built-in app and website knowledge is written in Chinese, but that doesn't limit you: the model reads it fine, and you can talk to Mika in English.
+**Is the app in English?** Yes. The app UI comes in **English, Bahasa Indonesia, and Simplified Chinese**, follows your system language, and can be switched in Settings › Language & appearance.
 
-**Where do updates come from?** Only from this repository's [Releases](https://github.com/wangzan101/Mika/releases); you can also upgrade in the app from About › Check for updates.
+**Where do updates come from?** Only from this repository's [Releases](https://github.com/DanielFirmans/Nicole/releases); you can also upgrade in the app from About › Check for updates.
 
 More answers are in the [FAQ](docs/faq.en.md).
 
@@ -214,28 +214,26 @@ flowchart LR
 ## Community & contributing
 
 - **Docs**: all docs and a suggested reading order are in the [docs index](docs/README.en.md)
-- **Community**: join the [X group chat](https://x.com/i/chat/group_join/g2116926829198246025/48B52j5svL); to reach the author on WeChat, scan the QR code in the app under About › Contact the author (mention Mika in your request)
-- **Follow the author**: X [@wangzan101](https://x.com/wangzan101)
-- **Report a problem**: [open an issue](https://github.com/wangzan101/Mika/issues/new/choose); About › Send feedback in the app can attach diagnostics
-- **Contribute**: the easiest start is adding usage knowledge for an app or website (plain text, no code needed); code contributions are welcome too, see the [contributing guide](.github/CONTRIBUTING.md)
+- **Report a problem**: [open an issue](https://github.com/DanielFirmans/Nicole/issues/new/choose); About › Send feedback in the app can attach diagnostics
+- **Contribute**: pull requests and issue reports are welcome — see the [contributing guide](.github/CONTRIBUTING.md)
 
-<p align="center">⭐ If Mika saves you time, give it a star — it helps more people find it.</p>
+<p align="center">⭐ If Nicole saves you time, give it a star — it helps more people find it.</p>
 
 ## Star History
 
-<a href="https://star-history.com/#wangzan101/Mika&Date">
+<a href="https://star-history.com/#DanielFirmans/Nicole&Date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=wangzan101/Mika&type=Date&theme=dark&v=20261125-2135" />
-    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=wangzan101/Mika&type=Date&v=20261125-2135" width="600" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=DanielFirmans/Nicole&type=Date&theme=dark" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=DanielFirmans/Nicole&type=Date" width="600" />
   </picture>
 </a>
 
 ## Contributors
 
-Thanks to everyone who has helped build Mika:
+Maintained by **DanielFirmans** (forked from Apache-2.0 upstream [Mika](https://github.com/wangzan101/Mika)):
 
-<a href="https://github.com/wangzan101/Mika/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=wangzan101/Mika&max=100&columns=12" alt="Contributors" />
+<a href="https://github.com/DanielFirmans/Nicole/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=DanielFirmans/Nicole&max=100&columns=12" alt="Contributors" />
 </a>
 
 ## License

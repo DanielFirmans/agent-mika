@@ -55,7 +55,7 @@
 - Create: `app/src/main/assets/voice-models/catalog.json` (generated, committed)
 
 **Interfaces:**
-- Produces: `catalog.json` shape `{ "schema": 1, "release": "https://github.com/wangzan101/Mika/releases/download/voice-models-v1/", "packs": [ { id, version, backend, family, displayName, languages, recommendedFor, files: [{name, role, size, sha256}], license: {name, file, attribution}, sources: { upstream } } ] }`. Release asset name is `<packId>--<fileName>`; the license file is one of `files` with role `license`.
+- Produces: `catalog.json` shape `{ "schema": 1, "release": "https://github.com/DanielFirmans/Nicole/releases/download/voice-models-v1/", "packs": [ { id, version, backend, family, displayName, languages, recommendedFor, files: [{name, role, size, sha256}], license: {name, file, attribution}, sources: { upstream } } ] }`. Release asset name is `<packId>--<fileName>`; the license file is one of `files` with role `license`.
 - CLI: `publish.py fetch` (download pinned files to a cache dir, verify against HF LFS SHA-256), `publish.py catalog` (write `catalog.json`), `publish.py upload --tag voice-models-v1` (via `gh release create --prerelease` / `gh release upload`; refuses if the tag would be latest).
 
 - [ ] **Step 1: Write failing tests** in `test_publish.py`: `test_asset_name_joins_pack_and_file` (`asset_name("sensevoice-small-int8", "model.int8.onnx") == "sensevoice-small-int8--model.int8.onnx"`), `test_fetch_rejects_hash_mismatch` (raises `HashMismatch` naming the file), `test_catalog_lists_license_as_file` (every pack has a file with `role == "license"`), `test_upload_refuses_latest` (`upload_args(tag)` contains `--prerelease`).

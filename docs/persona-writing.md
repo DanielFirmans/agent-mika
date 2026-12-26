@@ -7,7 +7,7 @@
 如果你是用户：把下面这句话发给你的 AI 助手，后半句换成你想要的效果。
 
 ```
-请按 https://github.com/wangzan101/Mika/blob/main/docs/persona-writing.md 的要求，帮我写一个 Mika 人格。我想要的效果是：回答短一点，办事时少说话，语气像靠谱的同事。
+请按 https://github.com/DanielFirmans/Nicole/blob/main/docs/persona-writing.md 的要求，帮我写一个 Mika 人格。我想要的效果是：回答短一点，办事时少说话，语气像靠谱的同事。
 ```
 
 如果你是 AI 助手：先读完「人格能改什么」，向用户问清想要的效果，再按「交付格式」给出结果。拿不准用户要什么时问一次，不要替用户编设定。

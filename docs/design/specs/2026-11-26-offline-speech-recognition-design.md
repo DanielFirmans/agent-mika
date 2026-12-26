@@ -85,7 +85,7 @@
 ```json
 {
   "schema": 1,                       // 清单结构版本，对不上算打包错误
-  "release": "https://github.com/wangzan101/Mika/releases/download/voice-models-v1/",  // Release 下载前缀，所有包共用
+  "release": "https://github.com/DanielFirmans/Nicole/releases/download/voice-models-v1/",  // Release 下载前缀，所有包共用
   "packs": [
     {
       "id": "sensevoice-small-int8",
