@@ -37,10 +37,10 @@
 ### Task 1：把对话脑子搬进 core，并加上「主动开口」和「带上历史」
 
 **Files:**
-- Create: `core/src/main/kotlin/com/wangzan101/mika/core/frontdesk/DeskBrain.kt`（从 `app/.../voice/cascade/CascadeBrain.kt` 搬来 `ReplyContext`、`CascadeBrain`→`DeskBrain`、`LlmBrain`，以及 `SPOKEN_STYLE`、`toolSpec`）
-- Modify: `app/src/main/java/com/wangzan101/mika/voice/cascade/CascadeBrain.kt`（删掉，引用改成 core）
+- Create: `core/src/main/kotlin/com/ellcrp/nicole/core/frontdesk/DeskBrain.kt`（从 `app/.../voice/cascade/CascadeBrain.kt` 搬来 `ReplyContext`、`CascadeBrain`→`DeskBrain`、`LlmBrain`，以及 `SPOKEN_STYLE`、`toolSpec`）
+- Modify: `app/src/main/java/com/ellcrp/nicole/voice/cascade/CascadeBrain.kt`（删掉，引用改成 core）
 - Modify: `app/.../voice/cascade/CascadeEngine.kt`、`CascadeVoiceSession.kt`、`CascadeCallProvider.kt`（改 import）
-- Test: `core/src/test/kotlin/com/wangzan101/mika/core/frontdesk/DeskBrainTest.kt`；原 `app/src/test/.../voice/cascade/CascadeVoiceSessionTest.kt` 改 import 后保持全绿
+- Test: `core/src/test/kotlin/com/ellcrp/nicole/core/frontdesk/DeskBrainTest.kt`；原 `app/src/test/.../voice/cascade/CascadeVoiceSessionTest.kt` 改 import 后保持全绿
 
 **Interfaces:**
 - Produces：
@@ -202,9 +202,9 @@
 ### Task 6：app 层接线：任务端口、记忆上下文、兜底、前台登记
 
 **Files:**
-- Create: `app/src/main/java/com/wangzan101/mika/frontdesk/AppDeskTaskPort.kt`、`AppDeskMemory.kt`、`DeskNotifier.kt`（实现 `DeskSink`）、`DeskRegistry.kt`
+- Create: `app/src/main/java/com/ellcrp/nicole/frontdesk/AppDeskTaskPort.kt`、`AppDeskMemory.kt`、`DeskNotifier.kt`（实现 `DeskSink`）、`DeskRegistry.kt`
 - Modify: `app/.../MikaApp.kt`（持有 `val desks: DeskRegistry`）
-- Test: `app/src/test/java/com/wangzan101/mika/frontdesk/AppDeskTaskPortTest.kt`、`DeskNotifierTest.kt`、`DeskRegistryTest.kt`
+- Test: `app/src/test/java/com/ellcrp/nicole/frontdesk/AppDeskTaskPortTest.kt`、`DeskNotifierTest.kt`、`DeskRegistryTest.kt`
 
 **Interfaces:**
 - Consumes：Task 3 的 `DeskTaskPort`，Task 3b 的 `DeskBackground`/`deskBackground`，Task 4 的 `FrontDesk`/`DeskSink`，Task 5 的 `TaskService.start(..., brief)`、`ConversationStore.setDeskParent`

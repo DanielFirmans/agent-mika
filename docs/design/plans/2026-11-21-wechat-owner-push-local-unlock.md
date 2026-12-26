@@ -33,11 +33,11 @@
 ### Task 1: F1 core——WechatOwnerCapability 与意图闸门
 
 **Files:**
-- Create: `core/src/main/kotlin/com/wangzan101/mika/core/cap/wechat/WechatOwnerCapability.kt`
+- Create: `core/src/main/kotlin/com/ellcrp/nicole/core/cap/wechat/WechatOwnerCapability.kt`
 - Create: `core/src/main/resources/prompts/tools/wechat_send_owner.md`
-- Modify: `core/src/main/kotlin/com/wangzan101/mika/core/tool/AgentTool.kt`(Verb 枚举)
-- Test: `core/src/test/kotlin/com/wangzan101/mika/core/cap/wechat/WechatOwnerRequestTest.kt`
-- Test: `core/src/test/kotlin/com/wangzan101/mika/core/cap/wechat/WechatOwnerToolTest.kt`
+- Modify: `core/src/main/kotlin/com/ellcrp/nicole/core/tool/AgentTool.kt`(Verb 枚举)
+- Test: `core/src/test/kotlin/com/ellcrp/nicole/core/cap/wechat/WechatOwnerRequestTest.kt`
+- Test: `core/src/test/kotlin/com/ellcrp/nicole/core/cap/wechat/WechatOwnerToolTest.kt`
 
 **Interfaces:**
 - Produces(后续任务依赖,签名钉死):
@@ -85,15 +85,15 @@ WechatOwnerToolTest:port 为 null 时 tools() 为空;port 给假实现时 tools(
 ### Task 2: F1 app——发送器、绑定查询、TOCTOU 复查、装配
 
 **Files:**
-- Create: `app/src/main/java/com/wangzan101/mika/wechat/WechatOwnerSender.kt`
-- Modify: `app/src/main/java/com/wangzan101/mika/wechat/WechatStore.kt`(尾部加 boundOwnerPeer)
-- Modify: `app/src/main/java/com/wangzan101/mika/wechat/WechatChannel.kt`(文本路径发送前补 accepts 复查)
-- Modify: `core/src/main/kotlin/com/wangzan101/mika/core/assembly/TaskTools.kt`(toolDispatcher 加 wechatOwner 参数 + provider 登记)
-- Modify: `app/src/main/java/com/wangzan101/mika/task/TaskRun.kt`(工具装配处门控注入)
-- Modify: `app/src/main/java/com/wangzan101/mika/chat/ui/ChatViewModel.kt`(ToolLabels +1 行)
+- Create: `app/src/main/java/com/ellcrp/nicole/wechat/WechatOwnerSender.kt`
+- Modify: `app/src/main/java/com/ellcrp/nicole/wechat/WechatStore.kt`(尾部加 boundOwnerPeer)
+- Modify: `app/src/main/java/com/ellcrp/nicole/wechat/WechatChannel.kt`(文本路径发送前补 accepts 复查)
+- Modify: `core/src/main/kotlin/com/ellcrp/nicole/core/assembly/TaskTools.kt`(toolDispatcher 加 wechatOwner 参数 + provider 登记)
+- Modify: `app/src/main/java/com/ellcrp/nicole/task/TaskRun.kt`(工具装配处门控注入)
+- Modify: `app/src/main/java/com/ellcrp/nicole/chat/ui/ChatViewModel.kt`(ToolLabels +1 行)
 - Modify: `app/src/main/res/values*/strings_tools.xml`(11 个目录,各 +1 条)
-- Test: `app/src/test/java/com/wangzan101/mika/wechat/WechatOwnerSenderTest.kt`
-- Modify: `app/src/test/java/com/wangzan101/mika/wechat/WechatStoreTest.kt`(+1)、ToolRiskTest 白名单
+- Test: `app/src/test/java/com/ellcrp/nicole/wechat/WechatOwnerSenderTest.kt`
+- Modify: `app/src/test/java/com/ellcrp/nicole/wechat/WechatStoreTest.kt`(+1)、ToolRiskTest 白名单
 
 **Interfaces:**
 - Consumes: Task 1 的 `WechatOwnerPort`/`WechatOwnerResult`/`explicitWechatOwnerRequest`/`WechatOwnerCapability`。
@@ -138,16 +138,16 @@ WechatOwnerToolTest:port 为 null 时 tools() 为空;port 给假实现时 tools(
 ### Task 3: F2——localEnabled 解锁授权链与设置开关
 
 **Files:**
-- Modify: `core/src/main/kotlin/com/wangzan101/mika/core/device/DeviceAccess.kt`(store 接口加 localEnabled/beginLocalAttempt;unlock 拆 local 分流)
-- Modify: `app/src/main/java/com/wangzan101/mika/settings/DeviceAccessSettings.kt`(config 加字段、setLocalEnabled、beginLocalAttempt、持久化)
-- Modify: `app/src/main/java/com/wangzan101/mika/task/TaskUnlockPolicy.kt`(加 localUnlockEnabled 参数 + Ui 分支)
-- Modify: `app/src/main/java/com/wangzan101/mika/task/TaskRun.kt`(解锁块按来源选 unlockLocal;失败文案三分支)
-- Modify: `app/src/main/java/com/wangzan101/mika/device/ui/DeviceAccessSection.kt`(加 localTasks 变体)
+- Modify: `core/src/main/kotlin/com/ellcrp/nicole/core/device/DeviceAccess.kt`(store 接口加 localEnabled/beginLocalAttempt;unlock 拆 local 分流)
+- Modify: `app/src/main/java/com/ellcrp/nicole/settings/DeviceAccessSettings.kt`(config 加字段、setLocalEnabled、beginLocalAttempt、持久化)
+- Modify: `app/src/main/java/com/ellcrp/nicole/task/TaskUnlockPolicy.kt`(加 localUnlockEnabled 参数 + Ui 分支)
+- Modify: `app/src/main/java/com/ellcrp/nicole/task/TaskRun.kt`(解锁块按来源选 unlockLocal;失败文案三分支)
+- Modify: `app/src/main/java/com/ellcrp/nicole/device/ui/DeviceAccessSection.kt`(加 localTasks 变体)
 - Modify: 设置「任务运行」页(`SettingsSubPages.DuringWorkScreen` 与 `SettingsScreen`,挂本机开关)
 - Modify: `app/src/main/res/values*/strings_device_access.xml`(11 目录,各 +5 键:device_local_group/title/sub/foot/unlock_failed)
-- Test: `core/src/test/kotlin/com/wangzan101/mika/core/device/DeviceAccessTest.kt`(+3)
-- Test: `app/src/test/java/com/wangzan101/mika/settings/DeviceAccessSettingsTest.kt`(+1)
-- Test: `app/src/test/java/com/wangzan101/mika/task/TaskUnlockPolicyTest.kt`(+2)
+- Test: `core/src/test/kotlin/com/ellcrp/nicole/core/device/DeviceAccessTest.kt`(+3)
+- Test: `app/src/test/java/com/ellcrp/nicole/settings/DeviceAccessSettingsTest.kt`(+1)
+- Test: `app/src/test/java/com/ellcrp/nicole/task/TaskUnlockPolicyTest.kt`(+2)
 
 **Interfaces:**
 - Produces: `DeviceAccessStore.localEnabled: Boolean`、`DeviceAccessStore.beginLocalAttempt(): Boolean`(接口默认实现都返回 false);`TaskUnlockPolicy(localUnlockEnabled: () -> Boolean = { false }, …其余不变)`。

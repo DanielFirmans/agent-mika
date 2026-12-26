@@ -1,6 +1,6 @@
 # 小应用验收（2026-12-01）
 
-基线：分支 `worktree-mini-apps-design` 的 `bf1077838`（模拟器这一轮的修复提交在它之后）。对照设计稿 `docs/design/specs/2026-11-30-mini-apps-design.md` §17 和执行计划 Task 27。截图和日志存在本地验收目录 `t27b-evidence/` 里（不进仓库），表里按编号引用。下文路径简写：`app/…` = `app/src/main/java/com/wangzan101/mika/`。
+基线：分支 `worktree-mini-apps-design` 的 `bf1077838`（模拟器这一轮的修复提交在它之后）。对照设计稿 `docs/design/specs/2026-11-30-mini-apps-design.md` §17 和执行计划 Task 27。截图和日志存在本地验收目录 `t27b-evidence/` 里（不进仓库），表里按编号引用。下文路径简写：`app/…` = `app/src/main/java/com/ellcrp/nicole/`。
 
 这份记录分三轮填：模拟器（计划第 2 步）、真机三个样板（第 1 步）、两种模型各造一遍（第 3 步），三轮都已填。真机锁着那段时间，欠下的真机检查（Task 27a）先在同一台模拟器上补了一轮，记在「一之二」，证据在本地 `t27a-evidence/emu-*`；真机解锁后又在真机上补了一轮（Task 27p），记在「一之三」，证据在 `t27p-evidence/`。真机上发现的问题（D1–D5、E1–E12）和修复都记在第二节；修完以后的真机复验（Task 27e）记在第六节，证据在 `t27e-evidence/`；至今还没验的列在第七节。
 

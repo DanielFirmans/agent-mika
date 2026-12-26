@@ -31,10 +31,10 @@
 ### Task 1: 存储——版本号与导入
 
 **Files:**
-- Modify: `app/src/main/java/com/wangzan101/mika/settings/FeatureFlags.kt`（挨着 skin 那段加；companion 里加键）
-- Create: `app/src/main/java/com/wangzan101/mika/ui/theme/LogoImage.kt`
-- Test: `app/src/test/java/com/wangzan101/mika/settings/FeatureFlagsLogoTest.kt`
-- Test: `app/src/test/java/com/wangzan101/mika/ui/theme/LogoImageTest.kt`
+- Modify: `app/src/main/java/com/ellcrp/nicole/settings/FeatureFlags.kt`（挨着 skin 那段加；companion 里加键）
+- Create: `app/src/main/java/com/ellcrp/nicole/ui/theme/LogoImage.kt`
+- Test: `app/src/test/java/com/ellcrp/nicole/settings/FeatureFlagsLogoTest.kt`
+- Test: `app/src/test/java/com/ellcrp/nicole/ui/theme/LogoImageTest.kt`
 
 **Interfaces:**
 - Produces（`FeatureFlags`）：`fun logoVersion(): Long`、`fun logoVersionChanges(): Flow<Long>`（`callbackFlow` + `distinctUntilChanged`，同 `skinChanges`）、`fun setLogoVersion(version: Long)`（`commit()`）。
@@ -80,17 +80,17 @@ Expected: PASS
 - [ ] **Step 5: 提交**
 
 ```bash
-git add app/src/main/java/com/wangzan101/mika/settings/FeatureFlags.kt app/src/main/java/com/wangzan101/mika/ui/theme/LogoImage.kt app/src/test/java/com/wangzan101/mika/settings/FeatureFlagsLogoTest.kt app/src/test/java/com/wangzan101/mika/ui/theme/LogoImageTest.kt
+git add app/src/main/java/com/ellcrp/nicole/settings/FeatureFlags.kt app/src/main/java/com/ellcrp/nicole/ui/theme/LogoImage.kt app/src/test/java/com/ellcrp/nicole/settings/FeatureFlagsLogoTest.kt app/src/test/java/com/ellcrp/nicole/ui/theme/LogoImageTest.kt
 git commit -m "自定义 logo：存图与版本号"
 ```
 
 ### Task 2: 显示——各处换用可变 logo
 
 **Files:**
-- Modify: `app/src/main/java/com/wangzan101/mika/ui/components/Logo.kt`
-- Modify: `app/src/main/java/com/wangzan101/mika/chat/ui/AppNebula.kt:93`
-- Modify: `app/src/main/java/com/wangzan101/mika/setup/ui/WelcomeScreen.kt:54`
-- 不改：`app/src/main/java/com/wangzan101/mika/about/ui/AboutScreen.kt`
+- Modify: `app/src/main/java/com/ellcrp/nicole/ui/components/Logo.kt`
+- Modify: `app/src/main/java/com/ellcrp/nicole/chat/ui/AppNebula.kt:93`
+- Modify: `app/src/main/java/com/ellcrp/nicole/setup/ui/WelcomeScreen.kt:54`
+- 不改：`app/src/main/java/com/ellcrp/nicole/about/ui/AboutScreen.kt`
 
 **Interfaces:**
 - Consumes：Task 1 的 `FeatureFlags.logoVersionChanges()`、`LogoImage.load(...)`。
@@ -110,16 +110,16 @@ Expected: BUILD SUCCESSFUL
 - [ ] **Step 4: 提交**
 
 ```bash
-git add app/src/main/java/com/wangzan101/mika/ui/components/Logo.kt app/src/main/java/com/wangzan101/mika/chat/ui/AppNebula.kt app/src/main/java/com/wangzan101/mika/setup/ui/WelcomeScreen.kt
+git add app/src/main/java/com/ellcrp/nicole/ui/components/Logo.kt app/src/main/java/com/ellcrp/nicole/chat/ui/AppNebula.kt app/src/main/java/com/ellcrp/nicole/setup/ui/WelcomeScreen.kt
 git commit -m "自定义 logo：App 内与悬浮胶囊跟着换"
 ```
 
 ### Task 3: 设置入口与真机验证
 
 **Files:**
-- Modify: `app/src/main/java/com/wangzan101/mika/settings/ui/LanguageScreen.kt`（背景图片组之后）
-- Modify: `app/src/main/java/com/wangzan101/mika/settings/ui/SettingsFocusKey.kt`（加 `LOGO`）
-- Modify: `app/src/main/java/com/wangzan101/mika/settings/ui/SettingsSearchIndex.kt`（照 `BACKGROUND_SKIN` 那条加一条）
+- Modify: `app/src/main/java/com/ellcrp/nicole/settings/ui/LanguageScreen.kt`（背景图片组之后）
+- Modify: `app/src/main/java/com/ellcrp/nicole/settings/ui/SettingsFocusKey.kt`（加 `LOGO`）
+- Modify: `app/src/main/java/com/ellcrp/nicole/settings/ui/SettingsSearchIndex.kt`（照 `BACKGROUND_SKIN` 那条加一条）
 - Modify: 13 个 `app/src/main/res/values*/strings_settings.xml`
 
 **Interfaces:**
@@ -152,6 +152,6 @@ Expected: PASS
 - [ ] **Step 5: 提交**
 
 ```bash
-git add app/src/main/java/com/wangzan101/mika/settings/ui app/src/main/res
+git add app/src/main/java/com/ellcrp/nicole/settings/ui app/src/main/res
 git commit -m "自定义 logo：语言与外观里可选图、恢复默认"
 ```

@@ -2,7 +2,7 @@
 
 ## 意图
 
-手机操作靠内置助手（`com.wangzan101.mika:helper`）。助手没了要重新拉起，现在 Mika 自己拉起它只有一条路：无线调试 + 配对。没有无线调试入口的手机（实测努比亚，安卓 10 及以下的手机也没有这项）只能走 USB 启动命令，于是助手停了、Mika 更新了、手机重启了，每次都要用户插线、在电脑上跑一遍 `usb-start.sh`。这对普通用户门槛太高。
+手机操作靠内置助手（`com.ellcrp.nicole:helper`）。助手没了要重新拉起，现在 Mika 自己拉起它只有一条路：无线调试 + 配对。没有无线调试入口的手机（实测努比亚，安卓 10 及以下的手机也没有这项）只能走 USB 启动命令，于是助手停了、Mika 更新了、手机重启了，每次都要用户插线、在电脑上跑一遍 `usb-start.sh`。这对普通用户门槛太高。
 
 目标是在这些手机上把插线的次数降到「每次开机最多一次」：助手停了、Mika 更新了，Mika 自己在后台拉起来，用户感觉不到。
 
@@ -40,7 +40,7 @@ Mika 现成的 adb 身份（`AdbIdentity`）就是 RSA-2048，公钥格式（`ad
 不另开引导分支，沿用现有的 USB 启动命令，在前面加上开端口：
 
 ```
-adb tcpip 5555; sleep 3; adb wait-for-device; adb shell sh /sdcard/Android/data/com.wangzan101.mika/files/usb-start.sh
+adb tcpip 5555; sleep 3; adb wait-for-device; adb shell sh /sdcard/Android/data/com.ellcrp.nicole/files/usb-start.sh
 ```
 
 - `adb tcpip` 返回时 adbd 往往还没重启，直接 `wait-for-device` 会马上放行，下一条撞上 `error: closed`（真机确认过），所以先停 3 秒。`sleep 3` 在 bash、zsh、PowerShell 里都能用。

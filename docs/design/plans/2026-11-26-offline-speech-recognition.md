@@ -67,8 +67,8 @@
 ### Task 2: Manifest parsing, language mapping, timeout budget (pure Kotlin)
 
 **Files:**
-- Create: `app/src/main/java/com/wangzan101/mika/voice/ondevice/VoicePackCatalog.kt`, `voice/ondevice/OnDeviceLanguage.kt`, `voice/ondevice/OnDeviceTimeout.kt`
-- Test: `app/src/test/java/com/wangzan101/mika/voice/ondevice/VoicePackCatalogTest.kt`, `OnDeviceLanguageTest.kt`, `OnDeviceTimeoutTest.kt`
+- Create: `app/src/main/java/com/ellcrp/nicole/voice/ondevice/VoicePackCatalog.kt`, `voice/ondevice/OnDeviceLanguage.kt`, `voice/ondevice/OnDeviceTimeout.kt`
+- Test: `app/src/test/java/com/ellcrp/nicole/voice/ondevice/VoicePackCatalogTest.kt`, `OnDeviceLanguageTest.kt`, `OnDeviceTimeoutTest.kt`
 
 **Interfaces:**
 - Produces:
@@ -98,7 +98,7 @@
 **Files:**
 - Create: `app/libs/sherpa-onnx-2.0.3-static.aar` (vendored; SHA-256 from Task 0 recorded in `app/libs/README.md`), `voice/ondevice/OnDeviceBackend.kt`, `voice/ondevice/SherpaOnnxBackend.kt`, `voice/ondevice/OnDeviceEngines.kt`
 - Modify: `app/build.gradle.kts` (AAR dependency; keep only `arm64-v8a` from it via `packaging { jniLibs { excludes += ... } }` for other ABIs), `voice/Wav.kt` (add `decode`), `licenses/THIRD_PARTY_NOTICES.md`, `about/ui/LicensesScreen.kt`
-- Test: `app/src/test/.../voice/WavTest.kt` (extend), `app/src/test/.../voice/ondevice/OnDeviceEnginesTest.kt`, `app/src/androidTest/java/com/wangzan101/mika/voice/OnDeviceRecognitionDeviceTest.kt`, `LicensesTest` (existing, must pass)
+- Test: `app/src/test/.../voice/WavTest.kt` (extend), `app/src/test/.../voice/ondevice/OnDeviceEnginesTest.kt`, `app/src/androidTest/java/com/ellcrp/nicole/voice/OnDeviceRecognitionDeviceTest.kt`, `LicensesTest` (existing, must pass)
 
 **Interfaces:**
 - Produces (exactly as spec §5.4.1):
@@ -147,7 +147,7 @@
 ### Task 5: Generic verified downloader (refactor of `ProxiedApkDownload`)
 
 **Files:**
-- Create: `app/src/main/java/com/wangzan101/mika/download/VerifiedDownload.kt`, `download/DownloadUrls.kt` (new top-level package: shared by `about` and `voice`, spec §10 left placement to the builder)
+- Create: `app/src/main/java/com/ellcrp/nicole/download/VerifiedDownload.kt`, `download/DownloadUrls.kt` (new top-level package: shared by `about` and `voice`, spec §10 left placement to the builder)
 - Modify: `about/ProxiedApkDownload.kt` (becomes a thin wrapper over `VerifiedDownload` with its current public API and behaviour, including `wifiBoundClient`), `about/ApkIntegrity.kt` (`requireTrustedDownloadUrl` delegates to `DownloadUrls`)
 - Test: `app/src/test/.../download/VerifiedDownloadTest.kt`, `download/DownloadUrlsTest.kt`; existing `about/ProxiedApkDownloadTest.kt` and ApkIntegrity tests unchanged and passing
 
@@ -197,7 +197,7 @@
   - Cascade test `callsNeverListenWithOnDevice` (both `stt` and `callStt` set to a pack → `NoListenModel`).
 - [ ] **Step 2:** Run → FAIL.
 - [ ] **Step 3:** Implement; register `OnDeviceSttAdapter` in `VoiceAdapterRegistry` defaults (singletons from `VoiceModelEnvironment.get`).
-- [ ] **Step 4:** Run the whole voice test suite `./gradlew :app:testDebugUnitTest --tests 'com.wangzan101.mika.voice.*'` → PASS.
+- [ ] **Step 4:** Run the whole voice test suite `./gradlew :app:testDebugUnitTest --tests 'com.ellcrp.nicole.voice.*'` → PASS.
 - [ ] **Step 5: Commit** `feat(voice): on-device STT protocol, adapter and failover integration`.
 
 ### Task 7: Pack installer — download, import, delete

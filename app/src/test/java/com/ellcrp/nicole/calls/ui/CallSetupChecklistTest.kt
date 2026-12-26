@@ -1,0 +1,53 @@
+package com.ellcrp.nicole.calls.ui
+
+import com.ellcrp.nicole.calls.CallMsg
+import com.ellcrp.nicole.calls.CallRuntimeState
+import com.ellcrp.nicole.i18n.ResFileTexts
+import com.ellcrp.nicole.i18n.UiText
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Locale
+
+class CallSetupChecklistTest {
+    private fun <T> withTexts(folder: String, tag: String, block: () -> T): T {
+        val previous = UiText.source
+        UiText.source = ResFileTexts(folder, Locale.forLanguageTag(tag))
+        try { return block() } finally { UiText.source = previous }
+    }
+
+    /** 后台待命受阻原因必须走 CallText.display() 按当前界面语言显示,不能靠 toString() 拼进中文原文。 */
+    @Test fun standbyBlockedReasonUsesCurrentUiLanguage() {
+        val lockNote = "Lock screen note."
+        val state = CallRuntimeState(backgroundStandbyBlockedReason = CallMsg.STANDBY_ALLOW_NOTIFICATIONS())
+
+        withTexts("values", "en") {
+            assertEquals(
+                "Allow background standby notifications\n$lockNote",
+                callBackgroundStandbyNote(state, lockNote),
+            )
+        }
+        withTexts("values-in", "in") {
+            val localized = callBackgroundStandbyNote(state, lockNote)
+            assertTrue(localized.isNotBlank() && localized != "Allow background standby notifications\n$lockNote")
+        }
+        withTexts("values-zh", "zh") {
+            assertEquals(
+                "请允许后台待命通知\n$lockNote",
+                callBackgroundStandbyNote(state, lockNote),
+            )
+        }
+    }
+
+    @Test fun standbyBlockedReasonIsHiddenWhileStartingOrAbsent() {
+        val lockNote = "Lock screen note."
+        val starting = CallRuntimeState(
+            backgroundStandbyStarting = true,
+            backgroundStandbyBlockedReason = CallMsg.STANDBY_ALLOW_NOTIFICATIONS(),
+        )
+        withTexts("values", "en") {
+            assertEquals(lockNote, callBackgroundStandbyNote(starting, lockNote))
+            assertEquals(lockNote, callBackgroundStandbyNote(CallRuntimeState(), lockNote))
+        }
+    }
+}

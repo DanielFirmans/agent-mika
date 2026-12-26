@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Preserve two commits after calls/Feishu (Spec §3): connection recovery first, read-only inspection second; only CLI parameter wiring is shared.
-- Use `companions/mika` and `com.wangzan101.mika.core.device.adb`; never recreate `tools/mika` or `core.adb`.
+- Use `companions/mika` and `com.ellcrp.nicole.core.device.adb`; never recreate `tools/mika` or `core.adb`.
 - Default ADB port 5037 retains existing command shape; valid alternate ports are 1–65535 and every ADB callsite must propagate the selection.
 - Stale rejected endpoints trigger bounded current-port scanning; manual ports never scan and `NOT_LOCAL` still terminates immediately.
 - Inspection requires UID 2000 and `FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES`; no flags=0 retry, `uiautomator dump`, input, bootstrap, forward or task submission.
@@ -35,9 +35,9 @@
 
 **Files:**
 - Modify: `companions/mika/scripts/mika_cli.py`, `companions/mika/scripts/mika_desk/__init__.py`, `companions/mika/tests/test_mika_cli.py`, Desk tests
-- Modify: `core/src/main/kotlin/com/wangzan101/mika/core/device/adb/LocalPortScan.kt`, `AdbConnectPort.kt`
+- Modify: `core/src/main/kotlin/com/ellcrp/nicole/core/device/adb/LocalPortScan.kt`, `AdbConnectPort.kt`
 - Modify: `docs/dev/architecture.md`, `docs/cli.md`, `docs/cli.en.md`; optionally normalize CRLF only in `CryptoTest.kt` vector loading
-- Test: create `core/src/test/kotlin/com/wangzan101/mika/core/device/adb/AdbScanBudgetRegressionTest.kt`; extend `LocalPortScanTest.kt`, `AdbConnectPortTest.kt`
+- Test: create `core/src/test/kotlin/com/ellcrp/nicole/core/device/adb/AdbScanBudgetRegressionTest.kt`; extend `LocalPortScanTest.kt`, `AdbConnectPortTest.kt`
 
 **Interfaces:**
 - Produces: `Adb(executable="adb", device=None, server_port=5037)` and common `--adb-server-port`; `run`/`_start_server` share one `adb -P PORT [-s SERIAL]` prefix, with default-port compatibility.
@@ -49,15 +49,15 @@
 - [ ] **Step 4: Implement batched scanning.** Split each host range into 1024-port batches, verify each batch immediately, accumulate all verified candidates and stop at budget/cancellation. Preserve loopback-first host order, tried/own-port skips, no-next-host-after-success and nonblocking NIO behavior. Run focused scan tests from red to green.
 - [ ] **Step 5: Write failing stale-rejection tests.** Old cached port 4000 rejects twice, scan finds 41000, attempts are `[4000,4000,41000]` and cache updates. `rejectedEverywhereIsUnauthorized` now asserts loopback was scanned and attempts `[3000,4000,4000,5000]`; manual-port and NOT_LOCAL behavior stays unchanged.
 - [ ] **Step 6: Enable rejected-endpoint recovery and document.** Remove only the `rejected != null` scan suppression; retain UNAUTHORIZED priority and all dedup/retry rules. Update the old “rejected means no scan” architecture text and CLI server-port versus phone API-port examples.
-- [ ] **Step 7: Verify and review.** Run `./gradlew :core:test --tests 'com.wangzan101.mika.core.device.adb.*'`, `./gradlew :core:cliTest -PmikaPython=python3 --stacktrace`, DocsConsistency and diff checks. Review every ADB constructor and scan deadline.
+- [ ] **Step 7: Verify and review.** Run `./gradlew :core:test --tests 'com.ellcrp.nicole.core.device.adb.*'`, `./gradlew :core:cliTest -PmikaPython=python3 --stacktrace`, DocsConsistency and diff checks. Review every ADB constructor and scan deadline.
 - [ ] **Step 8: Commit.** Run `git add companions core docs/dev/architecture.md docs/cli.md docs/cli.en.md && git commit -m 'fix(adb): isolate desktop servers and recover current endpoints' -m 'Co-authored-by: Justin <Justinzyc271828@gmail.com>'`.
 
 ### Task 2: #266 non-suppressing read-only screen inspection
 
 **Files:**
-- Create: `app/src/main/java/com/wangzan101/mika/cap/phone/shell/ScreenInspectMain.java`
+- Create: `app/src/main/java/com/ellcrp/nicole/cap/phone/shell/ScreenInspectMain.java`
 - Modify: `companions/mika/scripts/mika_cli.py`, `companions/mika/tests/test_mika_cli.py`, `docs/cli.md`, `docs/cli.en.md`
-- Test: create `app/src/androidTest/java/com/wangzan101/mika/cap/phone/shell/ScreenInspectMainTest.java`
+- Test: create `app/src/androidTest/java/com/ellcrp/nicole/cap/phone/shell/ScreenInspectMainTest.java`
 
 **Interfaces:**
 - Produces: `ScreenInspectMain.main(String[] args)` plus a package-private side-effect-free collector for instrumentation that does not call `System.exit`; JSON includes `status/display_ids/accessibility_services_suppressed=false/captured_at_uptime_ms/node_count/truncated/windows`, with per-window `display_id`.

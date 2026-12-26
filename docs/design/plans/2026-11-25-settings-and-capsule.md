@@ -32,8 +32,8 @@
 ### Task 1: #827 explicit multiline card actions
 
 **Files:**
-- Modify: `app/src/main/java/com/wangzan101/mika/ui/components/Controls.kt`, `app/src/main/java/com/wangzan101/mika/chat/ui/ChatCards.kt`, `app/src/main/java/com/wangzan101/mika/capsule/CapsuleChatCard.kt`, `CapsuleCardParts.kt`
-- Test: create `app/src/androidTest/java/com/wangzan101/mika/ui/components/ControlsTest.kt`, `app/src/androidTest/java/com/wangzan101/mika/chat/ui/ChatCardsTest.kt`; extend `capsule/CapsuleCardContentTest.kt`
+- Modify: `app/src/main/java/com/ellcrp/nicole/ui/components/Controls.kt`, `app/src/main/java/com/ellcrp/nicole/chat/ui/ChatCards.kt`, `app/src/main/java/com/ellcrp/nicole/capsule/CapsuleChatCard.kt`, `CapsuleCardParts.kt`
+- Test: create `app/src/androidTest/java/com/ellcrp/nicole/ui/components/ControlsTest.kt`, `app/src/androidTest/java/com/ellcrp/nicole/chat/ui/ChatCardsTest.kt`; extend `capsule/CapsuleCardContentTest.kt`
 
 **Interfaces:**
 - Consumes: existing `ButtonSize.Medium` 42dp height, 14dp horizontal padding and text style.
@@ -48,9 +48,9 @@
 ### Task 2: #830 synchronized recents exclusion
 
 **Files:**
-- Create: `app/src/main/java/com/wangzan101/mika/settings/RecentsExclusion.kt`
-- Modify: `app/src/main/java/com/wangzan101/mika/settings/FeatureFlags.kt`, `app/src/main/java/com/wangzan101/mika/settings/ui/RecoverySection.kt`, `SettingsSubPages.kt`, `app/src/main/java/com/wangzan101/mika/ui/MainActivity.kt`, all `strings_recovery.xml` locales
-- Test: create `app/src/test/java/com/wangzan101/mika/settings/RecentsExclusionTest.kt`, `app/src/androidTest/java/com/wangzan101/mika/settings/ui/RecoveryScreenTest.kt`, `settings/RecentsExclusionDeviceTest.kt`
+- Create: `app/src/main/java/com/ellcrp/nicole/settings/RecentsExclusion.kt`
+- Modify: `app/src/main/java/com/ellcrp/nicole/settings/FeatureFlags.kt`, `app/src/main/java/com/ellcrp/nicole/settings/ui/RecoverySection.kt`, `SettingsSubPages.kt`, `app/src/main/java/com/ellcrp/nicole/ui/MainActivity.kt`, all `strings_recovery.xml` locales
+- Test: create `app/src/test/java/com/ellcrp/nicole/settings/RecentsExclusionTest.kt`, `app/src/androidTest/java/com/ellcrp/nicole/settings/ui/RecoveryScreenTest.kt`, `settings/RecentsExclusionDeviceTest.kt`
 
 **Interfaces:**
 - Produces: `RecentsExclusion(flags, system).set(on: Boolean): Boolean`, `reapply(): Boolean`, `RecentsExclusion.System.apply(exclude: Boolean): Boolean`, and `ActivityRecentsSystem(activity)`.
@@ -65,9 +65,9 @@
 ### Task 3: #854 searchable visible settings
 
 **Files:**
-- Create: `app/src/main/java/com/wangzan101/mika/settings/ui/SettingsSearch.kt`
-- Modify: `app/src/main/java/com/wangzan101/mika/settings/ui/SettingsScreen.kt`, all `strings_settings.xml` locales
-- Test: create `app/src/test/java/com/wangzan101/mika/settings/ui/SettingsSearchTest.kt`; extend `app/src/androidTest/java/com/wangzan101/mika/settings/ui/SettingsScreenTest.kt`
+- Create: `app/src/main/java/com/ellcrp/nicole/settings/ui/SettingsSearch.kt`
+- Modify: `app/src/main/java/com/ellcrp/nicole/settings/ui/SettingsScreen.kt`, all `strings_settings.xml` locales
+- Test: create `app/src/test/java/com/ellcrp/nicole/settings/ui/SettingsSearchTest.kt`; extend `app/src/androidTest/java/com/ellcrp/nicole/settings/ui/SettingsScreenTest.kt`
 
 **Interfaces:**
 - Produces: `SettingsSearchEntry(id, title, subtitle: String? = null, group, aliases: List<String> = emptyList())` with unique stable IDs; matching, ranking and highlight operations contain no Compose or navigation types.
@@ -82,7 +82,7 @@
 ### Task 4: #859 run-aware capsule edge state
 
 **Files:**
-- Modify: `app/src/main/java/com/wangzan101/mika/capsule/CapsuleModel.kt`, `CapsuleControls.kt`, `CapsuleController.kt`, `CapsuleRender.kt`, `CapsuleThreadOps.kt`
+- Modify: `app/src/main/java/com/ellcrp/nicole/capsule/CapsuleModel.kt`, `CapsuleControls.kt`, `CapsuleController.kt`, `CapsuleRender.kt`, `CapsuleThreadOps.kt`
 - Modify: `docs/dev/capsule-controls.md`
 - Test: extend `CapsuleControlsTest.kt`, `CapsuleModelTest.kt`, `CapsuleEdgeContentTest.kt`, `CapsuleWindowDeviceTest.kt`
 

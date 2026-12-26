@@ -6,12 +6,12 @@
 - License: Apache-2.0
 - Usage: 通话功能（拨号、接听、挂断、AI 接听、人工接管、PCM 音频桥、实时语音客户端）按上游
   Apache-2.0 许可并入,涉及:
-  - `app/src/main/java/com/wangzan101/mika/calls/`
-  - `app/src/main/java/com/wangzan101/mika/cap/phone/shell/ShellCallAudio.kt`
-  - `core/src/main/kotlin/com/wangzan101/mika/core/calls/`
-  - `app/src/test/java/com/wangzan101/mika/calls/`
-  - `app/src/test/java/com/wangzan101/mika/cap/phone/shell/ShellCallAudioTest.kt`
-  - `core/src/test/kotlin/com/wangzan101/mika/core/mcp/McpCallToolsTest.kt`
+  - `app/src/main/java/com/ellcrp/nicole/calls/`
+  - `app/src/main/java/com/ellcrp/nicole/cap/phone/shell/ShellCallAudio.kt`
+  - `core/src/main/kotlin/com/ellcrp/nicole/core/calls/`
+  - `app/src/test/java/com/ellcrp/nicole/calls/`
+  - `app/src/test/java/com/ellcrp/nicole/cap/phone/shell/ShellCallAudioTest.kt`
+  - `core/src/test/kotlin/com/ellcrp/nicole/core/mcp/McpCallToolsTest.kt`
 - Modifications: 默认问候语等产品文案按 Mika 调整为「Mika AI 电话助手」,相关测试断言随之同步。
 - Additional port: FlashPhone v1.1.6–v1.1.12 (through `8bcd8d89a20141f47d4d24c61debc42dabaa2676`):
   foreground voice briefing (`calls/briefing/`, `calls/ui/CallVoiceBriefingHost.kt`), call-bound DTMF
@@ -27,7 +27,7 @@
   only the incoming standby the owner already granted, one start rule shared with the visible-resume
   path (`calls/CallStandbyPolicy.kt`), translated helper guidance, and the blocked-standby notification
   opening the existing standby checklist (`calls/CallStandbyService.kt`, `calls/ui/CallSettingsScreen.kt`,
-  `ui/MainActivity.kt`, with `app/src/androidTest/java/com/wangzan101/mika/calls/ui/CallStandbyNotificationRouteTest.kt`).
+  `ui/MainActivity.kt`, with `app/src/androidTest/java/com/ellcrp/nicole/calls/ui/CallStandbyNotificationRouteTest.kt`).
   Adapted to Mika's split call runtime, full-exit semantics and existing translations, with policy unit tests.
 - Follow-up port: FlashPhone v1.1.16 (`2a46887f26a6f09f7fc664702d4e193c0b81e5b4`), dialer and
   call-history interactions: a collapsible dial pad whose keys and backspace edit at the
@@ -44,7 +44,7 @@
 - License: Apache-2.0
 - Usage: 以 shell 身份取得系统上下文(ActivityThread / 伪装包名的 Context)的做法仿照 scrcpy。
   源文件头部保留出处:
-  - `app/src/main/java/com/wangzan101/mika/cap/phone/shell/ShellContext.kt`
+  - `app/src/main/java/com/ellcrp/nicole/cap/phone/shell/ShellContext.kt`
 
 ## Apache Commons Compress
 
@@ -52,7 +52,7 @@
 - Artifact: `org.apache.commons:commons-compress:1.28.0`
 - License: Apache-2.0
 - Usage: 以库的形式依赖,用于流式解包沙箱根文件系统的 tar.gz
-  (`core/src/main/kotlin/com/wangzan101/mika/core/cap/sandbox/RootfsExtractor.kt`)。
+  (`core/src/main/kotlin/com/ellcrp/nicole/core/cap/sandbox/RootfsExtractor.kt`)。
 - NOTICE:
 
 ```
@@ -69,7 +69,7 @@ The Apache Software Foundation (https://www.apache.org/).
 - Artifact: `org.snakeyaml:snakeyaml-engine:2.10`
 - License: Apache-2.0
 - Usage: 以库的形式依赖,导入别家技能时解析 SKILL.md 头部的 YAML
-  (`core/src/main/kotlin/com/wangzan101/mika/core/learn/skills/SkillYaml.kt`)。
+  (`core/src/main/kotlin/com/ellcrp/nicole/core/learn/skills/SkillYaml.kt`)。
 
 ## Apache Commons Codec
 
@@ -263,7 +263,7 @@ The Apache Software Foundation (https://www.apache.org/).
 - Artifacts: `org.commonmark:commonmark:0.30.1`、`commonmark-ext-gfm-tables:0.30.1`、`commonmark-ext-gfm-strikethrough:0.30.1`
 - License: BSD-2-Clause
 - Usage: 以库的形式依赖,未修改其代码;把对话里回答的 Markdown 解析成语法树,再由 Mika 自己的界面代码显示
-  (`app/src/main/java/com/wangzan101/mika/ui/MarkdownModel.kt`)。
+  (`app/src/main/java/com/ellcrp/nicole/ui/MarkdownModel.kt`)。
 - License text:
 
 ```
@@ -592,7 +592,7 @@ SOFTWARE.
 - Artifact: `org.jsoup:jsoup:1.18.3`
 - License: MIT
 - Usage: 以库的形式依赖,未修改其代码;web_fetch 直接取页面时把 HTML 解析成可读文字
-  (`core/src/main/kotlin/com/wangzan101/mika/core/search/HtmlReader.kt`)。
+  (`core/src/main/kotlin/com/ellcrp/nicole/core/search/HtmlReader.kt`)。
 - License text:
 
 ```

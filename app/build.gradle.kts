@@ -12,7 +12,7 @@ val gitHash: String = runCatching {
 }.getOrNull()?.takeIf { it.isNotEmpty() } ?: "dev"
 
 android {
-    namespace = "com.wangzan101.mika"
+    namespace = "com.ellcrp.nicole"
     compileSdk = 36
 
     defaultConfig {

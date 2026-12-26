@@ -4,7 +4,7 @@
 
 方法:分六个方向读代码和 open issue(工程基建与测试、核心运行时、机型适配、界面与多语言、外围能力、存储与后台)。关键条目抽查过,与代码一致。没有上真机,没有跑构建;标「推测」的需要真机或数据确认。
 
-路径缩写:`A/` = `app/src/main/java/com/wangzan101/mika/`,`C/` = `core/src/main/kotlin/com/wangzan101/mika/core/`。
+路径缩写:`A/` = `app/src/main/java/com/ellcrp/nicole/`,`C/` = `core/src/main/kotlin/com/ellcrp/nicole/core/`。
 
 工作量:小 = 半天内,中 = 一到三天,大 = 一周左右。
 

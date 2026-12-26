@@ -42,8 +42,8 @@
 ### Task 1: `CapsuleLauncher` 入口列表与存法
 
 **Files:**
-- Create: `app/src/main/java/com/wangzan101/mika/capsule/CapsuleLauncher.kt`
-- Test: `app/src/test/java/com/wangzan101/mika/capsule/CapsuleLauncherTest.kt`
+- Create: `app/src/main/java/com/ellcrp/nicole/capsule/CapsuleLauncher.kt`
+- Test: `app/src/test/java/com/ellcrp/nicole/capsule/CapsuleLauncherTest.kt`
 
 **Interfaces:**
 - Produces:
@@ -87,15 +87,15 @@ Expected: PASS
 - [ ] **Step 5: 提交**（第一个提交，带上设计文档、原型、本计划）
 
 ```bash
-git add app/src/main/java/com/wangzan101/mika/capsule/CapsuleLauncher.kt app/src/test/java/com/wangzan101/mika/capsule/CapsuleLauncherTest.kt docs/design/specs/2026-11-29-capsule-arc-launcher-design.md docs/design/plans/2026-11-29-capsule-arc-launcher.md docs/design/prototypes/2026-11-29-capsule-launcher.html
+git add app/src/main/java/com/ellcrp/nicole/capsule/CapsuleLauncher.kt app/src/test/java/com/ellcrp/nicole/capsule/CapsuleLauncherTest.kt docs/design/specs/2026-11-29-capsule-arc-launcher-design.md docs/design/plans/2026-11-29-capsule-arc-launcher.md docs/design/prototypes/2026-11-29-capsule-launcher.html
 git commit -m "feat(capsule): 点胶囊只能展开一张卡片 → 先定扇形入口怎么拼、发给谁"
 ```
 
 ### Task 2: `ArcLayout` 扇形几何
 
 **Files:**
-- Create: `app/src/main/java/com/wangzan101/mika/capsule/ArcLayout.kt`
-- Test: `app/src/test/java/com/wangzan101/mika/capsule/ArcLayoutTest.kt`
+- Create: `app/src/main/java/com/ellcrp/nicole/capsule/ArcLayout.kt`
+- Test: `app/src/test/java/com/ellcrp/nicole/capsule/ArcLayoutTest.kt`
 
 **Interfaces:**
 - Consumes: `DockSide`（`CapsuleDock.kt`）。
@@ -128,14 +128,14 @@ Expected: 编译失败。
 - [ ] **Step 5: 提交**
 
 ```bash
-git add app/src/main/java/com/wangzan101/mika/capsule/ArcLayout.kt app/src/test/java/com/wangzan101/mika/capsule/ArcLayoutTest.kt
+git add app/src/main/java/com/ellcrp/nicole/capsule/ArcLayout.kt app/src/test/java/com/ellcrp/nicole/capsule/ArcLayoutTest.kt
 git commit -m "feat(capsule): 扇形按钮在屏幕边上会被切掉 → 按边镜像、整体挪进可摆范围"
 ```
 
 ### Task 3: 入口设置的存取
 
 **Files:**
-- Modify: `app/src/main/java/com/wangzan101/mika/settings/FeatureFlags.kt`（胶囊那几项旁边，约 384–440 行）
+- Modify: `app/src/main/java/com/ellcrp/nicole/settings/FeatureFlags.kt`（胶囊那几项旁边，约 384–440 行）
 
 **Interfaces:**
 - Consumes: `CapsuleLauncher.parse/format`、`LaunchSlot`（Task 1）。
@@ -154,19 +154,19 @@ Expected: BUILD SUCCESSFUL
 - [ ] **Step 3: 提交**
 
 ```bash
-git add app/src/main/java/com/wangzan101/mika/settings/FeatureFlags.kt
+git add app/src/main/java/com/ellcrp/nicole/settings/FeatureFlags.kt
 git commit -m "feat(capsule): 扇形入口没处存 → 记下四格的顺序和长按说话开关"
 ```
 
 ### Task 4: 扇形浮层与点按
 
 **Files:**
-- Create: `app/src/main/java/com/wangzan101/mika/capsule/CapsuleArc.kt`（扇形的 Compose 界面）
-- Create: `app/src/main/java/com/wangzan101/mika/capsule/CapsuleArcOps.kt`（开、关、摆窗口）
+- Create: `app/src/main/java/com/ellcrp/nicole/capsule/CapsuleArc.kt`（扇形的 Compose 界面）
+- Create: `app/src/main/java/com/ellcrp/nicole/capsule/CapsuleArcOps.kt`（开、关、摆窗口）
 - Modify: `CapsuleController.kt`（字段、`capsuleWindowVisibility`、类注释里双击那段）、`CapsuleGestures.kt:19-56`（`tapCapsule`、删 `tap`）、`CapsuleRender.kt`（`openWindows`、`hide`、`render`）。胶囊上读屏的「发送屏幕」自定义操作（`onSendScreen`）不是双击，留着。
-- Delete: `app/src/main/java/com/wangzan101/mika/capsule/DoubleTap.kt`，以及 `ScreenSendTest.kt` 里测 `DoubleTap` 的用例
-- Test: `app/src/test/java/com/wangzan101/mika/capsule/CapsuleWindowVisibilityTest.kt`、`CapsuleLauncherTest.kt`（加 `urgentClosesTheArc`）
-- Test（设备）: `app/src/androidTest/java/com/wangzan101/mika/capsule/CapsuleArcTest.kt`
+- Delete: `app/src/main/java/com/ellcrp/nicole/capsule/DoubleTap.kt`，以及 `ScreenSendTest.kt` 里测 `DoubleTap` 的用例
+- Test: `app/src/test/java/com/ellcrp/nicole/capsule/CapsuleWindowVisibilityTest.kt`、`CapsuleLauncherTest.kt`（加 `urgentClosesTheArc`）
+- Test（设备）: `app/src/androidTest/java/com/ellcrp/nicole/capsule/CapsuleArcTest.kt`
 
 **Interfaces:**
 - Consumes: `CapsuleLauncher.items/opensArc`（Task 1）、`ArcLayout.spots`（Task 2）、`flags.capsuleSlots()`（Task 3）、`MikaApp.recommendedTasks.tasks`。
@@ -217,7 +217,7 @@ Expected: PASS，BUILD SUCCESSFUL
 - [ ] **Step 7: 提交**
 
 ```bash
-git add -A app/src/main/java/com/wangzan101/mika/capsule app/src/test/java/com/wangzan101/mika/capsule app/src/androidTest/java/com/wangzan101/mika/capsule
+git add -A app/src/main/java/com/ellcrp/nicole/capsule app/src/test/java/com/ellcrp/nicole/capsule app/src/androidTest/java/com/ellcrp/nicole/capsule
 git commit -m "feat(capsule): 点胶囊要等双击时限再展开一张卡片 → 单击马上沿边展开扇形，急事照旧直达"
 ```
 
@@ -225,7 +225,7 @@ git commit -m "feat(capsule): 点胶囊要等双击时限再展开一张卡片 �
 
 **Files:**
 - Modify: `CapsuleArcOps.kt`（`onArcItem` 其余分支）、`CapsuleArc.kt`（`ArcPage.Saved` 的常用任务列表）、`CapsuleController.kt`（字段 `pinned`）、`CapsuleRender.kt:38`（`card = …`）、`CapsuleRender.kt` `resetCard`、`CapsuleInputOps.kt`（`previewScreen`、`submit`）、`CapsuleTalkOps.kt`（`sendSpoken`）
-- Test: `app/src/test/java/com/wangzan101/mika/capsule/CapsuleLauncherTest.kt`
+- Test: `app/src/test/java/com/ellcrp/nicole/capsule/CapsuleLauncherTest.kt`
 
 **Interfaces:**
 - Consumes: `CapsuleLauncher.target`（Task 1）、`arcPage`/`closeArc`（Task 4）、`MikaApp.recommendedTasks.tasks`、`actions.voiceChat/teach/hideCapsule`、`open(null)`。
@@ -269,18 +269,18 @@ Expected: PASS，BUILD SUCCESSFUL
 - [ ] **Step 6: 提交**
 
 ```bash
-git add -A app/src/main/java/com/wangzan101/mika/capsule app/src/test/java/com/wangzan101/mika/capsule
+git add -A app/src/main/java/com/ellcrp/nicole/capsule app/src/test/java/com/ellcrp/nicole/capsule
 git commit -m "feat(capsule): 扇形入口点了没反应 → 问这一屏、说话、打字、常用任务接上，任务在跑时另开新对话"
 ```
 
 ### Task 6: 长按说话开关与设置页「点开胶囊后的入口」
 
 **Files:**
-- Create: `app/src/main/java/com/wangzan101/mika/capsule/ui/CapsuleEntriesScreen.kt`
+- Create: `app/src/main/java/com/ellcrp/nicole/capsule/ui/CapsuleEntriesScreen.kt`
 - Create: `app/src/main/res/values*/strings_capsule_launcher.xml`（13 个语言）
 - Modify: `CapsuleLayout.kt` `applyDrag()`（长按只在 `canTalk() && flags.capsuleHoldToTalk()` 时挂）、`CapsuleController.start()`（收 `capsuleHoldToTalkChanges()` → `applyDrag()`；收 `capsuleSlotsChanges()` → 扇形开着时重拼）
 - Modify: `capsule/ui/CapsuleSettingsScreen.kt`（加一行进新页）、`settings/ui/SettingsScreen.kt`（`SettingsPage.CapsuleEntries`）、`settings/ui/SettingsSearchIndex.kt`、`settings/ui/SettingsFocusKey.kt`
-- Test（设备）: `app/src/androidTest/java/com/wangzan101/mika/capsule/CapsuleEntriesScreenTest.kt`
+- Test（设备）: `app/src/androidTest/java/com/ellcrp/nicole/capsule/CapsuleEntriesScreenTest.kt`
 
 **Interfaces:**
 - Consumes: `flags.capsuleSlots/setCapsuleSlots/capsuleHoldToTalk/setCapsuleHoldToTalk`（Task 3）、`LaunchEntry`（Task 1）、`MikaApp.recommendedTasks.tasks`。
@@ -309,7 +309,7 @@ Expected: BUILD SUCCESSFUL；翻译检查无缺项。
 - [ ] **Step 4: 提交**
 
 ```bash
-git add -A app/src/main/java/com/wangzan101/mika/capsule app/src/main/java/com/wangzan101/mika/settings app/src/main/res app/src/androidTest/java/com/wangzan101/mika/capsule
+git add -A app/src/main/java/com/ellcrp/nicole/capsule app/src/main/java/com/ellcrp/nicole/settings app/src/main/res app/src/androidTest/java/com/ellcrp/nicole/capsule
 git commit -m "feat(capsule): 扇形入口没法换 → 设置里加「点开胶囊后的入口」，长按说话可关"
 ```
 

@@ -34,7 +34,7 @@
 ### Task 1: #803 persistent incoming-call standby recovery
 
 **Files:**
-- Create: `app/src/main/java/com/wangzan101/mika/calls/CallStandbyRecoveryJob.kt`
+- Create: `app/src/main/java/com/ellcrp/nicole/calls/CallStandbyRecoveryJob.kt`
 - Modify: `CallStandbyOps.kt`, `CallRuntime.kt`, `CallStateOps.kt`, `CallStandbyPolicy.kt`, `CallStandbyService.kt`, `calls/ui/CallSettingsScreen.kt`, `calls/ui/CallSetupChecklist.kt`, `ui/MainActivity.kt`, `MikaQuit.kt`, `AndroidManifest.xml`
 - Test: create `CallStandbyRecoveryJobTest.kt`, `calls/ui/CallStandbyNotificationRouteTest.kt`; extend `ManifestProvidersTest.kt`, run existing standby policy/settings tests
 
@@ -52,8 +52,8 @@
 ### Task 2: #811 dial editing, clear undo and history filters
 
 **Files:**
-- Create: `app/src/main/java/com/wangzan101/mika/calls/ui/CallDialNumberEdit.kt`
-- Modify: `CallTaskScreen.kt`, `CallHistorySection.kt`, `app/src/main/java/com/wangzan101/mika/ui/components/PageParts.kt`, all call string resources
+- Create: `app/src/main/java/com/ellcrp/nicole/calls/ui/CallDialNumberEdit.kt`
+- Modify: `CallTaskScreen.kt`, `CallHistorySection.kt`, `app/src/main/java/com/ellcrp/nicole/ui/components/PageParts.kt`, all call string resources
 - Test: create `CallDialNumberEditTest.kt` and dial/clear Compose tests; extend `CallHistoryClearDeviceTest.kt`
 
 **Interfaces:**
@@ -70,8 +70,8 @@
 ### Task 3: #327 Feishu windows on current run architecture
 
 **Files:**
-- Create core protocol in `core/src/main/kotlin/com/wangzan101/mika/core/cap/feishu/`; corresponding tests under `core/src/test/kotlin/com/wangzan101/mika/core/cap/feishu/`
-- Create app runtime in `app/src/main/java/com/wangzan101/mika/feishu/`: channel, runtime, service, window host and `ui/FeishuScreen.kt`
+- Create core protocol in `core/src/main/kotlin/com/ellcrp/nicole/core/cap/feishu/`; corresponding tests under `core/src/test/kotlin/com/ellcrp/nicole/core/cap/feishu/`
+- Create app runtime in `app/src/main/java/com/ellcrp/nicole/feishu/`: channel, runtime, service, window host and `ui/FeishuScreen.kt`
 - Modify: `TaskService.kt`, `TaskRegistry.kt`, `TaskLaunchOps.kt`, `FollowUpQueue.kt`, `TaskQueueOps.kt`, `SteerCoordinator.kt`, `TaskRunControl.kt`, `ResultDelivery.kt`, `TaskNotifications.kt`, `MikaApp.kt`, `MikaQuit.kt`, `BootRestoreReceiver.kt`, settings/resources
 - Modify: `docs/feishu.md`, `docs/feishu.en.md`; add focused Feishu settings/steering/recovery tests
 
