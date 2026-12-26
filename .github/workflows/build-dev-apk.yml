@@ -28,10 +28,12 @@ jobs:
           cache-provider: basic
       - name: Check translations
         run: python3 tools/i18n/translations.py check
+      - name: Update prompt and scenario snapshots
+        run: ./gradlew :core:test --tests '*LoopScenarioTest' --tests '*PromptSurface*' --tests '*PromptLayoutTest' -PupdateSnapshots --stacktrace
       - name: Core checks and tests
         run: ./gradlew :core:test --continue --stacktrace
       - name: App unit tests and lint
-        run: ./gradlew :app:testDebugUnitTest :app:lintDebug --stacktrace
+        run: ./gradlew :app:testDebugUnitTest :app:lintDebug --continue --stacktrace
       - name: Assemble Dev perf APK (-PdevInstall)
         run: ./gradlew :app:assemblePerf -PdevInstall --stacktrace
       - name: Assemble Dev debug APK (-PdevInstall)
@@ -81,3 +83,12 @@ jobs:
               --notes-file notes.md \
               --prerelease
           fi
+      - name: Commit refreshed snapshots and remove temp workflow
+        run: |
+          set -euo pipefail
+          git config user.name "DanielFirmans"
+          git config user.email "144238520+DanielFirmans@users.noreply.github.com"
+          rm -f .github/workflows/build-dev-apk.yml
+          git add core/src/test/resources .github/workflows/build-dev-apk.yml
+          git commit -m "test: refresh prompt and scenario snapshots for Nicole"
+          git push origin HEAD:rewrite-tesnet

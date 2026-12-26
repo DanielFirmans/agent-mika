@@ -223,12 +223,12 @@ class PersonaPromptTest {
         assertEquals(SystemPrompt.identity(), SystemPrompt.identity("Nicole"))
         assertEquals(PersonaPrompt.layer("P", "短一点。"), PersonaPrompt.layer("P", "短一点。", assistant = "Nicole"))
         assertFalse(SystemPrompt.identity().contains("{{"))
-        assertFalse(SystemPrompt.identity().contains("Mika is the name of the app"))
+        assertFalse(SystemPrompt.identity().contains("Nicole is the name of the app"))
 
         val renamed = SystemPrompt.identity("Kaguya")
         assertTrue(renamed.startsWith("You are Kaguya, the user's personal assistant on their phone."))
         assertTrue(renamed.contains("The user has given you the name Kaguya"))
-        assertTrue(renamed.contains("Mika is the name of the app you run in."))
+        assertTrue(renamed.contains("Nicole is the name of the app you run in."))
         assertFalse(renamed.contains("{{"))
         // 说明紧跟在身份那一段后面、准则之前;准则和通用规则原样在后
         assertTrue(renamed.indexOf("The user has given you the name") < renamed.indexOf("Principles:"))
@@ -236,7 +236,7 @@ class PersonaPromptTest {
 
         val layer = PersonaPrompt.layer("P", "短一点。", assistant = "Kaguya")!!
         assertTrue(layer.contains("You are still Kaguya: the"))
-        assertFalse(layer.contains("You are still Mika"))
+        assertFalse(layer.contains("You are still Nicole"))
         // 传进来的称呼在这里再清洗一遍,调用方忘了也带不进符号
         assertTrue(PersonaPrompt.layer("P", "x", assistant = "Ka<gu>ya\n")!!.contains("You are still Kaguya: the"))
         assertTrue(SystemPrompt.identity("Ka<gu>ya\n").startsWith("You are Kaguya, the user's personal assistant"))
