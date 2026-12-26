@@ -228,7 +228,7 @@
     <string name="voice_loading">Menyiapkan suara…</string>
     <string name="voice_play_failed">Tidak dapat memutar suara: %1$s</string>
     <string name="voice_save_enabled">Izinkan menyimpan audio ke pustaka musik</string>
-    <string name="voice_save_note">Nonaktif secara default. Penyimpanan menulis ke Music/Mika</string>
+    <string name="voice_save_note">Nonaktif secara default. Penyimpanan menulis ke Music/Nicole Agent Data/Audio</string>
     <string name="voice_ask_before_save">Tanya sebelum setiap penyimpanan audio</string>
     <string name="tool_audio_generate">Buat ucapan</string>
     <string name="tool_audio_save">Simpan audio</string>
@@ -249,7 +249,7 @@
     <string name="image_limits">Batas dan penyimpanan</string>
     <string name="image_max_per_task">Gambar per tugas</string>
     <string name="image_save_enabled">Izinkan menyimpan ke galeri</string>
-    <string name="image_save_enabled_note">Nonaktif secara default. Penyimpanan menulis ke Pictures/Mika</string>
+    <string name="image_save_enabled_note">Nonaktif secara default. Penyimpanan menulis ke Pictures/Nicole Agent Data/Images</string>
     <string name="image_ask_before_save">Tanya sebelum setiap penyimpanan</string>
     <string name="image_ask_before_generate">Tanya sebelum setiap gambar</string>
     <string name="image_test">Buat gambar uji</string>

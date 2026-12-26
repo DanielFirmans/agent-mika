@@ -56,7 +56,7 @@ data class DownloadItem(
         get() = if (totalBytes > 0L) (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) else null
 
     companion object {
-        const val DEFAULT_FOLDER_LABEL = "Download/MikaDownloads"
+        const val DEFAULT_FOLDER_LABEL = "Nicole Agent Data/Downloads"
     }
 }
 

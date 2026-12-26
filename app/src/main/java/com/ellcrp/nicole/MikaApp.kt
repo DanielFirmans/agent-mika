@@ -881,6 +881,7 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
         // One-time legacy voice migration before any migrated consumer is initialized; a failure retains legacy behavior.
         t.step("legacy voice migration") { runCatching { migrateLegacyVoice() } }
         scope.launch(Dispatchers.IO) {
+            runCatching { com.ellcrp.nicole.files.NicoleStorage.ensureFolders(this@MikaApp) }
             // 上次进程在复制或绑定分享草稿途中退出时留下的临时文件;目录至多保留一份有效草稿。正在导入的附件它会留着。
             runCatching { sharedDrafts.cleanup() }
             runCatching { updateMirrors.ensureLoaded() }

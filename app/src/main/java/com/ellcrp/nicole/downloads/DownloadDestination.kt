@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import com.ellcrp.nicole.files.NicoleStorage
 import java.io.File
 
 data class CommittedDownloadFile(
@@ -36,8 +37,32 @@ internal object DownloadDestination {
             commitToSafFolder(context, partFile, safeName, mimeType, Uri.parse(customFolderUri), customFolderLabel, subfolder)
                 ?.let { return it }
         }
+        commitToNicoleDataDownloads(context, partFile, safeName, mimeType, subfolder)?.let { return it }
         return commitToMediaStoreDownloads(context, partFile, safeName, mimeType, subfolder)
     }
+
+    private fun commitToNicoleDataDownloads(
+        context: Context,
+        partFile: File,
+        desiredName: String,
+        mimeType: String,
+        subfolder: String?,
+    ): CommittedDownloadFile? = runCatching {
+        val dir = NicoleStorage.subfolder(context, NicoleStorage.SUB_DOWNLOADS, subfolder) ?: return@runCatching null
+        val destFile = NicoleStorage.uniqueFile(dir, desiredName)
+        partFile.inputStream().use { src -> destFile.outputStream().use { dst -> src.copyTo(dst, 64 * 1024) } }
+        NicoleStorage.scanFile(context, destFile, mimeType)
+        val cleanSub = subfolder?.trim()?.trim('/', '\\')?.takeIf { it.isNotEmpty() }
+        val folderLabel = buildString {
+            append(NicoleStorage.ROOT_NAME).append('/').append(NicoleStorage.SUB_DOWNLOADS)
+            if (cleanSub != null) append('/').append(cleanSub)
+        }
+        CommittedDownloadFile(
+            contentUri = Uri.fromFile(destFile).toString(),
+            savedPath = destFile.absolutePath,
+            folderLabel = folderLabel,
+        )
+    }.getOrNull()
 
     private fun commitToSafFolder(
         context: Context,
@@ -149,7 +174,7 @@ internal object DownloadDestination {
     ): CommittedDownloadFile {
         val cleanSub = subfolder?.trim()?.trim('/', '\\')?.takeIf { it.isNotEmpty() }
         val relativeDir = buildString {
-            append(Environment.DIRECTORY_DOWNLOADS).append("/MikaDownloads")
+            append(NicoleStorage.mediaStoreRelative(NicoleStorage.SUB_DOWNLOADS))
             if (cleanSub != null) append("/").append(cleanSub)
         }
         val values = ContentValues().apply {

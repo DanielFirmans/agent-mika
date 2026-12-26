@@ -446,6 +446,6 @@ class LocalAiDownloader(
     }.getOrNull()
 
     companion object {
-        const val VISIBLE_MODELS_SUBPATH = "Download/AgentMika/Models"
+        const val VISIBLE_MODELS_SUBPATH = "Nicole Agent Data/Models"
     }
 }

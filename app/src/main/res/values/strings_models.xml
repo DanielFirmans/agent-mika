@@ -235,7 +235,7 @@
     <string name="voice_loading">Preparing the voice…</string>
     <string name="voice_play_failed">Could not play the voice: %1$s</string>
     <string name="voice_save_enabled">Allow saving audio to the music library</string>
-    <string name="voice_save_note">Off by default. Saving writes to Music/Mika</string>
+    <string name="voice_save_note">Off by default. Saving writes to Music/Nicole Agent Data/Audio</string>
     <string name="voice_ask_before_save">Ask before each audio save</string>
     <string name="tool_audio_generate">Generate speech</string>
     <string name="tool_audio_save">Save audio</string>
@@ -256,7 +256,7 @@
     <string name="image_limits">Limits and saving</string>
     <string name="image_max_per_task">Pictures per task</string>
     <string name="image_save_enabled">Allow saving to the gallery</string>
-    <string name="image_save_enabled_note">Off by default. Saving writes to Pictures/Mika</string>
+    <string name="image_save_enabled_note">Off by default. Saving writes to Pictures/Nicole Agent Data/Images</string>
     <string name="image_ask_before_save">Ask before each save</string>
     <string name="image_ask_before_generate">Ask before each picture</string>
     <string name="image_test">Make a test picture</string>

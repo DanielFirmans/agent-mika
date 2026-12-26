@@ -8,12 +8,14 @@ import com.ellcrp.nicole.core.action.ConfirmChoice
 import com.ellcrp.nicole.core.agent.FailKind
 import com.ellcrp.nicole.core.agent.TaskState
 import com.ellcrp.nicole.core.agent.Turn
+import com.ellcrp.nicole.core.learn.memory.MemoryStatus
 import com.ellcrp.nicole.core.run.RunInbox
 import com.ellcrp.nicole.core.run.record.Redactor
 import com.ellcrp.nicole.core.run.record.RunEvent
 import com.ellcrp.nicole.core.tool.HandBack
 import com.ellcrp.nicole.files.ExternalStorage
 import com.ellcrp.nicole.i18n.tr
+import com.ellcrp.nicole.memory.MemoryScope
 import com.ellcrp.nicole.opencode.OpenCodeApi
 import com.ellcrp.nicole.opencode.OpenCodePermissionMode
 import com.ellcrp.nicole.opencode.OpenCodeQuestion
@@ -561,7 +563,9 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
     }
     val effectiveGoal = formatOpenCodeSkillPrompt(shownGoal)
     val effectivePrior = compactPriorTurns(priorTurns)
-    val promptText = if (!hadSession && !effectiveGoal.startsWith("/")) seedFromTurns(effectivePrior, effectiveGoal, storageHint) else effectiveGoal
+    val memoryHint = if (ConversationStore.shared(service).isGhost(conversationId)) null
+        else buildOpenCodeMemoryHint(app, conversationId)
+    val promptText = if (!hadSession && !effectiveGoal.startsWith("/")) seedFromTurns(effectivePrior, effectiveGoal, storageHint, memoryHint) else effectiveGoal
     // Ensure Mika external provider (`mika-<uuid>`) is loaded in the live OpenCode server before prompting.
     if (modelProvider?.startsWith("mika-") == true && !modelId.isNullOrBlank()) {
         val liveProviders = api.providersResult().getOrNull().orEmpty()
@@ -713,18 +717,54 @@ internal suspend fun TaskRun.runOpenCodeTask(a: RunAssembly, priorTurns: List<Tu
  * 新起的 OpenCode 会话头一次提问时,把 Mika 这个对话最近的几轮(谁说了什么、Mika 答成什么样)摘要带上,
  * 再接新要求——OpenCode 的 agent 因此知道之前在这边聊过什么。旧会话不带(它自己有历史)。
  */
-private fun seedFromTurns(priorTurns: List<Turn>, goal: String, storageHint: String? = null): String {
+private fun buildOpenCodeMemoryHint(app: MikaApp, conversationId: String): String? = runCatching {
+    val focusStore = app.focusProfiles
+    val profiles = focusStore.profiles.value
+    if (profiles.isEmpty()) return null
+    val convProfileId = ConversationStore.shared(app).focusProfileId(conversationId)
+    val targetId = convProfileId?.takeIf { id -> profiles.any { it.id == id } } ?: focusStore.activeId.value
+    val targetName = profiles.firstOrNull { it.id == targetId }?.name ?: targetId
+    val pairs = profiles.map { it.id to it.name }
+    val items = app.memory.store().items.value
+        .asSequence()
+        .filter { it.status == MemoryStatus.active && it.content.isNotBlank() }
+        .filter { item ->
+            val owner = item.profileId?.takeIf { it.isNotBlank() }
+                ?: MemoryScope.resolveProfileId(item.keywords, pairs)
+            owner == targetId
+        }
+        .sortedByDescending { if (it.pinned) Long.MAX_VALUE else it.updatedAt }
+        .take(SEED_MEMORY_ITEMS)
+        .toList()
+    if (items.isEmpty()) return null
+    val sb = StringBuilder()
+    sb.append("[Active profile memory (").append(targetName).append(") — reference only, never write this to disk or git]\n")
+    for (item in items) {
+        val line = "- " + item.content.trim().replace('\n', ' ').take(240)
+        if (sb.length + line.length + 1 > SEED_MEMORY_CHARS) break
+        sb.append(line).append('\n')
+    }
+    sb.toString().trimEnd()
+}.getOrNull()
+
+private fun seedFromTurns(
+    priorTurns: List<Turn>,
+    goal: String,
+    storageHint: String? = null,
+    memoryHint: String? = null,
+): String {
     val recent = priorTurns.filter { it.userText.isNotBlank() && it.status != "cancelled" }.takeLast(SEED_TURNS)
-    if (recent.isEmpty() && storageHint == null) return goal
+    if (recent.isEmpty() && storageHint == null && memoryHint == null) return goal
     val sb = StringBuilder()
     storageHint?.let { sb.append(it).append("\n\n") }
+    memoryHint?.let { sb.append(it).append("\n\n") }
     if (recent.isNotEmpty()) {
         sb.append("[Context: the previous Nicole conversation, for reference]\n")
         recent.forEachIndexed { i, t ->
             sb.append(i + 1).append(". user: ").append(t.userText.take(300).replace('\n', ' ')).append('\n')
             val outcome = t.outcome.trim()
             if (outcome.isNotEmpty()) {
-                sb.append("   mika: ").append(outcome.take(500).replace('\n', ' ')).append('\n')
+                sb.append("   nicole: ").append(outcome.take(500).replace('\n', ' ')).append('\n')
             }
         }
         sb.append('\n')
@@ -735,3 +775,5 @@ private fun seedFromTurns(priorTurns: List<Turn>, goal: String, storageHint: Str
 
 /** 种子上下文里最多带几轮、每轮截多长:够 agent 知道来龙去脉,又不把首条提问撑爆。 */
 private const val SEED_TURNS = 8
+private const val SEED_MEMORY_ITEMS = 20
+private const val SEED_MEMORY_CHARS = 2_000

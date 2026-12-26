@@ -1,5 +1,19 @@
 package com.ellcrp.nicole.setup.ui
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.ellcrp.nicole.files.ExternalStorage
+import com.ellcrp.nicole.files.NicoleStorage
 import com.ellcrp.nicole.i18n.tr
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +64,20 @@ fun WelcomeScreen(
     onStart: () -> Unit,
 ) {
     val c = MikaTheme.colors
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var storageGranted by remember { mutableStateOf(ExternalStorage.isGranted(context)) }
+    DisposableEffect(lifecycle, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val granted = ExternalStorage.isGranted(context)
+                storageGranted = granted
+                if (granted) NicoleStorage.ensureFolders(context)
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     PageBackground {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).windowInsetsPadding(WindowInsets.navigationBars)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
@@ -72,8 +100,25 @@ fun WelcomeScreen(
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
                 ProgressDots(Onboarding.DOTS, Onboarding.dot(OnboardingStep.Welcome), Modifier.padding(top = 4.dp))
                 Text(
-                    WelcomeCopy.NOTE, Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp, start = 16.dp, end = 16.dp),
+                    WelcomeCopy.NOTE, Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp, start = 16.dp, end = 16.dp),
                     style = MikaType.Hint, color = c.ink3, textAlign = TextAlign.Center,
+                )
+                MikaButton(
+                    text = if (storageGranted) "✓ ${tr(R.string.welcome_storage_granted)}" else tr(R.string.welcome_storage_allow),
+                    onClick = {
+                        val opened = runCatching {
+                            context.startActivity(ExternalStorage.requestIntent(context))
+                        }.isSuccess
+                        if (!opened) {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")),
+                                )
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("welcome-storage"),
+                    kind = if (storageGranted) ButtonKind.Secondary else ButtonKind.Tonal,
                 )
                 MikaButton(WelcomeCopy.START, onStart, Modifier.fillMaxWidth().testTag("welcome-start"))
                 if (onSkip != null) {

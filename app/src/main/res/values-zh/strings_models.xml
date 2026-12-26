@@ -231,7 +231,7 @@
     <string name="voice_loading">正在准备声音…</string>
     <string name="voice_play_failed">播放失败：%1$s</string>
     <string name="voice_save_enabled">允许把音频存进音乐库</string>
-    <string name="voice_save_note">默认关闭。保存写入 Music/Mika</string>
+    <string name="voice_save_note">默认关闭。保存写入 Music/Nicole Agent Data/Audio</string>
     <string name="voice_ask_before_save">每次保存音频前先问我</string>
     <string name="tool_audio_generate">生成语音</string>
     <string name="tool_audio_save">保存音频</string>
@@ -252,7 +252,7 @@
     <string name="image_limits">上限与保存</string>
     <string name="image_max_per_task">每个任务最多几张</string>
     <string name="image_save_enabled">允许保存到相册</string>
-    <string name="image_save_enabled_note">默认关闭。保存写入 Pictures/Mika</string>
+    <string name="image_save_enabled_note">默认关闭。保存写入 Pictures/Nicole Agent Data/Images</string>
     <string name="image_ask_before_save">每次保存前先问我</string>
     <string name="image_ask_before_generate">每次生成前先问我</string>
     <string name="image_test">生成一张测试图</string>
