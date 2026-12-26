@@ -46,7 +46,7 @@ class ObsidianSyncManager(private val app: MikaApp) {
     }
 
     private fun assistantName(): String =
-        runCatching { app.personas.active()?.nickname?.takeIf { it.isNotBlank() } }.getOrNull() ?: "Mika"
+        runCatching { app.personas.active()?.nickname?.takeIf { it.isNotBlank() } }.getOrNull() ?: "Nicole"
 
     suspend fun syncAll(): Result<Int> = withContext(Dispatchers.IO) {
         syncMutex.withLock {

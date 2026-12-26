@@ -719,7 +719,7 @@ private fun seedFromTurns(priorTurns: List<Turn>, goal: String, storageHint: Str
     val sb = StringBuilder()
     storageHint?.let { sb.append(it).append("\n\n") }
     if (recent.isNotEmpty()) {
-        sb.append("[Context: the previous Mika conversation, for reference]\n")
+        sb.append("[Context: the previous Nicole conversation, for reference]\n")
         recent.forEachIndexed { i, t ->
             sb.append(i + 1).append(". user: ").append(t.userText.take(300).replace('\n', ' ')).append('\n')
             val outcome = t.outcome.trim()

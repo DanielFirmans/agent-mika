@@ -297,5 +297,5 @@ class OpenCodeServer(private val app: MikaApp, private val runtime: OpenCodeRunt
                 }
             }
         }.toString()
-    }.onFailure { MikaLog.w(TAG, "Failed to serialize Mika providers for OpenCode", it) }.getOrNull()
+    }.onFailure { MikaLog.w(TAG, "Failed to serialize Nicole providers for OpenCode", it) }.getOrNull()
 }

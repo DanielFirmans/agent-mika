@@ -83,7 +83,7 @@ class LocalMiniAppPort(
         ManifestCheck.KIND_USES[r.decl.kind]?.takeIf { it !in store.manifest(id).uses }?.let { use ->
             return ActionResult.Rejected("not_declared", "\"$action\" is ${r.decl.kind.name}; the manifest does not declare uses \"$use\"")
         }
-        if (host.paused()) return ActionResult.Rejected("paused", "Mika is paused: ask_mika, ai and script actions do not run")
+        if (host.paused()) return ActionResult.Rejected("paused", "Nicole is paused: ask_mika, ai and script actions do not run")
         return try {
             when (r.decl.kind) {
                 ActionKind.ask_mika -> ask(id, r, allowAsk, page)
@@ -129,7 +129,7 @@ class LocalMiniAppPort(
      * 页面发起的要用户刚点过页面（[PageCaller.takeTouch]）：模板参数先查好，参数不对不用掉这一下点按。
      */
     private suspend fun ask(id: String, d: ActionResult.Deferred, allowAsk: Boolean, page: PageCaller?): ActionResult {
-        if (!allowAsk) return ActionResult.Rejected("ask_from_mika", "you are Mika; do the task yourself")
+        if (!allowAsk) return ActionResult.Rejected("ask_from_mika", "you are Nicole; do the task yourself")
         val goal = fill(PageValues.plain(d.decl.goal.orEmpty()), d, PageValues::mark)
         if (page != null && !page.takeTouch()) {
             return ActionResult.Rejected("needs_gesture", "ask_mika runs only right after the user taps the page; call it from a button (mika-ask)")

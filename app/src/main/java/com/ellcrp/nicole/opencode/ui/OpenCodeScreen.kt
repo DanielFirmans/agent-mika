@@ -413,7 +413,7 @@ private fun mikaFallbackProviders(app: MikaApp): List<OpenCodeProvider> = runCat
         val ocId = "mika-" + p.id.lowercase().replace(Regex("[^a-z0-9_-]"), "-")
         OpenCodeProvider(
             id = ocId,
-            name = "${p.name.ifBlank { p.id }} (Mika)",
+            name = "${p.name.ifBlank { p.id }} (Nicole)",
             modelCount = modelsMap.size,
             models = modelsMap.map { (id, name) -> com.ellcrp.nicole.opencode.OpenCodeProviderModel(id, name) },
         )

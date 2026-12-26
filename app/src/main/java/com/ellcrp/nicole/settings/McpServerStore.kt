@@ -594,7 +594,7 @@ class McpServerStore(
     /** 回调后浏览器里显示的那一页,按界面语言写。 */
     internal fun oauthPage(ok: Boolean): String {
         val text = tr(if (ok) R.string.mcp_oauth_page_ok else R.string.mcp_oauth_page_failed)
-        return "<html><body><h3>Mika</h3><p>$text</p></body></html>"
+        return "<html><body><h3>Nicole</h3><p>$text</p></body></html>"
     }
 
     private fun loadServers(): List<McpServerConfig> = runCatching {

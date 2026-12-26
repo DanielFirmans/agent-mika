@@ -1,1 +1,1 @@
-Open one of Mika's built-in screens for the user: chat, settings, memory, plans, browser, models, usage, screens, about, downloads, reminders, obsidian, local_ai. Only use this when the user specifically wants to view or edit something in Mika's own UI.
+Open one of Nicole's built-in screens for the user: chat, settings, memory, plans, browser, models, usage, screens, about, downloads, reminders, obsidian, local_ai. Only use this when the user specifically wants to view or edit something in Nicole's own UI.

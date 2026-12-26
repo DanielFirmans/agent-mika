@@ -57,7 +57,7 @@ class MikaFeaturesAwarenessTest {
     fun mikaFeaturesPromptSectionIsGatedByOfferedTools() = runTest {
         val mPlain = CaptureModel()
         AgentLoop(mPlain, toolDispatcher(FakeScreen()), SystemPrompt.identity()).run("hi", emptyList())
-        assertFalse(mPlain.system!!.contains("Built-in Mika features"))
+        assertFalse(mPlain.system!!.contains("Built-in Nicole features"))
 
         val mObs = CaptureModel()
         val obsPort = object : ObsidianPort {
@@ -70,7 +70,7 @@ class MikaFeaturesAwarenessTest {
         }
         AgentLoop(mObs, toolDispatcher(FakeScreen(), obsidian = obsPort), SystemPrompt.identity()).run("cek pr", emptyList())
         val prompt = mObs.system!!
-        assertTrue(prompt.contains("Built-in Mika features"))
+        assertTrue(prompt.contains("Built-in Nicole features"))
         assertTrue(prompt.contains("obsidian_notes"))
         // Unoffered tools stay gated out cleanly
         assertFalse(prompt.contains("manage_download"))

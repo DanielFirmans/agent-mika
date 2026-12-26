@@ -55,7 +55,7 @@ object ObsidianMarkdown {
                     append("**User:**\n").append(user).append("\n\n")
                 }
                 if (answer.isNotEmpty()) {
-                    append("**").append(assistantName.ifBlank { "Mika" }).append(":**\n")
+                    append("**").append(assistantName.ifBlank { "Nicole" }).append(":**\n")
                     append(answer).append("\n\n")
                 }
             }
@@ -68,7 +68,7 @@ object ObsidianMarkdown {
         append("type: memory\n")
         append("source: mika\n")
         append("---\n\n")
-        append("# Mika Long-Term Memories\n\n")
+        append("# Nicole Long-Term Memories\n\n")
         val active = items.filter { it.status == MemoryStatus.active }
         if (active.isEmpty()) {
             append("_No saved memories yet._\n")
